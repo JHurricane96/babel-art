@@ -3,7 +3,7 @@
 import { BIOMES } from "../../../engine/strata/biomes";
 import { type GridSpec, KIND, TREE_KINDS, hash2, vnoise } from "../vista/common";
 import type { Point } from "../vista/grids";
-import { floodedAt } from "./regions";
+import { floodedAt, floodEnd } from "./regions";
 import { G, ground as landAt } from "../vista/land";
 
 /** Numbered on from 400. (New ones at the end.) */
@@ -33,6 +33,9 @@ export const ROOTWOOD = kindOf("rootwood");
 /** How far (m) the boughs of the six shapes hang out at most at the height of the eye, 4.6 m up, whatever their size (a little more for the slimmest: the road through the water lies higher than their feet); measured on the shapes (`sums/boughs.ts` holds the road against them). All half-grown trees kept 4.5 m from the road, and the walk
  * went through 54 of them on the trial day, one filled half the picture (29.01 km, 2026-12-25). */
 const HANGS: Record<string, number[]> = { halfwood: [7.2, 8.5, 5.6, 6.9, 7.8, 7], bamboo: [5, 3.9, 6.8, 6.3, 4.6, 5.2] };
+/** The same of the six trees on stilts between knee and just over the eye (0.5 to 5.8 m up), at 6, 8, ... 24 m of height. All of them kept 7.5 m from the road, and the eye went through one of 10 m and one of 18 m on 27 December 2026 (35.79 and 36.02 km). */
+const BOUGHS = [[5.2, 6.9, 8.6, 7.1, 5, 6.2, 6.9, 7.7, 8.5, 9.3], [7.1, 9.5, 9.8, 8.5, 9.9, 11.4, 12.8, 11, 12.1, 13.2], [4.3, 5.8, 3.3, 4, 4.6, 5.3, 5.9, 6.6, 7.9, 8.6], [5.2, 6.9, 8.7, 8.2, 7.1, 8, 8.7, 8.1, 8.9, 9.7], [6.6, 8.8, 9.8, 11.8, 9.5, 10.9, 12.3, 13.5, 11.1, 12.1], [5.5, 7.4, 9.2, 10.3, 11.1, 8.4, 9.4, 10.5, 11.5, 12.6]],
+  boughs = (seed: number, tall: number) => { const k = Math.max(0, Math.min(8.999, (tall - 6) / 2)), i = Math.floor(k); return Math.max(7.5, 0.8 + Math.max(BOUGHS[seed][i], BOUGHS[seed][i + 1])); };
 export const roomOf = (kind: number) => (kind === THICKET ? 3.6 : 0);
 interface Rule {
   of: string;
@@ -49,6 +52,8 @@ interface Rule {
   wet?: boolean;
   /** On the water itself, near its bank: not where it is deep, or they are rafts out on the open lake. */
   float?: boolean;
+  /** Only at the flooded forest's two ends, where the land is dry (regions.ts, `floodEnd`). */
+  edge?: boolean;
   /** Small, and seen only from near by: no further from the way than this (m). */
   near?: number;
   /** On snow. */
@@ -135,7 +140,7 @@ const COVER: Record<string, Rule[]> = {
   "Red maple lakes": [LILIES(0.8), BRACKEN(0.25)],
   "Sea cliffs": [TUSSOCK(0.3), drift("thrift", 0.8, [0.2, 0.3], [5, 12], 0.4)],
   "Great canyon": [SPINIFEX(0.12), TUSSOCK(0.1)],
-  "Cavern woods": [BRACKEN(0.3), MOSS(0.3)],
+  "Cavern woods": [BRACKEN(0.8), MOSS(0.7)],
   "High meadows": [TUSSOCK(0.25), MOSS(0.2)],
   "Misty moor": [COTTON(0.5), TUSSOCK(0.5), BRACKEN(0.3), MOSS(0.15)],
   "Flooded forest": [LOTUS(0.9), LILIES(0.8)],
@@ -182,7 +187,9 @@ Object.assign(RULES, {
   // (low scrub the sea wind has cut, in patches; the bent pine that stood here read as a person in a cloak: two marks of the owner's, 2026-12-25)
   "Sea cliffs": [t("windthorn", 11, 0.42, [0.8, 1.7], { patch: [70, 0.3], steep: 0.6 })],
   // (where they stand is for `floodedAt` to say)
-  "Flooded forest": [t("rootwood", 11.5, 0.8, [5, 20], { wet: true }), t("youngwood", 14, 0.6, [3, 6], { wet: true, n: [1, 3], spread: 6 }), t("tallwood", 118, 0.45, [28, 40], { wet: true }), t("deadwood", 131, 0.4, [8, 20], { wet: true }), t("fallenwood", 97, 0.4, [5, 10], { wet: true }), t("halfwood", 9, 0.5, [5, 10], { wet: true })],
+  "Flooded forest": [t("rootwood", 11.5, 0.8, [5, 20], { wet: true }), t("youngwood", 14, 0.6, [3, 6], { wet: true, n: [1, 3], spread: 6 }), t("tallwood", 118, 0.45, [28, 40], { wet: true }), t("deadwood", 131, 0.4, [8, 20], { wet: true }), t("fallenwood", 97, 0.4, [5, 10], { wet: true }), t("halfwood", 9, 0.5, [5, 10], { wet: true }),
+    // (at its two ends, on dry land: a jungle that leads into it. The trees on stilts stood on there in the grass, one like the other: the owner, 2026-12-26)
+    t("kapok", 76, 0.75, [20, 31], { edge: true }), t("bamboo", 11, 0.7, [6, 12], { patch: [52, 0.42], edge: true }), l("heliconia", 10, 0.75, [1.6, 3.4], { patch: [26, 0.5], n: [1, 4], spread: 3.4, edge: true })],
   "Great canyon": [PEAR(0.12), t("ledgejuniper", 46, 0.5, [3.4, 5.6], { patch: [230, 0.55] })],
   "Canyon gardens": [t("cottonwood", 27, 0.6, [13, 18])],
   "Red rock towers": [t("saguaro", 34, 0.3, [3, 8]), PEAR(0.3), BARREL(0.2), ARCH(0.8)],
@@ -272,6 +279,7 @@ export function landsIn(s: GridSpec, r0: number, r1: number, h: Float32Array, ki
           b = water ? -1 : land(i),
           // (over water: as the land beside it has it)
           q = water ? (any.wet || any.float ? any : undefined) : any.float ? undefined : byBiome[b]?.find((e) => `${e.of} ${e.cell}` === key);
+        if (q?.edge && !floodEnd(x, z)) continue;
         // (thickets come more often near the way: the owner chose them on pictures with four within a hundred metres)
         const by = q?.of === "thicket" && !clear(x, z, 110);
         if (!q || hash2(c, r, salt + 2) >= (by ? 0.9 : q.p) || (q.near && clear(x, z, q.near))) continue;
@@ -303,10 +311,11 @@ export function landsIn(s: GridSpec, r0: number, r1: number, h: Float32Array, ki
             seed0 = Math.floor(6 * hash2(c * 31 + (q.same ? 0 : k), r, salt + 9)),
             // (where its boughs would hang into the road, the slimmest of its kind stands in its place, or none)
             hangs = HANGS[q.of],
-            seed = hangs ? ([seed0, hangs.indexOf(Math.min(...hangs))].find((e) => clear(px, pz, hangs[e] + 1.1)) ?? -1) : seed0,
+            old = q.of === "rootwood" ? (6.5 + 14.5 * Math.min(1, Math.max(0, floodedAt(px, pz)) / 0.75)) * (0.84 + 0.3 * u) : 0,
+            seed = old ? ([seed0, 2, 0, 3].find((e) => clear(px, pz, boughs(e, old))) ?? -1) : hangs ? ([seed0, hangs.indexOf(Math.min(...hangs))].find((e) => clear(px, pz, hangs[e] + 1.1)) ?? -1) : seed0,
             // (in a field only as big as it has room for, leaves and all: a lily whose middle was in the water lay with half its leaves on the bank)
             room = q.float && ground === KIND.POOL ? (landAt(px, pz), G.shore) / (SPREAD[q.of][seed] * q.h[1]) : 1,
-            tall = Math.min(1, room) * (q.of === "rootwood" ? (6.5 + 14.5 * Math.min(1, Math.max(0, floodedAt(px, pz)) / 0.75)) * (0.84 + 0.3 * u) : q.h[0] + (q.h[1] - q.h[0]) * (k ? u * 0.75 : 0.35 + 0.65 * u));
+            tall = Math.min(1, room) * (old ? old : q.h[0] + (q.h[1] - q.h[0]) * (k ? u * 0.75 : 0.35 + 0.65 * u));
           if (seed < 0 || room < 0.45) continue;
           if (!clear(px, pz, any.of === "arch" ? tall * 1.3 : any.of === "kapok" ? 6 : any.of === "rootwood" ? 7.5 : any.of === "fallenwood" ? 13 : any.of === "tallwood" ? 9 : any.of === "youngwood" ? 4 : any.of === "halfwood" ? 4.5 : any.of === "serac" ? 0.7 + 1.02 * tall : isBent(id) ? 1.5 + 2.6 * tall : 2.4 + 0.28 * tall)) continue;
           const big = any.of === "hoodoo" || any.of === "arch" || any.of === "serac";

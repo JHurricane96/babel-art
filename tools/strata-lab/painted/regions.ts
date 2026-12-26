@@ -39,7 +39,7 @@ export const REGIONS: Region[] = [
   { name: "Giant forest", biomes: ["Giant forest"], zones: { [Z.OCEANIC]: 1, [Z.BOREAL]: 0.9, [Z.CONTINENTAL]: 0.4 }, keep: 0.55, rock: ROCK.GRANITE },
   { name: "Red maple lakes", biomes: ["Red maple lakes"], zones: { [Z.CONTINENTAL]: 1.2, [Z.BOREAL]: 0.7, [Z.OCEANIC]: 0.4 }, keep: "level", rock: ROCK.GRANITE },
   { name: "High peaks", biomes: ["High peaks"], zones: { [Z.ALPINE]: 1.4, [Z.ICE]: 0.7, [Z.BOREAL]: 0.25, [Z.TUNDRA]: 0.5 }, keep: 0.6, rock: ROCK.GRANITE },
-  // New ones (the owner, 2026-12-25), on trial: only in a day made with `trial`, and only along its way. After the twelve, for what is known by its number.
+  // New ones (the owner, 2026-12-25 and 26): three of them in every day (`mixed`), all of them in the trial day, and only along its way. After the twelve, for what is known by its number.
   { name: "Sea cliffs", biomes: ["Sea cliffs", "Tidal sand", "Fjord"], zones: { [Z.OCEANIC]: 1.1, [Z.CONTINENTAL]: 0.4, [Z.MEDITERRANEAN]: 0.4, [Z.BOREAL]: 0.4 }, keep: "level", rock: ROCK.LIMESTONE },
   { name: "Great canyon", biomes: ["Great canyon", "Canyon gardens"], zones: { [Z.DESERT]: 0.9, [Z.STEPPE]: 0.9, [Z.MEDITERRANEAN]: 0.5, [Z.SAVANNA]: 0.3 }, keep: "level", rock: ROCK.SANDSTONE },
   { name: "Misty moor", biomes: ["Misty moor"], zones: { [Z.OCEANIC]: 1.1, [Z.BOREAL]: 0.7, [Z.TUNDRA]: 0.4 }, keep: "level", rock: ROCK.GRANITE },
@@ -52,9 +52,9 @@ export const REGIONS: Region[] = [
   { name: "Glowing caves", biomes: ["Cavern woods", "Glowing caves"], zones: { [Z.OCEANIC]: 1, [Z.CONTINENTAL]: 0.5, [Z.MONSOON]: 0.5, [Z.RAINFOREST]: 0.4 }, keep: "level", rock: ROCK.LIMESTONE },
 ];
 /** The day on which the new ones are looked at: these, in this order, and how long each is (m). The moor has the sunrise, the canyon the low sun of the evening; what lies between them is short. */
-/** `four`: without the last, which cannot be walked yet (its bridges are being built): what the owner has to look at. */
-export type Trial = false | "new" | "four";
-const TRIAL: [name: string, long: number][] = [["Misty moor", 6000], ["High pass", 5600], ["Floating islands", 6800], ["Red maple lakes", 1800], ["Sea cliffs", 6800], ["Rice terraces", 1800], ["Flooded forest", 6400], ["Glowing caves", 5000], ["Great canyon", 6800], ["Red rock towers", 1800]];
+/** `four`: without the last, which cannot be walked yet (its bridges are being built): what the owner has to look at. `twelve`: a day of the first twelve and no other, as all were till 26 December. */
+export type Trial = false | "new" | "four" | "twelve";
+const TRIAL: [name: string, long: number][] = [["Misty moor", 6000], ["High pass", 6200], ["Floating islands", 6800], ["Red maple lakes", 1800], ["Sea cliffs", 6800], ["Rice terraces", 1800], ["Flooded forest", 6400], ["Glowing caves", 5000], ["Great canyon", 6800], ["Red rock towers", 1800]];
 // (the islands in the morning, the wood in the water in the early afternoon, the canyon in the late afternoon: at the very end of the day it lay in blue dusk, and nothing in its far wall could be made out. In the evening all that stands on an island is black against the sky)
 const id = (name: string) => {
   const i = BIOMES.findIndex((b) => b.name === name);
@@ -102,7 +102,7 @@ const BESIDE: Record<string, string[]> = {
     "Giant forest": [270, 0.95], "Fire land": [190, 1], "Blue ice": [230, 1], "High peaks": [400, 1.1], "Sea cliffs": [62, 1.05], "Great canyon": [360, 1.1], "Misty moor": [240, 0.7], "Flooded forest": [60, 1], "Floating islands": [420, 1.1], "High pass": [420, 1], "Glowing caves": [88, 1],
   },
   /** At what part of the day (0 to 1) it is at its best, and how much that weighs. */
-  HOUR: Record<string, [number, number]> = { "Mirror flats": [0.02, 0.15], "Fire land": [0.9, 0.12], "Blue ice": [0.97, 0.08], "Golden plains": [0.75, 0.15], "Rice terraces": [0.08, 0.15], "Giant forest": [0.2, 0.1] };
+  HOUR: Record<string, [number, number]> = { "Great canyon": [0.86, 0.35], "Floating islands": [0.34, 0.3], "Misty moor": [0.05, 0.25], "Flooded forest": [0.5, 0.15], "Sea cliffs": [0.5, 0.1], "High pass": [0.36, 0.1], "Mirror flats": [0.02, 0.15], "Fire land": [0.9, 0.12], "Blue ice": [0.97, 0.08], "Golden plains": [0.75, 0.15], "Rice terraces": [0.08, 0.15], "Giant forest": [0.2, 0.1] };
 /** The twelve, of which a day is made; what stands after them is on trial. */
 const N12 = 12,
   ALL = REGIONS.length;
@@ -121,6 +121,30 @@ export const ORDERS: number[][] = (() => {
 })();
 /** How long a day's walk is (m). */
 const DAY = 40000;
+/** How long one of the twelve is on a day that has new ones as well (m, by its share). */
+const SHORT = 2750;
+/** Which of the new ones a day has: one of the three great ones, one of the two still ones, and a way through or over the mountains. By the date, so that three days show nearly all of them. */
+export function newOnes(seed: number): string[] {
+  const day = Math.round(Date.UTC(Math.floor(seed / 10000), (Math.floor(seed / 100) % 100) - 1, seed % 100) / 864e5) || seed;
+  return [["Floating islands", "Great canyon", "Sea cliffs"][day % 3], ["Flooded forest", "Misty moor"][day % 2], ["Glowing caves", "High pass"][Math.floor(day / 2) % 2]];
+}
+/** Some hundred orders of twelve countries, those three among them, in which each may lie beside the next: made by chance from the date, for there are far too many to go through. A way through the mountains is never the first or the last. */
+export function mixed(seed: number): number[][] {
+  const news = newOnes(seed).map((n) => AT[n]), all = [...Array.from({ length: N12 }, (_, i) => i), ...news], ways = new Set([AT["Glowing caves"], AT["High pass"]]), out = new Map<string, number[]>();
+  for (let go = 0; go < 6000 && out.size < 240; go++) {
+    const path: number[] = [];
+    while (path.length < N12) {
+      const left = N12 - path.length, due = news.filter((q) => !path.includes(q)), a = path[path.length - 1], b = path[path.length - 2],
+        may = all.filter((q) => !path.includes(q) && (a === undefined || MAY[a][q]) && (b === undefined || Math.abs(WARM[b] - WARM[q]) <= CLASH) && !(ways.has(q) && (!path.length || left === 1)) && (due.length < left || due.includes(q)));
+      if (!may.length) break;
+      // (the new ones have few neighbours: where one can go next, it often does)
+      const w = may.map((q) => (news.includes(q) ? 2.2 : 1)); let r = hash2(go, path.length, (seed % 100000) + 77) * w.reduce((x, y) => x + y, 0), i = 0; while (i < may.length - 1 && (r -= w[i]) > 0) i++;
+      path.push(may[i]);
+    }
+    if (path.length === N12) out.set(path.join(), path);
+  }
+  return [...out.values()];
+}
 /** The day's way over the world, where on it the day begins, and which country lies along which part of it (metres from there, to where). */
 export interface Route {
   coarse: [number, number][];
@@ -135,15 +159,18 @@ function choose(w: World2D, coarse: [number, number][], coarseAt: number[], tria
   const n = w.n,
     all = coarseAt[coarseAt.length - 1],
     T = TRIAL.filter(([n]) => trial !== "four" || !(n === "Floating islands" || n === "Red maple lakes")),
-    orders = trial ? [T.map(([n]) => AT[n])] : ORDERS,
-    long = Math.min(trial ? T.reduce((a, [, m]) => a + m, 0) : DAY, all),
+    tried = trial === "new" || trial === "four", own = tried || trial === "twelve" ? [] : mixed(w.seed),
+    /** (where no order can be found with the new ones, it is a day of the twelve) */
+    mix = own.length > 0,
+    orders = tried ? [T.map(([n]) => AT[n])] : mix ? own : ORDERS,
     seed = w.seed % 100000,
     STEP = 500,
     cell = (x: number, z: number) => Math.min(n - 1, Math.max(0, Math.floor(n - z / w.cell))) * n + Math.min(n - 1, Math.max(0, Math.floor(x / w.cell))),
     pts = Array.from({ length: Math.floor(all / STEP) + 1 }, (_, i) => pointAt(coarse, coarseAt, i * STEP)),
     zone = pts.map(([x, z]) => w.zone[cell(x, z)]),
-    share = REGIONS.map((r) => (trial ? (T.find(([n]) => n === r.name)?.[1] ?? 0) : LIES[r.name][1])),
-    sum = (trial ? orders[0] : share.map((_, i) => i).slice(0, N12)).reduce((a, q) => a + share[q], 0),
+    /** How long each is (m). */
+    share = REGIONS.map((r, i) => (tried || (mix && i >= N12) ? (TRIAL.find(([n]) => n === r.name)?.[1] ?? 0) : mix ? SHORT * LIES[r.name][1] : (DAY * LIES[r.name][1]) / REGIONS.slice(0, N12).reduce((a, q) => a + LIES[q.name][1], 0))),
+    longs = orders.map((l) => l.reduce((a, q) => a + share[q], 0)), most1 = Math.max(...longs),
     /** How well a country would do at a place of the way. */
     fits = REGIONS.map((r) => zone.map((z) => Math.min(1.2, r.zones[z] ?? 0))),
     run = fits.map((f) => f.reduce((a, v) => (a.push(a[a.length - 1] + v), a), [0]));
@@ -151,7 +178,7 @@ function choose(w: World2D, coarse: [number, number][], coarseAt: number[], tria
    * came up to the flooded forest, and neither had room: on five of nine trial days, 2026-12-25.) */
   const tight = (order: number[], from: number) => {
     let bad = 0, at = 0;
-    const ends = order.map((q) => (at += (long * share[q]) / sum));
+    const ends = order.map((q) => (at += share[q])), long = at;
     order.forEach((q, k) => {
       if (!BYWAY[REGIONS[q].name]) return;
       const side = sideOf(w.seed, q), i0 = Math.ceil((from + (ends[k - 1] ?? 0)) / STEP), i1 = Math.min(pts.length - 1, Math.floor((from + ends[k]) / STEP));
@@ -159,6 +186,8 @@ function choose(w: World2D, coarse: [number, number][], coarseAt: number[], tria
         const [px, pz] = pts[i - 1], [nx, nz] = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(nx - px, nz - pz) || 1, x = pts[i][0] + (1200 * side * (nz - pz)) / l, z = pts[i][1] - (1200 * side * (nx - px)) / l;
         for (let j = Math.floor(from / STEP); j < Math.min(pts.length, (from + long) / STEP); j++) if ((j < i0 || j > i1) && Math.hypot(pts[j][0] - x, pts[j][1] - z) < 1200) { bad++; break; }
         // (nor a lake or a sea of the world's own: it keeps its water and its shore, and the country has no land there)
+        // (nor may the way come back beside it, on either side: on 27 December it did 2.5 km off, and the giant forest took 900 m out of the middle of the pass: the road fell 170 m there and rose again)
+        for (let j = Math.floor(from / STEP); j < Math.min(pts.length, (from + long) / STEP); j++) if (Math.abs(j - i) * STEP > 5000 && Math.hypot(pts[j][0] - pts[i][0], pts[j][1] - pts[i][1]) < 2600) { bad++; break; }
         const out = [-600, 0, 600, 1200, 1800].some((d) => { const c = cell(pts[i][0] + (d * side * (nz - pz)) / l, pts[i][1] - (d * side * (nx - px)) / l); return w.lake[c] > 0 || w.sea[c]; });
         if (out) bad++;
       }
@@ -167,23 +196,27 @@ function choose(w: World2D, coarse: [number, number][], coarseAt: number[], tria
   };
   let best: Route | undefined,
     most = -1e9;
-  for (let from = 0; from + long <= all + 1; from += 3000) {
+  for (let from = 0; from + most1 <= all + 1 || !from; from += 3000) {
     // (a way that comes back near itself would lead through one country twice, and past another that does not belong beside it)
     const i0 = from / STEP,
-      i1 = Math.min(pts.length - 1, Math.floor((from + long) / STEP));
+      i1 = Math.min(pts.length - 1, Math.floor((from + most1) / STEP));
     let back = 0,
       wet = 0;
     for (let a = i0; a <= i1; a += 3) {
       for (let b = a + 14; b <= i1; b += 3) if (Math.hypot(pts[a][0] - pts[b][0], pts[a][1] - pts[b][1]) < 3600) back++;
       for (let k = 0; k < 8; k++) if (w.lake[cell(pts[a][0] + 900 * Math.cos(k * 0.785), pts[a][1] + 900 * Math.sin(k * 0.785))] > 0 || w.sea[cell(pts[a][0] + 900 * Math.cos(k * 0.785), pts[a][1] + 900 * Math.sin(k * 0.785))]) wet++;
     }
-    const base = -0.08 * back - 0.012 * wet;
+    // (nor where the way folds back along its own line: one walks the same land twice. On 27 December it did so for 3 km right after the pass, and 34 of 46 such places to begin were free of it: every day has many. The old days of twelve
+    // countries keep theirs)
+    let folds = 0;
+    if (trial !== "twelve") for (let a = i0; a <= i1; a++) for (let b = a + 4; b <= i1; b++) if (Math.hypot(pts[a][0] - pts[b][0], pts[a][1] - pts[b][1]) < 600) { folds++; break; }
+    const base = -0.08 * back - 0.012 * wet - 0.6 * folds;
     for (let o = 0; o < orders.length; o++) {
-      const order = orders[o];
+      const order = orders[o], long = longs[o];
       let at = 0,
         v = base + 0.9 * hash2(o, Math.floor(from / 3000), seed + 5) - 0.12 * tight(order, from);
       for (const q of order) {
-        const to = at + (long * share[q]) / sum,
+        const to = at + share[q],
           a = Math.round((from + at) / STEP),
           b = Math.min(zone.length, Math.max(a + 1, Math.round((from + to) / STEP))),
           h = HOUR[REGIONS[q].name];
@@ -194,11 +227,11 @@ function choose(w: World2D, coarse: [number, number][], coarseAt: number[], tria
       if (v <= most) continue;
       most = v;
       at = 0;
-      best = { coarse, coarseAt, from, parts: order.map((q) => ({ region: q, to: (at += (long * share[q]) / sum) })) };
+      best = { coarse, coarseAt, from, parts: order.map((q) => ({ region: q, to: (at += share[q]) })) };
     }
   }
   // (a trial day does not begin before a turn on the spot: that of 27 December went 880 m into the moor, and the same 880 m back. An ordinary day keeps its beginning until somebody has walked them all)
-  if (trial && best) {
+  if (trial !== "twelve" && best) {
     const way = (m: number) => { const [x0, z0] = pointAt(coarse, coarseAt, m - 120), [x1, z1] = pointAt(coarse, coarseAt, m), [x2, z2] = pointAt(coarse, coarseAt, m + 120), a = Math.hypot(x1 - x0, z1 - z0) || 1, b = Math.hypot(x2 - x1, z2 - z1) || 1; return ((x1 - x0) * (x2 - x1) + (z1 - z0) * (z2 - z1)) / (a * b); };
     let past = 0;
     for (let m = 120; m < 2600; m += 20) if (best.from + m + 200 < all && way(best.from + m) < -0.4) past = m + 140;
@@ -307,8 +340,9 @@ function settle(w: World2D, route: Route): Uint8Array {
   }
   const kind = new Int8Array(K).fill(-1),
     there = (k: number) => highs[k].length > 0,
-    pts = Array.from({ length: Math.floor((DAY + 3000) / 200) }, (_, i) => pointAt(route.coarse, route.coarseAt, Math.min(route.coarseAt[route.coarseAt.length - 1], route.from + i * 200))),
-    far = new Float32Array(K).fill(1e9);
+    pts = Array.from({ length: Math.floor((route.parts[route.parts.length - 1].to + 3000) / 200) }, (_, i) => pointAt(route.coarse, route.coarseAt, Math.min(route.coarseAt[route.coarseAt.length - 1], route.from + i * 200))),
+    far = new Float32Array(K).fill(1e9),
+    partAt = (m: number) => route.parts.find((p) => p.to >= m) ?? route.parts[route.parts.length - 1];
   for (let k = 0; k < K; k++) {
     if (!there(k)) continue;
     const x = X(k % (m + 1), Math.floor(k / (m + 1))) * w.cell,
@@ -319,7 +353,7 @@ function settle(w: World2D, route: Route): Uint8Array {
       if (d < far[k]) (far[k] = d), (at = i * 200);
     });
     // along the way: as the day has it
-    if (far[k] < 2700) kind[k] = (route.parts.find((p) => p.to >= at) ?? route.parts[route.parts.length - 1]).region;
+    if (far[k] < 2700) kind[k] = partAt(at).region;
   }
   // (off the cliffs the sea goes on to where one sees no further: another country began behind it, 2.7 km out, and it was a broad river)
   let begun1 = 0;
@@ -363,6 +397,32 @@ function settle(w: World2D, route: Route): Uint8Array {
     else (blob[k] = size.length), size.push(0);
     size[blob[k]]++;
   }
+  // Beside the way itself (some 900 m) each country has just the stretch the day gives it; only further off do its borders go by the pieces. (Those are 1.5 km wide: the flooded forest had lost 850 m of its own road to its neighbour, the islands 700, and
+  // on 27 December 2026, where the way came back 2.5 km off, the giant forest had taken 900 m out of the middle of the pass, and the road fell 170 m there.)
+  {
+    const R = 900 / w.cell, near = new Float32Array(N).fill(1e9), own = new Int32Array(N).fill(-1);
+    pts.forEach(([a, b], i) => {
+      const u = a / w.cell, v = n - b / w.cell;
+      for (let y = Math.max(0, Math.floor(v - R - 2)); y <= Math.min(n - 1, v + R + 2); y++)
+        for (let x = Math.max(0, Math.floor(u - R - 2)); x <= Math.min(n - 1, u + R + 2); x++) {
+          const d = Math.hypot(x + 0.5 + 2.4 * (vnoise(x / 6, y / 6, seed + 13) - 0.5) - u, y + 0.5 + 2.4 * (vnoise(x / 6, y / 6, seed + 14) - 0.5) - v);
+          if (d < R && d < near[y * n + x]) (near[y * n + x] = d), (own[y * n + x] = partAt(i * 200).region);
+        }
+    });
+    for (let c = 0; c < N; c++) {
+      if (own[c] < 0 || wet(c) || kind[piece[c]] === own[c]) continue;
+      // (it joins the nearest piece of its country, and lies as high as that)
+      let best = 4000 / w.cell, k1 = -1;
+      const gi = Math.floor((c % n) / P), gj = Math.floor(Math.floor(c / n) / P);
+      for (let j = Math.max(0, gj - 3); j <= Math.min(m, gj + 3); j++)
+        for (let i = Math.max(0, gi - 3); i <= Math.min(m, gi + 3); i++) {
+          const k = j * (m + 1) + i, d = Math.hypot(X(i, j) - (c % n), Y(i, j) - Math.floor(c / n));
+          if (there(k) && kind[k] === own[c] && d < best) (best = d), (k1 = k);
+        }
+      if (k1 >= 0) piece[c] = k1;
+    }
+    for (let c = 0; c < N; c++) for (const d of [1, n]) if (c + d < N && piece[c] !== piece[c + d]) touch[piece[c]].add(piece[c + d]), touch[piece[c + d]].add(piece[c]);
+  }
   const at = new Uint8Array(N);
   for (let c = 0; c < N; c++) if (!wet(c)) at[c] = kind[piece[c]] + 1;
   // How high each piece lies: as its country does, a little as the world has it, and nowhere much higher than the piece beside it
@@ -386,7 +446,8 @@ function settle(w: World2D, route: Route): Uint8Array {
       for (const q of touch[k]) {
         const d = lie[k] - lie[q],
           // (what is laid along the way lies about level with what is beside it: its water or its gorge cannot begin on a slope, and that took the first kilometre)
-          most = kind[k] === kind[q] ? 0 : BYWAY[REGIONS[Math.max(0, kind[k])].name] || BYWAY[REGIONS[Math.max(0, kind[q])].name] ? 24 : 95;
+          // (and nothing beside the islands lies lower than they begin: their cloud lies that low, and hung over the land there)
+          most = kind[k] === kind[q] ? 0 : kind[k] === ALOFTS ? 3 : BYWAY[REGIONS[Math.max(0, kind[k])].name] || BYWAY[REGIONS[Math.max(0, kind[q])].name] ? 24 : 95;
         if (there(k) && there(q) && d > most) (lie[k] -= 0.4 * (d - most)), (lie[q] += 0.4 * (d - most));
       }
     level();
@@ -783,10 +844,11 @@ const fire: Shape = (x, z, base) => {
       if (Math.abs(off) * d < wide + 20) S.hot = true;
     }
   });
-  round(x, z, 610, 296, 0.45, 2, (_dx, _dz, d, dice) => {
+  round(x, z, 610, 296, 0.45, 2, (dx, dz, d, dice) => {
     const R = 70 + 70 * dice(0),
       H = 22 + 40 * dice(1);
-    if (d < R) cone = Math.max(cone, d < R * 0.2 ? H * 0.62 - H * 0.3 * (1 - (d / (R * 0.2)) ** 2) : H * (1 - (d - R * 0.2) / (R * 0.8)) ** 1.25 * 0.94);
+    // (none on the way itself: it went straight over one, 60 m up a slope of 1.6 and down again, 29 December 2026, 26.16 km)
+    if (d < R && offWay(x - dx, z - dz) > R + 45) cone = Math.max(cone, d < R * 0.2 ? H * 0.62 - H * 0.3 * (1 - (d / (R * 0.2)) ** 2) : H * (1 - (d - R * 0.2) / (R * 0.8)) ** 1.25 * 0.94);
   });
   h += cone;
   if (runs) {
@@ -808,7 +870,7 @@ const fire: Shape = (x, z, base) => {
   }
   return base + h;
 };
-/** The day's way through the ice (world metres), and how far the middle of a block lies from it: one right by it stood before the camera like a wall. */
+/** The day's way through the ice and the fire land (world metres), and how far the middle of a block or a cone lies from it: one right by it stood before the camera like a wall. */
 let icyWay: [number, number][] = [];
 const fromWay = new Map<number, number>();
 function offWay(cx: number, cz: number) {
@@ -935,7 +997,7 @@ class Along {
 /** Those of them that are not told for 5000 m. */
 const TOLD: Record<string, number | undefined> = { "High pass": PASS.long, "Glowing caves": CAVE.long };
 /** The countries laid along the way: their shapes, asked by where along it one is and how far beside it. */
-const BYWAY: Record<string, NewShape> = { "Sea cliffs": coast, "Great canyon": canyon, "Misty moor": moor, "Flooded forest": flood, "Floating islands": aloft, "High pass": pass, "Glowing caves": caves };
+export const BYWAY: Record<string, NewShape> = { "Sea cliffs": coast, "Great canyon": canyon, "Misty moor": moor, "Flooded forest": flood, "Floating islands": aloft, "High pass": pass, "Glowing caves": caves };
 /** How high the sea stands by the cliffs, once it has been asked for (what is sand there goes by it). */
 let SEA: number | undefined;
 const seaAt = () => {
@@ -965,6 +1027,13 @@ export function placed(name: string, s: number, d: number): Placed | undefined {
   if (!o) return;
   const [x, z, dx, dz] = o.way.spot(o.way.of(s)), out: [number, number] = [dz * o.side, -dx * o.side];
   return { x: x + out[0] * d, z: z + out[1] * d, on: [dx, dz], out, side: o.side };
+}
+/** The other way round: how far into such a country a place lies, and how far to its side. */
+export function told(name: string, x: number, z: number): [s: number, d: number] | undefined {
+  const o = ways.get(AT[name] + 1);
+  if (!o) return;
+  o.way.ask(x, z);
+  return [o.way.in(o.way.s), o.way.d * o.side];
 }
 const COASTS = AT["Sea cliffs"],
   CANYONS = AT["Great canyon"];
@@ -1020,6 +1089,14 @@ export function floodedAt(x: number, z: number) {
   o.way.ask(x, z);
   const s = o.way.in(o.way.s);
   return s < -400 || s > LONG + 400 || Math.abs(o.way.d) > 2600 ? -1 : floodStands({ x, z, s, d: o.way.d * o.side }) * smooth(s > 880 && s < 1620 ? 8.5 : 10.5, s > 880 && s < 1620 ? 11 : 15, Math.abs(o.way.d));
+}
+/** Whether a place lies at one of the flooded forest's two ends, or beyond them. */
+export function floodEnd(x: number, z: number) {
+  const o = ways.get(FLOODED);
+  if (!o) return false;
+  o.way.ask(x, z);
+  const s = o.way.in(o.way.s);
+  return s < 40 || s > LONG - 40;
 }
 /** How high the great canyon's rim lies (m; far below everything where there is none): its rock is coloured in bands from there down (ground.ts). To be asked once the land is set. */
 export function rimOf(route: Route | undefined, ground: (x: number, z: number) => number) {
@@ -1146,7 +1223,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         r = L.route!;
       ways.set(p.region + 1, { way: new Along((s) => pointAt(r.coarse, r.coarseAt, r.from + a + s), p.to - a, TOLD[REGIONS[p.region].name]), side: sideOf(L.seed, p.region) });
     }
-    if (p.region === AT["Blue ice"]) for (let s = begun - 200; s < p.to + 200; s += 20) icyWay.push(pointAt(L.route!.coarse, L.route!.coarseAt, L.route!.from + s));
+    if (p.region === AT["Blue ice"] || p.region === AT["Fire land"]) for (let s = begun - 200; s < p.to + 200; s += 20) icyWay.push(pointAt(L.route!.coarse, L.route!.coarseAt, L.route!.from + s));
     if (p.region === AT["Sand dunes"])
       for (const u of [0.36, 0.72]) {
         const s = L.route!.from + begun + (p.to - begun) * u,
@@ -1339,7 +1416,8 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         // (in a level country a lake's bed comes up toward the border till it is as high as the shore: water ended there in the middle of a lake, in a wall)
         // (by the cells two deep in it and level all round, softened between their middles: so it is all the way up in every cell at the border, be it only one of another country)
         const in2 = (q: number) => (region[q] === here[k] ? deepIn[q] : 0),
-          deepens = LEVEL[here[k]] ? (in2(c) * (1 - fu) + in2(c + 1) * fu) * (1 - fv) + (in2(c + n) * (1 - fu) + in2(c + n + 1) * fu) * fv : 1,
+          // (but the way up to the pass begins 128 m under its country's level: taken for a lake's bed it was held up for 700 m and then fell down a wall, people and all: the owner, 2026-12-26)
+          deepens = LEVEL[here[k]] && here[k] - 1 !== PASSES ? (in2(c) * (1 - fu) + in2(c + 1) * fu) * (1 - fv) + (in2(c + n) * (1 - fu) + in2(c + n + 1) * fu) * fv : 1,
           bed = smooth(0, 1, deepens);
         // (each keeps to itself: what lies between two is narrow)
         w = smooth(0.12, 0.88, w);

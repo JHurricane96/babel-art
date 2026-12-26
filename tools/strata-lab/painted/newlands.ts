@@ -247,6 +247,8 @@ export const floodStands = (p: { x: number; z: number; s: number; d: number }) =
   // (and for a stretch they come close on both sides, so that one goes under them)
   const off = Math.abs(p.d), over = smooth(860, 930, p.s) * smooth(1640, 1560, p.s) * smooth(9, 11, off) * smooth(24, 19, off);
   best = best > 0 ? best * smooth(0.12, 0.3, floodWood(p)) : 0;
+  // (and none beyond its two ends, where the land is dry)
+  best *= smooth(-60, 130, p.s) * smooth(5050, 4860, p.s);
   return Math.max(best, over * (vnoise(p.s / 38, p.d > 0 ? 3.5 : 7.5, 588) > 0.36 ? 0.9 : 0));
 };
 /** Where planks lead over a channel, by its number: metres in. */
@@ -285,8 +287,11 @@ export const ISLES: readonly Aloft[] = [
 ];
 /** The bridges: from where to where along the way (m), and how much each hangs through in its middle. */
 export const BRIDGES: readonly (readonly [number, number, number])[] = [[1290, 1338, 2.2], [1418, 1474, 2.6], [1854, 1916, 3.2], [2516, 2572, 2.8], [2696, 2720, 0.8], [2860, 2924, 3], [3624, 3740, 5]];
-/** How high the way goes: on the walls, on the islands, and (as a straight line, without its sag) on the bridges. */
-export const aloftWay = (s: number) => line([[0, 0], [420, 6], [1240, 62], [1290, 62], ...ISLES.filter((o) => o.way).flatMap((o): [number, number][] => [[o.s - o.r + 2, o.h], [o.s + o.r - 2, o.h]]), [3740, 80], [3790, 80], [4560, 6], [5000, 0]], s);
+/** So much higher than the land round it lies this country (m), but at its two ends: the way climbs up to it along the wall, out of the cloud, and goes down again when it leaves. (The owner, 2026-12-26: one came down from the pass into a valley, "then in the
+ * transition to floating islands they're above clouds. Would probably make more sense to show them climbing up for the entrance, then down for the exit.") */
+export const RAISED = 112;
+/** How high the way goes: up along the wall, on the islands, and (as a straight line, without its sag) on the bridges; and down. */
+export const aloftWay = (s: number) => line([[-90, -RAISED], [1240, 62], [1290, 62], ...ISLES.filter((o) => o.way).flatMap((o): [number, number][] => [[o.s - o.r + 2, o.h], [o.s + o.r - 2, o.h]]), [3740, 80], [3790, 80], [5110, -RAISED]], s);
 /** The stones that hang free over the last gap, in the order one leaps them: how far along and to the side their middles are, how high their tops lie (as `aloftWay`), and how large they are (m from the middle). Between two of them 2.1 to 3 m of
  * air (the concept session's measure: at 5 m nobody believes the leap); in the middle a larger one, to wait for the last. */
 export const STONES: readonly { s: number; d: number; h: number; r: number }[] = (() => {
@@ -314,7 +319,7 @@ export const aloft: NewShape = ({ x, z, base, s, d }) => {
     cleft = PLANKS.reduce((a, [p, q]) => { const m = (p + q) / 2, wide = (q - p) / 2, lean = 14 * (vnoise(side / 60, m, 635) - 0.5) * smooth(9, 40, off); return Math.max(a, wide + 4 * smooth(0, 50, side) - Math.abs(s - m - lean) - 0.3 * Math.max(0, -9 - side)); }, -99),
     gully = 46 * smooth(0.42, 0.95, 1 - 2 * Math.abs(vnoise(s / 190, first ? 0.5 : 7.5, 627) - 0.5)),
     // the valley: hills with wood on them that stand out of the cloud here and there, and the river between them
-    run = d - aloftRiver(s), hills = ((90 + 210 * vnoise(x / 640, z / 640, 639)) * smooth(0.44, 0.74, fbm(x / 420, z / 420, 636, 2)) + 24 * (fbm(x / 130, z / 130, 630, 2) - 0.5)) * smooth(60, 260, Math.abs(run)), floor = (ALOFT.floor + Math.max(-3, hills)) * deepens;
+    run = d - aloftRiver(s), hills = ((90 + 210 * vnoise(x / 640, z / 640, 639)) * smooth(0.44, 0.74, fbm(x / 420, z / 420, 636, 2)) + 24 * (fbm(x / 130, z / 130, 630, 2) - 0.5)) * smooth(60, 260, Math.abs(run)), floor = lerp(W, ALOFT.floor + Math.max(-3, hills), deepens);
   // how far out from the rim: beside the way, beyond the wall's end, or into a cleft
   /* (buttresses lean on the wall and never stand free of it: that gave needles) */ let out = Math.max(v0 > 0 ? Math.max(0.3 * v0, v0 + 0.8 * fray * smooth(6, 40, v0) - gully * smooth(0, 50, v0)) : v0, -end); if (v0 > 0 && end < 0) out = Math.max(out, Math.hypot(v0, end)); out = Math.max(out, cleft * 1.1);
   let h: number;
@@ -329,7 +334,7 @@ export const aloft: NewShape = ({ x, z, base, s, d }) => {
   if (h < floor + 20) h = lerp(h, ALOFT.water - 7, smooth(52, 24, Math.abs(run) + 0.4 * fray) * smooth(0.96, 1, deepens));
   // the shelf itself: level across, and never a ditch toward the wall
   if (out <= 0 && (s < ALOFT.wall[1] || s > ALOFT.back[0])) h = lerp(h, W + 0.14 * (vnoise(x / 5, z / 5, 633) - 0.5), smooth(8.5, 5.5, off));
-  return { h: base + h, level: base + ALOFT.water };
+  return { h: base + RAISED + h, level: base + RAISED + ALOFT.water };
 };
 /** How far an island one only sees reaches toward an angle (0: on along the way). Each is a piece broken out of a wall, and no two alike: four to six sides of its own, some twice as long as wide, one or two bays, here and there a
  * cape. As large as `r` says, whatever its shape; but a lake keeps its round shore on the side where it runs out. (Till 2026-12-25 all twenty were nearly one oval; the owner: "different shapes and sizes so they're a bit less
@@ -478,9 +483,9 @@ export function isleTop(k: number, s: number, d: number, x: number, z: number, /
 // ---- The pass ---------------------------------------------------------------------------------------------------------------------------------------------------------------
 /** From one country over into the next (the owner, 2026-12-25: height only "if a route organically had to climb"; "Both" to a pass and a tunnel). One sees the gap from far off, goes up to it for two kilometres and a half, and then down
  * straight toward what one has just seen. `lakes`: one beside the way up, dark under the mountain, and a large one to look down on (m in, m to the right, how wide, how far under the way beside it). `top`: where the gap is (m in); `horns`: the two mountains beside it (m on from the gap, m to the right, how high over the gap, how wide at the foot); `snow`: from so high over the gap on. */
-export const PASS = { long: 3900, top: 2700, gap: 118, horns: [[-60, -455, 372, 860], [70, 430, 290, 720]], snow: 128, half: 26, lakes: [[1980, 196, 92, 9], [3290, 330, 150, 46]] } as const;
-/** How high the way lies there: one in twelve up, one in nine down, and no corner in it. */
-const passLine = (s: number) => line([[-700, -128], [0, -100], [PASS.top - 70, PASS.gap], [PASS.top + 60, PASS.gap], [3780, 2], [PASS.long, 0]], s);
+export const PASS = { long: 4500, top: 2700, gap: 215, horns: [[-60, -455, 372, 860], [70, 430, 290, 720]], snow: 128, half: 26, lakes: [[1980, 196, 92, 9], [3290, 330, 150, 46]] } as const;
+/** How high the way lies there over the land it comes from and goes to: one in twelve up, one in eight down, and no corner in it. (It began 128 m under the land before it, and one fell into it as into a hole, 2026-12-26.) */
+const passLine = (s: number) => line([[0, 0], [PASS.top - 70, PASS.gap], [PASS.top + 60, PASS.gap], [PASS.long - 60, 0]], s);
 export const passWay = (s: number) => (passLine(s - 150) + passLine(s - 75) + passLine(s) + passLine(s + 75) + passLine(s + 150)) / 5;
 /** The mountains by themselves, over the gap (m; far below it where there are none). */
 export function passRock(u: number, d: number, x: number, z: number) {
@@ -497,7 +502,7 @@ export function passRock(u: number, d: number, x: number, z: number) {
   return h;
 }
 export const pass: NewShape = ({ x, z, base, s, d }) => {
-  const off = Math.abs(d), W = passWay(s), u = s - PASS.top, down = smooth(40, 520, u) * smooth(PASS.long, 3500, s), up = smooth(-60, -420, u), roll = 13 * (fbm(x / 130, z / 130, 698, 2) - 0.5) + 1.1 * (vnoise(x / 11, z / 11, 699) - 0.5);
+  const off = Math.abs(d), W = passWay(s), u = s - PASS.top, down = smooth(40, 520, u) * smooth(PASS.long, 3500, s), up = smooth(-60, -420, u) * smooth(-60, 620, s), roll = 13 * (fbm(x / 130, z / 130, 698, 2) - 0.5) + 1.1 * (vnoise(x / 11, z / 11, 699) - 0.5);
   // going up one is in a wide trough; going down the slope is to the left, and to the right the land falls away
   let h = W + up * (52 * smooth(24, 420, off) + 40 * smooth(400, 1200, off)) + down * (d < 0 ? 74 * smooth(16, 330, off) : -58 * smooth(14, 300, off) + 40 * smooth(420, 1100, off)) + roll * smooth(10, 70, off) + 88 * (fbm(x / 430, z / 430, 708, 3) - 0.46) * smooth(70, 420, off) * (0.35 + 0.65 * smooth(200, 700, Math.abs(u)));
   // a brook's bed beside the way on both sides, as water has cut it
