@@ -22,7 +22,8 @@ function shapeOf(o: Pose, bags: number[], to: Shape): Shape {
 }
 export class Cloth {
   readonly n: number; private P: Float64Array; private Q: Float64Array; private F: Float64Array; private A: Int32Array; private B: Int32Array; private L: Float64Array; private pull: Float64Array; private push: Float64Array; private far: Float64Array; private top: Int32Array; private fast: Uint8Array; private local: Float64Array;
-  private now = NaN; private due = 0; private kept: { t: number; P: Float64Array }[] = []; private was: Shape; private is: Shape; private mid: Shape;
+  /** Until when it is reckoned. */
+  now = NaN; private due = 0; private kept: { t: number; P: Float64Array }[] = []; private was: Shape; private is: Shape; private mid: Shape;
   /** Air against a bit of cloth: how much its square of speed moves it. */
   private air: number;
   constructor(readonly cut: Cut, readonly size: number, private seed: number) {

@@ -116,7 +116,7 @@ class One {
   forget() { this.kept = []; }
   moment(t: number): Moment {
     const was = this.kept.find((q) => q.t === t); if (was) return was.m;
-    const K = this.size, o = this.w.pose(t), a = this.w.hips(t - 0.05), b = this.w.hips(t + 0.05), m: Moment = { x: o.at[0] * K, y: o.at[1] * K, z: o.at[2] * K, dx: Math.sin(o.yaw), dz: Math.cos(o.yaw), v: Math.hypot(b[0] - a[0], b[2] - a[2]) * 10 * K, clip: 0, u: 0, bones: bonesOf(o), cloth: this.cloth?.at(t, o) };
+    const K = this.size, o = this.w.pose(t), a = this.w.hips(t - 0.05), b = this.w.hips(t + 0.05), m: Moment = { x: o.at[0] * K, y: o.at[1] * K, z: o.at[2] * K, dx: Math.sin(o.yaw), dz: Math.cos(o.yaw), v: Math.hypot(b[0] - a[0], b[2] - a[2]) * 10 * K, clip: 0, u: 0, bones: bonesOf(o), /* (a picture of a moment that is not reckoned yet: as it hung on them last) */ cloth: this.cloth?.at(t, t > this.cloth.now + 1e-4 ? this.w.pose(this.cloth.now) : o) };
     this.kept.push({ t, m }); if (this.kept.length > 8) this.kept.shift(); return m;
   }
 }
