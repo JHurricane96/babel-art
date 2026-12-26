@@ -78,8 +78,7 @@ export class Goer {
   private next(want: (t: number, s: number) => number) {
     const w = this.who, now = w.settled === -Infinity ? 0 : w.pieces[w.pieces.length - 1].t1; while (this.gaps.length && this.gaps[0].s1 <= this.s + 0.6) this.gaps.shift();
     if (this.queue.length) { this.play(this.queue.shift()!); if (!this.queue.length && !this.cur) this.rest(); return; }
-    const g = this.gaps[0], left = g ? g.s0 - this.s : Infinity, /* (nobody comes to an edge at full speed) */ wish = (this.hurry = Math.max(0, want(now + 0.3 * w.slow, this.s)) * w.slow), asks = Math.min(wish, 3.1 + 0.4 * Math.max(0, left - 4)), may = g && left < 6 ? (this.may?.(g) ?? 2) : 2;
-    const u = this.until?.(), rest = u === undefined ? undefined : u - this.s;
+    const u = this.until?.(), rest = u === undefined ? undefined : u - this.s, g = this.gaps[0], left = g ? g.s0 - this.s : Infinity, /* (nobody comes to an edge at full speed) */ wish = (this.hurry = Math.max(0, want(now + 0.3 * w.slow, this.s)) * w.slow), asks = this.still && rest !== undefined && rest <= 0.3 ? 0 : Math.min(wish, 3.1 + 0.4 * Math.max(0, left - 4)), may = g && left < 6 ? (this.may?.(g) ?? 2) : 2;
     if (this.still) {
       if (rest !== undefined && rest > 0.3 && rest < 1.7 && !(left < rest + 0.3)) return this.nudge(Math.min(rest, 1.1));
       const edge = !!g && left < 0.42, to = asks < 0.25 ? this.face?.(now) : edge ? g.yaw : this.place(this.s + 0.6).yaw, off = to === undefined ? 0 : near(this.yaw, to) - this.yaw;
@@ -116,7 +115,7 @@ export class Goer {
     let L = from, best: Next[] | undefined, cost = 1e9; for (let i = 0; i < 4; i++) {
       for (const p of L) { const K = this.people.knots[p.k]; for (const [k, mirror, x] of [[p.k, p.mirror, 0] as const, ...K.near.map((n) => [n.k, p.mirror !== n.swap, n.cost] as const)]) {
         const q = this.people.knots[k], c = q.c, T = c.touches, last = T.length - 1; if (!/stop/.test(c.what) || q.i >= last || q.i < last - 4 || T[q.i].on < c.sets + 5) continue;
-        const rest = c.far(T[q.i].on, c.stands), all = p.s + rest, a = clamp(there ? room / all : Math.min(1, room / all), there ? 0.6 : 0.42, there ? 1.18 : 1), w = p.cost + x + 3 * Math.log(a) ** 2 + (there ? 2.2 * Math.abs(room - all * a) : 0) + (all * a > room + 0.05 ? 9 + all * a - room : 0) + 0.12 * (last - q.i) + 0.15 * rnd(this.n, k); if (w >= cost) continue; cost = w; const b = a < 0.8 ? 0.9 : 1;
+        const rest = c.far(T[q.i].on, c.stands), all = p.s + rest, a = clamp(there ? room / all : Math.min(1, room / all), there ? 0.6 : 0.42, there ? 1.06 : 1), w = p.cost + x + 3 * Math.log(a) ** 2 + (there ? 2.2 * Math.abs(room - all * a) : 0) + (all * a > room + 0.05 ? 9 + all * a - room : 0) + 0.12 * (last - q.i) + 0.15 * rnd(this.n, k); if (w >= cost) continue; cost = w; const b = a < 0.8 ? 0.9 : 1;
         best = this.steps(p).map((o) => ({ ...o, a: o.a * a, b: o.b * b })); for (let j = q.i; j < last; j++) best.push({ c, mirror, f0: T[j].on, f1: T[j + 1].on, i: j, j: j + 1, a, b }); best.push({ c, mirror, f0: T[last].on, f1: Math.max(T[last].on + 4, c.stands), i: last, j: -1, a, b: 1, rests: true });
       } }
       L = this.best(L.flatMap((p) => this.ways(p, Math.max(0.9, 0.75 * p.v), 0)), 12).filter((p) => p.cost < cost);

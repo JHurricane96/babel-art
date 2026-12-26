@@ -9,7 +9,7 @@ export const near = (a: number, b: number) => a + Math.atan2(Math.sin(b - a), Ma
 /** The path of least jerk from a place, a speed and an acceleration to others, `h` later; at `t` from its beginning. */
 export function quint(h: number, p0: number, v0: number, p1: number, v1: number, t: number) { const d = p1 - p0 - v0 * h, v = (v1 - v0) * h, u = t / h, u3 = u * u * u; return p0 + v0 * t + u3 * (10 * d - 4 * v + u * (-15 * d + 7 * v) + u * u * (6 * d - 3 * v)); }
 export interface Knot { t: number; x: number; z: number; /** It stands still there. */ rests?: boolean }
-export interface Way { t: number; yaw: number }
+export interface Way { t: number; yaw: number; /** They stood then: no turn from before goes on, nor does one begin sooner. */ still?: boolean }
 /** An even way through knots, never faster at one than the ways before and after it allow (or it would swing back). */
 export function wayAt(O: Knot[], t: number): [number, number] {
   let i = 0; while (i < O.length - 2 && t > O[i + 1].t) i++; const a = O[i], b = O[Math.min(O.length - 1, i + 1)], h = b.t - a.t;
@@ -19,7 +19,7 @@ export function wayAt(O: Knot[], t: number): [number, number] {
 /** An even turning through knots; over a long rest it comes only shortly before the next. */
 export function headAt(Y: Way[], t: number, long: number): number {
   let i = 0; while (i < Y.length - 2 && t > Y[i + 1].t) i++; const a = Y[i], b = Y[Math.min(Y.length - 1, i + 1)], h = b.t - a.t; if (a === b || t >= b.t) return b.yaw; if (t <= a.t) return a.yaw; if (h > long) return lerp(a.yaw, b.yaw, soft(b.t - long, b.t, t));
-  const at = (j: number) => { const p = Y[j - 1], q = Y[j + 1]; return p && q && Y[j].t - p.t <= long && q.t - Y[j].t <= long ? (q.yaw - p.yaw) / (q.t - p.t) : 0; }, u = (t - a.t) / h, u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * a.yaw + (u3 - 2 * u2 + u) * h * at(i) + (3 * u2 - 2 * u3) * b.yaw + (u3 - u2) * h * at(i + 1);
+  const at = (j: number) => { const p = Y[j - 1], q = Y[j + 1]; return p && q && !Y[j].still && Y[j].t - p.t <= long && q.t - Y[j].t <= long ? (q.yaw - p.yaw) / (q.t - p.t) : 0; }, u = (t - a.t) / h, u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * a.yaw + (u3 - 2 * u2 + u) * h * at(i) + (3 * u2 - 2 * u3) * b.yaw + (u3 - u2) * h * at(i + 1);
 }
 /** What carries a foot, by how far it is from its last place to its next (0 to 1): the last place, the next, and between them the body (or a longer step than the recorded one would tear the leg out behind). */
 export function held(u: number): [number, number, number] { const a = 1 - soft(0, 0.62, u), b = soft(0.42, 1, u); return [a, b, 1 - a - b]; }

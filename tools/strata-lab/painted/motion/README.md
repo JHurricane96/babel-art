@@ -15,7 +15,8 @@ They move as recordings of real people do, put together step by step, and wear c
 | `../beasts.ts` | Draws them: the card moves the points by the bones (`hung` in its shader) and by the cloak's net (`clothed`). |
 | `check.ts` | By numbers, in seconds: `npx tsx motion/check.ts [a word of its name]`. Feet that slide, how hard any joint is pulled (more than some 700 m/s² is a jump; `SAY=700` says when and in which step), whether anything changes after it has begun. |
 | `norm.ts`, `adult.ts` | `npx tsx motion/norm.ts`: every stride they take, as they are put together, beside what is measured on adults who walk and run (knee and thigh, every 5 % of a stride). **Run it after any change to `rig.py`, `body.ts` or `goer.ts`.** |
-| `bare.ts`, `looks/bare.js` | Bare figures, to look at the movement alone, and somebody moved only by the published measurements beside them. |
+| `hops.ts` | `npx tsx motion/hops.ts`: does anybody ever hop by some millimetres from one moment to the next, above all while they stop, stand, turn and set off? |
+| `bare.ts`, `looks/` | Bare figures, to look at the movement alone, and somebody moved only by the published measurements beside them. |
 | `view.ts`, `view.mjs` | A look at them by themselves, without the world, in seconds: `node motion/view.mjs OUT.png --js=FILE.js --strip=12 --cols=12`. |
 
 `walk.mjs leaps` (with `LANDS=new` for the new countries) takes them over the day's stones at every pace and through every change of pace: does each foot come down on a stone, do they keep off each other?

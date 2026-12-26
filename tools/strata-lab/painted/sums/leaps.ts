@@ -44,7 +44,7 @@ export function leaps(file: string, { blind = false } = {}) {
       const r = { km, what: v0 ? `from ${v0} to ${v1} m/s` : `put there standing${v1 ? `, then on at ${v1} m/s` : ""}`, places: 0, off: 0, going: 0, fast: 0 };
       for (let from = d.from - 22; from < d.to - 10; from += 3.4) {
         const p = new Party(at, recorded()); let t = 0, us = from - 6 * v0, was; r.places++;
-        const long = v0 > 2 && !v1 ? 900 : 480;
+        const long = !v1 ? 780 : 480;
         for (let k = 0; k < long; k++) {
           const v2 = k * DT < (v0 ? 6 : 2) ? v0 : v1, v = v2 > 0.3 && us > d.from - 22 && us < d.to ? deckMost(d, v2) : v2; us += v * DT; t += DT; p.step(t, DT, us, v, 1e9, asked); feet(p, r);
           const M = PARTY.map((_, i) => p.one(i, t));

@@ -31,7 +31,7 @@ export type Stones = { x: number; z: number; y: number; r: number; s: number }[]
 export interface Asked { narrow(s: number, side: number): number; rope(s: number): number; stones(s: number): Stones | undefined; /** How high one treads at a place of the world (a bridge is not the ground). */ tread(x: number, z: number): number; /** On a bridge with ropes: how high over what one treads on the hand ropes hang at a metre of the way, and how far to each side. */ hand?(s: number): { high: number; out: number } }
 /** Over the stones they draw apart, so that no two stand on a small one: so much further behind each other, as a share of what it is elsewhere, from some way before the first to some way after the last. */
 const APART = 1.3,
-  apart = (l: Stones | undefined, s: number) => (l ? 1 + APART * smooth(l[0].s - 26, l[0].s - 3, s) * smooth(l[l.length - 1].s + 30, l[l.length - 1].s + 3, s) : 1),
+  apart = (l: Stones | undefined, s: number) => (l ? 1 + APART * smooth(l[0].s - 38, l[0].s - 4, s) * smooth(l[l.length - 1].s + 30, l[l.length - 1].s + 3, s) : 1),
   /** So near the edge of a stone the ankle stands for a leap (m): the ball of the foot is on it, the toes are over it. */
   EDGE = 0.2;
 /** On the stones each keeps a little to one side, so that two have room on one if it comes to that (m to the right). */
@@ -81,7 +81,7 @@ class One {
     this.w = new Walker(i + 3, K, (x, z) => this.ground(x * K, z * K) / K);
     this.g = new Goer(this.w, people, (s) => { const [x, z] = this.at(s * K); return [x / K, z / K]; }, LIKE[i], (s) => this.lane(s * K) / K);
     // (nobody leaps on to a stone where the one before them still stands, unless it is a long one and they have gone on over it)
-    this.g.may = (g) => { const on = g.s1 * K, o = i ? party.all[i - 1] : undefined, s = o ? o.g.s * o.size : 1e9, v = !o || o.g.still ? 0 : (o.g.v * o.size) / o.w.slow; return s < on - 12 || (party.v > 2.2 ? s + 0.9 * v > on + (o?.g.still ? 2.6 : 1.6) : s + 0.6 * v > on + (o?.g.still ? 3 : 2)) ? 2 : 0; };
+    this.g.may = (g) => { const on = g.s1 * K, o = i ? party.all[i - 1] : undefined, s = o ? o.g.s * o.size : 1e9, v = !o || o.g.still ? 0 : (o.g.v * o.size) / o.w.slow; return s < on - 12 || (party.v > 2.2 ? s + 1.15 * v > on + (o?.g.still ? 2.6 : 1.6) : s + 1.4 * v > on + (o?.g.still ? 3 : 2)) ? 2 : 0; };
     this.w.gaze = (t) => this.gaze(t); this.w.arms = (t, side) => this.arms(t, side); this.w.grip = (t, side) => (this.party.asked?.hand ? this.grip(t, side) : undefined); this.g.until = () => { const q = this.party.row; return q && !q.left ? q.spots[i].s / K : undefined; };
     this.g.face = () => { const l = this.party.look, q = this.party.row; if (!l && q && !q.left) { const [dx, dz] = along(this.way, q.s, 3); return Math.atan2(dx, dz) + q.turn; } if (!l) return undefined; const h = this.w.last, to = Math.atan2(l.x / K - h[0], l.z / K - h[1]); return to; };
   }
@@ -151,6 +151,8 @@ export class Party {
   /** What they turn to when they stand (a view, a herd that goes by): where it is; and from when to when the first of them points at it (s; none: nobody does). */
   look?: { x: number; z: number; from?: number; to?: number };
   last?: { x: number; z: number };
+  /** Since when they are told to stop. */
+  private told?: number;
   /** Where they stand side by side, or have just stood. */
   row?: Row;
   /** Since when there is something to look at (s). */
@@ -183,7 +185,9 @@ export class Party {
   private stand(going: number, no: boolean) {
     const q = this.row, a = this.all[0], S = a.g.s * a.size; if (no) return void (this.row = undefined);
     if (q && !q.left && going > 0.12) (q.left = true), (q.off = this.then); if (q?.left && S > q.s + LOOSE + 6) this.row = undefined; if (q?.before && S > q.before.s + LOOSE + 6) q.before = undefined;
-    const now = this.row; if (going > 0.12) return; const made = !now || now.left, s = made ? S + (a.g.still ? 0 : 1.9 + 0.95 * Math.max(0.6, a.g.v * a.size / a.w.slow)) : now.s; if (made) (this.row = { s, spots: [], turn: 0, quick: Math.max(2.2, Math.min(1.45 * this.v, this.v + 0.6)), left: false, before: now }), (this.s = Math.max(this.s, s));
+    const now = this.row; if (going > 0.12) return void (this.told = undefined); this.told ??= this.then!;
+    // (what there is to see may be told a moment later than the stop)
+    if ((!now || now.left) && !this.look && this.then! - this.told < 0.5) return; const made = !now || now.left, s = made ? S + (a.g.still ? 0 : 1.9 + 0.95 * Math.max(0.6, a.g.v * a.size / a.w.slow)) : now.s; if (made) (this.row = { s, spots: [], turn: 0, quick: Math.max(1.95, Math.min(1.45 * this.v, this.v + 0.6)), left: false, before: now }), (this.s = Math.max(this.s, s));
     const o = this.row!; if (!made && a.g.still) return;
     // (toward what there is to see, or ahead)
     if (this.look) { const [x, z] = a.where(s), [dx, dz] = a.toward(s); o.turn = toward(0, Math.atan2(this.look.x - x, this.look.z - z) - Math.atan2(dx, dz), 1); }

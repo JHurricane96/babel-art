@@ -16,6 +16,8 @@ const along = (d: V3, h: V3): M3 => { const y = mul(d, -1), z = norm(sub(h, mul(
 /** A turn, turned about the way up by `w` (to the right), and tipped ahead by `p`, in the frame it is told in. */
 const swung = (r: M3, w: number, p = 0): M3 => { const c = Math.cos(w), s = Math.sin(w), cp = Math.cos(p), sp = Math.sin(p); return r.map((v) => { const x = v[0] * cp + v[1] * sp, y = v[1] * cp - v[0] * sp; return [c * x - s * v[2], y, s * x + c * v[2]]; }) as M3; };
 /** Beyond as far as it was stretched in the recording (`own`) a leg gives way softly; as far as that it is left alone. (It once began to give way at 0.985 of its length, and no knee was ever straighter than 16 degrees: "like humanoid robots". norm.ts) */
+/** So far at most the hips go down to where both feet reach (m). */
+const DOWN = 0.075;
 const ease = (l: number, own: number) => { const a = clamp(own, LEG * 0.93, LEG * 0.9992); return l < a ? l : a + (LEG - a) * (1 - Math.exp((a - l) / (LEG - a))); };
 const LEG = (BODY.thigh + BODY.shin) * 0.9997, rnd = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 
@@ -58,7 +60,7 @@ export class Walker {
   /** The next stretch: of recording `c` from picture `f0` to `f1`, `T` seconds long. `to`: where the body is at its end (the even way), and which way it goes there; `j`: the footfall it ends with, if any, and `at`: where that is to be, if the ground asks for a place. `rests`: they stand there. */
   go(o: { c: Clip; mirror: boolean; f0: number; f1: number; T: number; i: number; j: number; to: { x: number; z: number; yaw: number }; at?: { x: number; y?: number; z: number; yaw: number }; wide?: number; reach?: number; rests?: boolean }) {
     const last = this.pieces[this.pieces.length - 1], t0 = last.t1, t1 = t0 + o.T, p: Piece = { c: o.c, mirror: o.mirror, f0: o.f0, f1: o.f1, t0, t1, i: o.i, j: o.j, nr: [0, 0] }, time = (f: number) => t0 + ((f - o.f0) / (o.f1 - o.f0)) * o.T;
-    this.pieces.push(p); if (o.i < 0) this.lie({ t: t0, y: this.land(t0), v: 0 }), this.ways[this.ways.length - 1].t < t0 - 0.02 && this.ways.push({ t: t0, yaw: this.ways[this.ways.length - 1].yaw });
+    this.pieces.push(p); if (o.i < 0) this.lie({ t: t0, y: this.land(t0), v: 0 }), (this.ways[this.ways.length - 1].still = true), this.ways[this.ways.length - 1].t < t0 - 0.02 && this.ways.push({ t: t0, yaw: this.ways[this.ways.length - 1].yaw, still: true });
     // when the feet that stand now leave the ground
     for (const q of o.c.touches) if (q.off > o.f0 && q.off <= o.f1 && q.on < o.f1) { const f = (o.mirror ? 1 - q.foot : q.foot) as 0 | 1, w = this.lastOf(f, t0 + 0.02); if (w && q.off < o.c.n - 1 && (q.on <= o.f0 + 2 || w.off === Infinity)) this.leave(w, time(q.off), t0); }
     // (one that is in the air already in this recording, but stood in the one before)
@@ -102,18 +104,22 @@ export class Walker {
   private see(p: Piece, f: number, o: Doing): Doing { p.c.at(f, p.mirror, o); o.gone[0] += p.nr[0]; o.gone[1] += p.nr[1]; return o; }
   /** What the body does at a moment. */
   private does(t: number): Doing {
-    const P = this.pieces, [A, B] = this.buf; let k = 0; while (k < P.length - 1 && t > P[k].t1) k++; const p = P[k]; this.see(p, this.picture(k, t), A);
-    // over from the one before, or already into the next
-    for (const e of [k, k + 1]) {
-      const a = P[e - 1], b = P[e]; if (!a || !b || (a.c === b.c && a.mirror === b.mirror && Math.abs(a.f1 - b.f0) < 0.01)) continue;
-      const T = b.t0, ra = (a.f1 - a.f0) / (a.t1 - a.t0), rb = (b.f1 - b.f0) / (b.t1 - b.t0), idle = a.c.what === "idle", rest = b.c.what === "idle", stepA = a.j >= 0 ? a.c.touches[a.j + 1] : undefined, stepB = b.i > 0 ? b.c.touches[b.i - 1] : undefined,
-        // (both are seen at the same moment of the stride: from the footfall before to this one, and from this one to the next)
-        fa = stepA && stepA.on > a.f1 + 3 ? (stepA.on - a.f1) / (b.t1 - b.t0) : ra, fb = stepB && stepB.on < b.f0 - 3 ? (b.f0 - stepB.on) / (a.t1 - a.t0) : rb,
-        before = idle ? 0 : Math.min(0.5 * (a.t1 - a.t0), 0.4 * this.slow, b.f0 / fb), after = rest ? Math.min(0.9, (a.c.n - 1 - a.f1) / ra + 0.35) : Math.min((idle ? 0.8 : 0.5) * (b.t1 - b.t0), (idle ? 0.55 : 0.4) * this.slow, idle ? 9 : Math.max(0.06, (a.c.n - 1 - a.f1) / fa));
-      if (t <= T - before || t >= T + after) continue; const w = soft(T - before, T + after, t);
-      if (e === k) { this.see(a, a.f1 + (t - T) * fa, B); mixed(A, B, 1 - w); } else { this.see(b, b.f0 - (T - t) * fb, B); mixed(A, B, w); }
-    }
+    const P = this.pieces, [A, B] = this.buf; let k = 0; while (k < P.length - 1 && t > P[k].t1) k++;
+    // over from the one before (and from the one before that, if one is over sooner than they have come into it: who stands for half a second and turns), or already into the next
+    let e = k, o = k > 0 ? this.over2(k) : undefined; while (o && t < P[e].t0 + o.after) (e--, (o = e > 0 && e > k - 3 ? this.over2(e) : undefined));
+    const at = (n: number, d: Doing) => { const p = P[n]; if (n === k) return this.see(p, this.picture(k, t), d); const q = this.over2(n + 1); const run = (t - p.t1) * (q?.fa ?? (p.f1 - p.f0) / (p.t1 - p.t0)); return this.see(p, p.f1 + (q && q.room < 1e6 ? q.room * (1 - Math.exp(-run / q.room)) : run), d); };
+    at(e, A); for (let n = e + 1; n <= k; n++) { const q = this.over2(n)!; at(n, B), mixed(A, B, soft(P[n].t0 - q.before, P[n].t0 + q.after, t)); }
+    const next = k + 1 < P.length ? this.over2(k + 1) : undefined; if (next && t > P[k + 1].t0 - next.before) { const b = P[k + 1]; this.see(b, b.f0 - (b.t0 - t) * next.fb, B), mixed(A, B, soft(b.t0 - next.before, b.t0 + next.after, t)); }
     return A;
+  }
+  /** How one goes over from the piece before into this one: for so long before it and after, and how fast each goes on meanwhile (pictures a second). None if it is the same recording going on. */
+  private over2(k: number): { before: number; after: number; fa: number; fb: number; /** So many pictures the one before may still go on, slower and slower: whoever stands does not lift the foot they lifted next in that recording. */ room: number } | undefined {
+    const a = this.pieces[k - 1], b = this.pieces[k]; if (a.c === b.c && a.mirror === b.mirror && Math.abs(a.f1 - b.f0) < 0.01) return undefined;
+    const ra = (a.f1 - a.f0) / (a.t1 - a.t0), rb = (b.f1 - b.f0) / (b.t1 - b.t0), idle = a.c.what === "idle", rest = b.c.what === "idle", stepA = a.j >= 0 ? a.c.touches[a.j + 1] : undefined, stepB = b.i > 0 ? b.c.touches[b.i - 1] : undefined,
+      // (both are seen at the same moment of the stride: from the footfall before to this one, and from this one to the next)
+      fa = stepA && stepA.on > a.f1 + 3 ? (stepA.on - a.f1) / (b.t1 - b.t0) : ra, fb = stepB && stepB.on < b.f0 - 3 ? (b.f0 - stepB.on) / (a.t1 - a.t0) : rb;
+    const lift = rest ? Math.min(a.c.n - 1, ...a.c.touches.filter((q) => q.off > a.f1 - 1 && q.off < a.c.n - 2).map((q) => q.off)) : 0;
+    return { fa, fb, room: rest ? Math.max(0.5, lift - 1 - a.f1) : Infinity, before: idle ? 0 : Math.min(0.5 * (a.t1 - a.t0), 0.4 * this.slow, b.f0 / fb), after: rest ? 0.9 : Math.min((idle ? 0.8 : 0.5) * (b.t1 - b.t0), (idle ? 0.55 : 0.4) * this.slow, idle ? 9 : Math.max(0.06, (a.c.n - 1 - a.f1) / fa)) };
   }
   /** What the body goes on: the ground on its even way, and how much higher it flies than the recording did. */
   private under(t: number) { let y = this.land(t); for (const a of this.arcs) if (t > a.t0 && t < a.t3) y += t < a.t1 ? quint(a.t1 - a.t0, 0, 0, 0, a.v, t - a.t0) : t < a.t2 ? 0.5 * a.g * (t - a.t1) * (a.t2 - t) : quint(a.t3 - a.t2, 0, -a.v, 0, 0, t - a.t2); return y; }
@@ -141,7 +147,7 @@ export class Walker {
     // The hips go as high as the standing legs carry them, each as straight as it was in the recording: over a step a finger's breadth shorter than the recorded one they would else hang so low that the knee is bent by ten degrees more, and that is what one sees.
     // (with both on the ground, by the one that reaches less far)
     const Q0 = R(0), own = [0, 1].map((f) => len(add(mul(R(4 + f)[1], BODY.thigh), mul(R(6 + f)[1], BODY.shin)))), hipAt = (f: 0 | 1, y: number): V3 => { const o = by(Q0, [0, 0, f ? -BODY.hip : BODY.hip]); return [H[0] + sh * o[0] + ch * o[2], y + o[1], H[2] + ch * o[0] - sh * o[2]]; }, stands = (c: Contact) => soft(c.on - 0.09, c.on + 0.03, t) * (c.lets === Infinity ? 1 : 1 - soft(c.lets, Math.max(c.off, c.lets + 0.12), t));
-    let all = 0, most = 0, sum = 0; for (const f of [0, 1] as const) { const q = feet[f], there = Math.max(stands(q.p), q.n ? stands(q.n) : 0); if (!(there > 0)) continue; const a = hipAt(f, H[1]), flat = Math.hypot(q.x - a[0], q.z - a[2]), end = Math.min(own[f], LEG), up = clamp(q.y + Math.sqrt(Math.max(0.01, end * end - Math.min(flat, end - 0.02) ** 2)) - a[1], -0.16, 0.06), w = there * Math.exp(-up / 0.008); (all += w), (sum += w * up), (most = Math.max(most, there)); }
+    let all = 0, most = 0, sum = 0; for (const f of [0, 1] as const) { const q = feet[f], there = Math.max(stands(q.p), q.n ? stands(q.n) : 0); if (!(there > 0)) continue; const a = hipAt(f, H[1]), flat = Math.hypot(q.x - a[0], q.z - a[2]), end = Math.min(own[f], LEG), y0 = Math.min(0.06, q.y + Math.sqrt(Math.max(0.01, end * end - Math.min(flat, end - 0.02) ** 2)) - a[1]), /* (a long step: rather the heel behind comes up than the hips go down into a lunge) */ up = y0 < 0 ? -DOWN * (1 - Math.exp(y0 / DOWN)) : y0, w = there * Math.exp(-up / 0.008); (all += w), (sum += w * up), (most = Math.max(most, there)); }
     return { d, h, sh, ch, H, R, feet, Q0, own, rise: all > 0 ? (sum / all) * most : 0 };
   }
   /** `rise`, asked every fortieth of a second once and gone through softly: else every start and end of a stance shook them. */
