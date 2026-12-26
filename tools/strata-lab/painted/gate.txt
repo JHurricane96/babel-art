@@ -1,4 +1,5 @@
-# What every version has to pass before it is offered to the owner (docs/vista-board.md). On GitHub's twenty machines, some 15 to 20 minutes:
+# What every version has to pass before it is offered to the owner (docs/vista-board.md). FIRST CHOICE IS THE OWNER'S LAPTOP (the owner, 2026-12-26: "Why are you doing things on Github machines, my laptop is available"): look at `desk/now`,
+# and if it is on and not paused send the checks there (tools/render-machine/README.md). Only when it is closed or paused, on GitHub's twenty machines, some 15 to 20 minutes:
 #   node tools/strata-lab/painted/fan.mjs OUT tools/strata-lab/painted/gate.txt [--of=COMMIT]
 # and beside it the general test (tester/). Put today's and tomorrow's day in. Twenty lines at most. A check that fails on the version the owner has as well is no news, but goes on the list of what is open.
 # Before it, by arithmetic and in a minute each, for the land itself, which no check that holds the page against a better drawing of the same land can judge; today's day and the four after it, against the owner's version:
