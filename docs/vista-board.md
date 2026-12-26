@@ -50,6 +50,8 @@ don't like the lag between me putting something on the board and it being read b
 3. `update` it with `reply` and `replyAt`: what you did or will do, in a sentence or two, no jargon.
 4. Bring the item up to date: an item that was answered goes to `working` or `done`, and its `answer` field away (`{"__delete__": true}`) if you ask something new on it.
 
+**The room for films is 1 GB, and it was full twice** (25 and 26 December). Whoever puts a newer film or picture in the place of an older one of their own deletes the older one at once (`delete_asset`), when no card names it any more. What others put there is deleted only on the owner's word.
+
 **Pictures and films:** `upload_asset` to the board (jpg at quality 85 and some 1600 points wide; films as mp4, H.264), and put the `opaque_id` in `media`. One picture, one caption: what it is, where, when. Not
 the render desk's own files: those are cleared away.
 
