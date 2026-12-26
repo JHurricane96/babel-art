@@ -4,7 +4,7 @@
 //   npx tsx tools/strata-lab/painted/sums/dry.ts 20261225 [20261226 ...]      (half a minute, all days at once; some seconds once their land is made. Kilometres of the day, as the page counts them)
 import { BIOMES } from "../../../../engine/strata/biomes";
 import { pointAt } from "../../vista/journey";
-import { G, biomeAt, ground } from "../../vista/land";
+import { G, RIVER, biomeAt, ground } from "../../vista/land";
 import { dayOf } from "../road";
 import { madeDays, openDay } from "./opened";
 
@@ -16,7 +16,8 @@ for (const [nth, day] of days.entries()) {
   for (let s = 0; s <= end; s += 2) {
     const [x, z] = pointAt(R.way, R.at, s), name = BIOMES[biomeAt(x, z)]?.name ?? "", h = ground(x, z), deep = G.level - h, own = name === "Rice terraces", over = R.decks?.some((d) => s > d.from - 2 && s < d.to + 2);
     if (own) rice += 2;
-    if (deep > 0.004 && !over) { wet[name] = (wet[name] ?? 0) + 2; if (own) { run += 2; longest.deep = Math.max(longest.deep, deep); if (run > longest.m) (longest.m = run), (longest.at = s); } } else run = 0;
+    // (a river the road goes through is a river, not a field: three of them on 20261227)
+    if (deep > 0.004 && !over && RIVER.off >= RIVER.half + 6) { wet[name] = (wet[name] ?? 0) + 2; if (own) { run += 2; longest.deep = Math.max(longest.deep, deep); if (run > longest.m) (longest.m = run), (longest.at = s); } } else run = 0;
     was = own ? [...was.slice(-4), h] : [];
     if (was.length === 5) { const k = Math.abs(h - was[0]) / 8; if (k > steep) (steep = k), (steepAt = s); if (k > 0.45) hill += 2; }
     // (water on both sides: how high the middle stands over it, and how far it is from water to water)

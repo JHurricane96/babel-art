@@ -21,8 +21,10 @@ The owner, 2026-12-25, 10:11 UTC, with their yes to `main` (pull request 50, pub
 the new biomes, verticality and the camera angles (i.e. new features) over fixing what we have now, as I think we're in a decent spot." So:
 
 1. **On the integration page since 25 December, 22:37 UTC, on the owner's word** (bce11a3, tested as 1770b9e): the rice terraces anew with a dry bank for the road, the grass, the road without dead ends, a camera that looks aside, the fallen trunk,
-   the halfway birds. Whether it goes to `main` is asked in `items/next-batch`. The next one takes the thunderstorm (the owner's yes, 21:43 UTC: "Exit of the storm should be a bit more gradual, but looks good"), the shadows beside deep drops and
-   under the maples, and a road clear of boughs (`sums/boughs.ts`).
+   the halfway birds. Whether it goes to `main` is asked in `items/next-batch`. **Since 26 December, 00:43 UTC, the version after it is there too** (7f2c99b, tested as beb77b8): the thunderstorm (`painted/squall.ts`, its checks `tester/squall*.js`), the shadows beside deep drops and under the maples, a road clear of
+   boughs (`sums/boughs.ts`). The three travellers' new movement (`painted/motion/`) is in the code, but shows only where they do (`?party`, `LANDS=new`).
+   **What comes first now** (the owner, 26 December, 00:37 UTC): how the three move ("fluid and realistic, no choppy transitions, they need to have some weight too", cloaks that flutter) "and good camera angles next, before looking too closely at the new
+   biomes, so this is becoming a blocker". Movement: the concept session. The camera in the page: the lead.
 2. **New things go first:** the islands with their party, the pass, the tunnel, camera angles tied to places (from above at long crossings; the party small under a mountain; from below on the canyon's ledge; low beside them on the ridge).
 3. **Small faults in what we have go into `BUGS.md` and wait,** unless the owner points at one.
 
