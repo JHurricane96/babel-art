@@ -1,6 +1,7 @@
 // The painted page's worker: makes the day's world and land, finds its places, and builds bands of the grids (as Vista's
 // does, ../vista/worker.ts), with few trees left of the many Vista grows.
 import { generateWorld } from "../../../engine/strata/world2d";
+import { BIOMES } from "../../../engine/strata/biomes";
 import { KIND, TREE_KINDS, hash2 } from "../vista/common";
 import { rimIn } from "./rims";
 import { buildBand } from "../vista/grids";
@@ -25,12 +26,14 @@ import { WADE, coarser, farther } from "./wade";
 import { filler } from "../concept/stage/stormfill";
 import { SHAPE } from "./squallshape";
 
+/** The wood in the ravine before the glowing caves: a thick one, unlike all others. */
+const DEEP = BIOMES.findIndex((b) => b.name === "Cavern woods");
 /** Of Vista's trees, how many stand here: few, so that each is seen (the owner: "like 10x" fewer). They keep together: a wood
  * is where many of its cells keep theirs, with clearings, not an even thinning. */
-export const keeps = (x: number, z: number, wood: number) => {
+export const keeps = (x: number, z: number, wood: number, more = 1) => {
   const c = Math.floor(x / 2),
     r = Math.floor(z / 2);
-  return hash2(c, r, 77) < (wood ? 0.1 : 0.3);
+  return hash2(c, r, 77) < (wood ? 0.1 : 0.3) * more;
 };
 
 let cloud: { key: string; fill: (t: number) => Uint8Array } | undefined;
@@ -147,7 +150,7 @@ function work(job: any) {
         const at = (Math.round((T[i + 2] - job.spec.z0) / job.spec.cell) - job.r0) * job.spec.n + Math.round((T[i] - job.spec.x0) / job.spec.cell);
         // (on a part that is only sketched: as it will be)
         const q = exact?.(at);
-        if (!keeps(T[i], T[i + 2], q?.more().woods ?? b.nrm[at * 4 + 3] ?? 0) || !clear(way, T[i], T[i + 2], 4.5 + (T[i + 4] === WILLOW ? 0.85 : 0.52) * T[i + 3]) || aloftAt(T[i], T[i + 2])) continue;
+        if (!keeps(T[i], T[i + 2], q?.more().woods ?? b.nrm[at * 4 + 3] ?? 0, ((q?.biome ?? b.kind[at * 2 + 1] ?? 255) & (ALOFT - 1)) === DEEP ? 3.4 : 1) || !clear(way, T[i], T[i + 2], 4.5 + (T[i + 4] === WILLOW ? 0.85 : 0.52) * T[i + 3]) || aloftAt(T[i], T[i + 2])) continue;
         const o = native(q?.biome ?? b.kind[at * 2 + 1] ?? 255, T[i + 4], T[i], T[i + 2]);
         few.push(T[i], T[i + 1], T[i + 2], o.h ? o.h[0] + (o.h[1] - o.h[0]) * hash2(Math.floor(T[i]), Math.floor(T[i + 2]), 343) : T[i + 3], o.kind, T[i + 5]);
       }

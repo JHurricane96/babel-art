@@ -24,7 +24,7 @@ if (!isMainThread) {
     };
   new Function("self", workerData)(self);
   parentPort.on("message", (seed) => {
-    const land = ask({ type: "world", seed, n: 512, regions: true, trial: ["new", "four"].includes(process.env.LANDS) && process.env.LANDS }).land;
+    const land = ask({ type: "world", seed, n: 512, regions: true, trial: ["new", "four", "twelve"].includes(process.env.LANDS) && process.env.LANDS }).land;
     // (as the page does: the views are looked for on the land with its countries' own shapes)
     ask({ type: "land", data: land });
     const { spots, coarse, coarseAt } = ask({ type: "places", land, km: 40 });

@@ -66,7 +66,7 @@ float wetBeside(vec2 p) { vec2 f = clamp((p - g0.xy) / g0.z, vec2(0.0), vec2(g0.
 /** The water's level at a place, or by it, within r m (-1e9: none). */
 float levelBy(vec2 p, float r) { ivec2 o = ivec2(floor((p - g0.xy) / g0.z + 0.5)); if (wetCell(o)) return texelFetch(h0, o, 0).r;
   for (int k = 0; k < 16; k++) { float a = float(k) * 0.7854 + (k > 7 ? 0.39 : 0.0); ivec2 q = clamp(o + ivec2(round(vec2(cos(a), sin(a)) * r * (k > 7 ? 1.0 : 0.5) / g0.z)), ivec2(0), ivec2(int(g0.w) - 1)); if (wetCell(q)) return texelFetch(h0, q, 0).r; } return -1e9; }
-vec4 landN(vec2 p) { return fineAt(p) ? texture(n0, ((p - g0.xy) / g0.z + 0.5) / g0.w) : within(g1, p) ? texture(n1, ((p - g1.xy) / g1.z + 0.5) / g1.w) : texture(n2, ((p - g2.xy) / g2.z + 0.5) / g2.w); }
+vec4 landN(vec2 p) { return fineAt(p) ? textureLod(n0, ((p - g0.xy) / g0.z + 0.5) / g0.w, 0.0) : within(g1, p) ? textureLod(n1, ((p - g1.xy) / g1.z + 0.5) / g1.w, 0.0) : textureLod(n2, ((p - g2.xy) / g2.z + 0.5) / g2.w, 0.0); }
 /** The biome's colours: 0 grass, 1 leaf, 2 earth; and 3, how tall its grass is, how much of it, how many flowers. */
 /** (And beside them, in 7, the rocks' colours: one picture for both, for the land's shader has none to spare, limits.mjs.) */
 vec4 biome(int b, int what) { return texelFetch(biomes, ivec2(what, b), 0); }`;
@@ -553,7 +553,7 @@ vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(ve
       }
       vec3 c = groundAt(vP2, d, beds, grass, wetness);${water ? "" : `
       // (a field's pool: its rim of earth, damp toward the water. Where the land draws the water itself, further off, that ends on the same line)
-      float pd = nr.b > 0.002 && fineAt(vP2) ? poolAt(vP2) : -9.0; if (vRim.w > 0.5 && distance(vP2, edged.xy) > edged.z) discard; if (pd > -8.0) { float soft = max(0.02, 0.6 * fwidth(pd)), far1 = smoothstep(120.0, 600.0, d), k = -pd + 0.15 * (vn3(vec3(wp / 0.6, 271.0)) - 0.5) + 0.06 * (vn3(vec3(wp / 0.17, 272.0)) - 0.5);
+      float pd = nr.b > 0.002 && fineAt(vP2) ? poolAt(vP2) : -9.0, pw = fwidth(pd); if (vRim.w > 0.5 && distance(vP2, edged.xy) > edged.z) discard; if (pd > -8.0) { float soft = max(0.02, 0.6 * pw), far1 = smoothstep(120.0, 600.0, d), k = -pd + 0.15 * (vn3(vec3(wp / 0.6, 271.0)) - 0.5) + 0.06 * (vn3(vec3(wp / 0.17, 272.0)) - 0.5);
         vec3 earth = vec3(0.296, 0.191, 0.102) * (0.85 + 0.3 * vn3(vec3(wp / 0.45, 273.0))), damp = vec3(0.112, 0.069, 0.037);
         // (grass, bare earth, damp earth, and then the water; far off all that is less than a point of the picture wide)
         float bare = 1.0 - smoothstep(${STEP.dry} - 0.18, ${STEP.dry} + 0.1, k); c = mix(c, mix(damp, earth, smoothstep(${STEP.damp} - 0.2, ${STEP.damp} + 0.1, k)), bare * (1.0 - 0.5 * far1)); grass *= 1.0 - bare; wetness = smoothstep(-soft, soft, pd); }`}

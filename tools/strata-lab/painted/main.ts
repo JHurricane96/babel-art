@@ -41,6 +41,7 @@ import { Looks, type Thing, overDeck, worthOf } from "./looks";
 import { passes } from "./passes";
 import { LAMP, Works } from "./works";
 import { type Led, type Plot, type Road, type Spur, alongOf, clearOf, climbAt, comes, goes, lanes, lead, markOf, metreOf, stretch, whole } from "./road";
+import { Roofs } from "./roofs";
 import { type Deck, footing, nearing, onStones, roomOn, shoulder, spanned, treads } from "./decks";
 import type { Day } from "./pack";
 import { BEHIND, GAZE, Gaze, Glide, glance, groundAhead, stride, trodden } from "./glide";
@@ -453,6 +454,10 @@ function pose(dt: number) {
     cam.position.y += escort.over1(dt, need, going);
     cam.position.y = Math.max(cam.position.y, grids.height(x + origin.x, z + origin.z) + 1.9);
   }
+  // (and under the rock that hangs over the way, however high the view had risen: down in good time before it, and up again behind it)
+  flying += ((walkOn ? Math.min(1, Math.max(0, (pace - 6) / 20)) : 0) - flying) * (landed ? 1 : 1 - Math.exp(-dt / 4));
+  const most = roofs?.over(x + origin.x, z + origin.z, flying) ?? Infinity;
+  if (cam.position.y > most - 4 && grids.height(x + origin.x, z + origin.z) + 1.7 < most) cam.position.y = Math.min(cam.position.y, most) - Math.max(0, 1 - Math.abs(cam.position.y - most) / 4) ** 2;
   landed = false;
   if (put1 !== undefined) cam.position.y = put1;
   cam.lookAt(cam.position.clone().add(fwd));
@@ -694,7 +699,7 @@ function clouds(dt: number, atOnce = false) {
   else dev?.sea(sea.h, sea.k * ramp(off, 12000, 14500), high, time);
 }
 /** The light in the glowing caves, where a day has them. */
-let cavern: ReturnType<typeof caveLight>;
+let cavern: ReturnType<typeof caveLight>, roofs: Roofs | undefined, /** Whether we go so fast that the view comes down before a roof from further off (0 to 1). */ flying = 0;
 const lowest = (x: number, z: number, az: number, step = clime.now.reach / 40) => Math.min(...Array.from({ length: 40 }, (_, k) => grids.land(x + Math.sin(az) * k * step, z + Math.cos(az) * k * step)));
 
 /** Get a shape on to the card before it is first seen: some are a megabyte, and several at once would hold up a frame. */
@@ -1762,7 +1767,7 @@ function walk(dt: number) {
   // (up there one is high as it is)
   // (and on a trunk over a gorge one is to be on the trunk: it takes some 45 s to come down from over the trees)
   // (nor with the three before us: it rose 30 m over them at the pass, and they were gone from the picture for a minute and a half. The camera has shots of its own for that, shots.ts)
-  if (up1.on > 0 || (PARTYING && pace < 20) || nearing(road1, marked(), 45 * going)) rise.to = 0;
+  if (up1.on > 0 || (PARTYING && pace < 20) || nearing(road1, marked(), 45 * going) || roofs?.near(eye.x + origin.x, eye.z + origin.z, 45 * going + 30)) rise.to = 0;
   else if (rise.on && strides % 20 === 0 && pace < 20) lift();
   // (a spring with much drag: half a minute's movement has no jerk in it)
   // (and it pulls no harder over tall trees, 40 m up, than for 24: that would be a lift, not a gaze)
@@ -1859,7 +1864,7 @@ async function start() {
   shaped(L.region && shapeOf(L, L.region));
   OWN.rimY.value = rimOf(L.route, ground);
   land.crown(tops());
-  (sea.under = cloudUnder(ground)), (cavern = caveLight(ground));
+  (sea.under = cloudUnder(ground)), (cavern = caveLight(ground)), (roofs = new Roofs(ground));
   // (each worker gets it: a job apiece, all taken before any comes back)
   await Promise.all(workers.map(() => ask({ type: "land", data: L })));
   say("Finding places…");

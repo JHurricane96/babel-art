@@ -3,7 +3,7 @@
 import { BIOMES } from "../../../engine/strata/biomes";
 import { type GridSpec, KIND, TREE_KINDS, hash2, vnoise } from "../vista/common";
 import type { Point } from "../vista/grids";
-import { floodedAt } from "./regions";
+import { floodedAt, floodEnd } from "./regions";
 import { G, ground as landAt } from "../vista/land";
 
 /** Numbered on from 400. (New ones at the end.) */
@@ -49,6 +49,8 @@ interface Rule {
   wet?: boolean;
   /** On the water itself, near its bank: not where it is deep, or they are rafts out on the open lake. */
   float?: boolean;
+  /** Only at the flooded forest's two ends, where the land is dry (regions.ts, `floodEnd`). */
+  edge?: boolean;
   /** Small, and seen only from near by: no further from the way than this (m). */
   near?: number;
   /** On snow. */
@@ -135,7 +137,7 @@ const COVER: Record<string, Rule[]> = {
   "Red maple lakes": [LILIES(0.8), BRACKEN(0.25)],
   "Sea cliffs": [TUSSOCK(0.3), drift("thrift", 0.8, [0.2, 0.3], [5, 12], 0.4)],
   "Great canyon": [SPINIFEX(0.12), TUSSOCK(0.1)],
-  "Cavern woods": [BRACKEN(0.3), MOSS(0.3)],
+  "Cavern woods": [BRACKEN(0.8), MOSS(0.7)],
   "High meadows": [TUSSOCK(0.25), MOSS(0.2)],
   "Misty moor": [COTTON(0.5), TUSSOCK(0.5), BRACKEN(0.3), MOSS(0.15)],
   "Flooded forest": [LOTUS(0.9), LILIES(0.8)],
@@ -182,7 +184,9 @@ Object.assign(RULES, {
   // (low scrub the sea wind has cut, in patches; the bent pine that stood here read as a person in a cloak: two marks of the owner's, 2026-12-25)
   "Sea cliffs": [t("windthorn", 11, 0.42, [0.8, 1.7], { patch: [70, 0.3], steep: 0.6 })],
   // (where they stand is for `floodedAt` to say)
-  "Flooded forest": [t("rootwood", 11.5, 0.8, [5, 20], { wet: true }), t("youngwood", 14, 0.6, [3, 6], { wet: true, n: [1, 3], spread: 6 }), t("tallwood", 118, 0.45, [28, 40], { wet: true }), t("deadwood", 131, 0.4, [8, 20], { wet: true }), t("fallenwood", 97, 0.4, [5, 10], { wet: true }), t("halfwood", 9, 0.5, [5, 10], { wet: true })],
+  "Flooded forest": [t("rootwood", 11.5, 0.8, [5, 20], { wet: true }), t("youngwood", 14, 0.6, [3, 6], { wet: true, n: [1, 3], spread: 6 }), t("tallwood", 118, 0.45, [28, 40], { wet: true }), t("deadwood", 131, 0.4, [8, 20], { wet: true }), t("fallenwood", 97, 0.4, [5, 10], { wet: true }), t("halfwood", 9, 0.5, [5, 10], { wet: true }),
+    // (at its two ends, on dry land: a jungle that leads into it. The trees on stilts stood on there in the grass, one like the other: the owner, 2026-12-26)
+    t("kapok", 76, 0.75, [20, 31], { edge: true }), t("bamboo", 11, 0.7, [6, 12], { patch: [52, 0.42], edge: true }), l("heliconia", 10, 0.75, [1.6, 3.4], { patch: [26, 0.5], n: [1, 4], spread: 3.4, edge: true })],
   "Great canyon": [PEAR(0.12), t("ledgejuniper", 46, 0.5, [3.4, 5.6], { patch: [230, 0.55] })],
   "Canyon gardens": [t("cottonwood", 27, 0.6, [13, 18])],
   "Red rock towers": [t("saguaro", 34, 0.3, [3, 8]), PEAR(0.3), BARREL(0.2), ARCH(0.8)],
@@ -272,6 +276,7 @@ export function landsIn(s: GridSpec, r0: number, r1: number, h: Float32Array, ki
           b = water ? -1 : land(i),
           // (over water: as the land beside it has it)
           q = water ? (any.wet || any.float ? any : undefined) : any.float ? undefined : byBiome[b]?.find((e) => `${e.of} ${e.cell}` === key);
+        if (q?.edge && !floodEnd(x, z)) continue;
         // (thickets come more often near the way: the owner chose them on pictures with four within a hundred metres)
         const by = q?.of === "thicket" && !clear(x, z, 110);
         if (!q || hash2(c, r, salt + 2) >= (by ? 0.9 : q.p) || (q.near && clear(x, z, q.near))) continue;
