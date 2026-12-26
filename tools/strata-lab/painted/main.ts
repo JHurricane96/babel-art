@@ -2732,6 +2732,7 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   lean,
   eyes,
   party,
+  vistas,
   /** How high the land lies at a place of the world, and the way. */
   height: (x: number, z: number) => grids.height(x, z),
   way: (s: number) => { const [x, z] = onWay(s); return { x, z, y: under(s)(x, z) }; },

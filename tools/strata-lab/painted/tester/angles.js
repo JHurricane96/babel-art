@@ -1,9 +1,9 @@
 // A question for walk.mjs ask (put by run.mjs, which sets O): where does the camera look as one walks, with everything on (herds, houses, birds: what turns the head)? From each place so many seconds at a pace: the share of the time it looks ahead, a little aside, to the side and back; the
 // longest look to the side while one goes; whether the three are ever behind; and each viewpoint, with a picture as it holds. (The owner, 2026-12-26: mostly behind them looking ahead; to the side only now and then, and at viewpoints, "pan and hold".)
-const o = { at: [2, 11, 23], pace: 6, secs: 90, pics: 3, /** After so many seconds, 30x for two seconds, and back. */ rush: 0, ...O }, rest = () => new Promise((f) => setTimeout(f, 0)), out = [], c = document.getElementById("view"), t1 = (a) => Math.atan2(Math.sin(a), Math.cos(a)), D = 180 / Math.PI;
+const o = { at: [2, 11, 23], pace: 6, secs: 90, pics: 3, /** After so many seconds, 30x for two seconds, and back. */ rush: 0, /** The next viewpoint counts from the start (for pictures: begin some 150 m before it). */ eager: false, ...O }, rest = () => new Promise((f) => setTimeout(f, 0)), out = [], c = document.getElementById("view"), t1 = (a) => Math.atan2(Math.sin(a), Math.cos(a)), D = 180 / Math.PI;
 let bad = 0;
 for (const [i, km] of o.at.entries()) {
-  await go(km); P.walk(true, o.pace); const DT = 1 / 30, n = { ahead: 0, some: 0, side: 0, back: 0 }, seen = []; let all = 0, run = 0, long = 0, longAt = 0, still = 0, stops = 0, behind = 0, slow = 0, shot = 0;
+  await go(km); if (o.eager) P.vistas.quiet = 99; P.walk(true, o.pace); const DT = 1 / 30, n = { ahead: 0, some: 0, side: 0, back: 0 }, seen = []; let all = 0, run = 0, long = 0, longAt = 0, still = 0, stops = 0, behind = 0, slow = 0, shot = 0;
   for (let k = 0; k < o.secs / DT; k++) {
     if (o.rush && k === Math.round(o.rush / DT)) P.walk(true, 30); if (o.rush && k === Math.round((o.rush + 2) / DT)) P.walk(true, o.pace);
     P.quiet(true); P.step(DT); P.draw(DT); P.quiet(false); if (k % 3 === 0 || P.busy()) await rest();
