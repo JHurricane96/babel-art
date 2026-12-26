@@ -27,7 +27,7 @@ if (!isMainThread) {
     const land = ask({ type: "world", seed, n: 512, regions: true, trial: ["new", "four", "twelve"].includes(process.env.LANDS) && process.env.LANDS }).land;
     // (as the page does: the views are looked for on the land with its countries' own shapes)
     ask({ type: "land", data: land });
-    const { spots, coarse, coarseAt } = ask({ type: "places", land, km: 40 });
+    const { spots, coarse, coarseAt } = ask({ type: "places", land, /* (the trial day has all seven new countries in it and is longer: at 40 its bar ended in the middle of the canyon, before the town and the spring, 26 December 2026) */ km: process.env.LANDS === "new" ? 60 : 40 });
     // (and its road, and what is built along that)
     let { road } = ask({ type: "road", coarse, coarseAt, places: spots });
     const again = () => (road = ask({ type: "road", coarse, coarseAt, places: spots }).road);
