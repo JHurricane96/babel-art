@@ -1617,6 +1617,10 @@ function lift() {
 const names = new WeakMap<object, string>();
 let named1 = 0;
 /** The party that walks before us, and where the camera is to see them, beside where the walk has it (party.ts): so far east, north and up. */
+/** A worker for the cloaks alone, as the others are at a house for seconds at a time; begun with the page, and used once it has answered (it takes 0.4 s to come, and they hung stiff for so long). */
+let sewing = false;
+const sewer = WITH_PARTY && !Q.has("sew") ? new Worker(url) : undefined;
+if (sewer) (sewer.onmessage = (e) => { if (e.data.error) (sewing = false), console.error(`the cloaks: ${e.data.error}`); else if (e.data.sewn) party.sewn(e.data.sewn); else sewing = true; }), (sewer.onerror = () => void (sewing = false)), sewer.postMessage({ type: "cloth" });
 const PARTYING = WITH_PARTY,
   shot = { x: 0, z: 0, up: 0 },
   escort = new Shots(),
@@ -2319,6 +2323,11 @@ press("mark", () => recorder.mark());
 addEventListener("keydown", (e) => {
   if (!(typeof PUBLIC !== "undefined" && PUBLIC) && e.key.toLowerCase() === "m" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target as HTMLElement).closest?.("input, select, textarea")) recorder.mark();
 });
+/** On by a frame, as the page itself goes on: the cloaks are reckoned by their worker. (A check that steps the page by hand has them at once.) */
+function goOn(dt: number) {
+  party.sew = sewing ? (e) => sewer!.postMessage(e) : undefined;
+  try { advance(dt); } finally { party.sew = undefined; }
+}
 function loop(t: number) {
   if (frozen) return;
   requestAnimationFrame(loop);
@@ -2332,7 +2341,7 @@ function loop(t: number) {
   pulse = mean;
   const t0 = performance.now();
   if (resized) (resized = false), resize();
-  advance(dt);
+  goOn(dt);
   governor.look();
   const clocked = governor.begin(t);
   draw(dt);
@@ -2397,7 +2406,7 @@ async function test() {
         a = performance.now(),
         busy = `${chores.length ? "chores " : ""}${sweeping >= 0 ? "sweep " : ""}${laying[0] || laying[1] ? "laying" : ""}`;
       last = t;
-      advance(dt);
+      goOn(dt);
       const b = performance.now();
       draw(dt);
       const c = performance.now();
@@ -2761,6 +2770,9 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   /** How far along the way the middle of the party is, waits on the stones and all; and one of them at this moment. */
   mid: () => party.mid(),
   mate: (i: number) => party.one(i, time),
+  /** As `step`, but as the page itself goes on: the cloaks are reckoned by their worker, ahead. And how far the reckoning of each is ahead of the picture (s; below nothing: it has not come). */
+  onward: (dt: number) => goOn(dt),
+  cloaks: () => party.all.map((o) => (o.cloth ? o.cloth.known - time : NaN)),
   /** Where the middle of the party is now. */
   partyAt: (): [number, number] => onWay(party.mid()),
   escort,

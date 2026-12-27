@@ -17,6 +17,7 @@ import { pack, settled, unpack } from "./pack";
 import { climbs } from "./climb";
 import { eased } from "./eased";
 import { type Road, dams, dayOf, firstTo, gorge, plots, road, spur } from "./road";
+import { sewn } from "./motion/cloth";
 import { posesOf } from "./poses";
 import { REGIONS, countries as laid, placed, shapeOf, withTables } from "./regions";
 import { LONG } from "./newlands";
@@ -214,6 +215,10 @@ function work(job: any) {
     const make = () => site(job.way, job.seed, job.kind, false, job.nth, job.lane),
       o = /^(isle|ropes|stones)\b/.test(job.kind ?? "") ? make() : onTop(make);
     post({ site: o }, o ? [o.near, o.far, ...o.turns.map((t) => t.built)].flatMap((b) => [b.pos.buffer, b.nor.buffer, b.col.buffer, b.more.buffer, b.idx.buffer]) : []);
+  } else if (job.type === "cloth" && !job.parts) post({ ok: true });
+  else if (job.type === "cloth") {
+    const d = sewn(job);
+    post({ sewn: d }, [d.Q.buffer, d.is.buffer, ...d.kept.map((k) => k.P.buffer)] as ArrayBuffer[]);
   } else if (job.type === "beast") {
     const b = posesOf(job.kind, job.detail);
     post({ beast: b }, [b.p.buffer, b.f.buffer, b.pos.buffer, b.col.buffer, b.flow.buffer, b.idx.buffer]);
