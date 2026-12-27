@@ -1,0 +1,13 @@
+// A question for walk.mjs ask: does the camera's height jump? Walks a day from FROM to TO (km) at 6x with everything on, without a picture, and at every thirtieth of a second asks how much the camera's speed up or down has changed since the last (m/s): over 1.5 is a kick one feels, 30 is a metre at once (BAD).
+// Also how high it went over the way, for it must not climb a wall it only passes. On the owner's laptop a kilometre takes some 20 s; in software three minutes. (`party` and `jolts` ask the arithmetic, which does not know of `Shots.over1`, the lift over land that comes up beside the way: 0 jolts, while the page
+// went up 1.14 m in one picture; 20261230, 11.039 km.)   walk.mjs ask --js=tester/kicks.js --seed=20261230   (`const FROM = 10, TO = 12;` in front)
+const from = typeof FROM === "undefined" ? 0.3 : FROM, to = typeof TO === "undefined" ? 60 : TO, most = typeof ALL === "undefined" ? 520 : ALL, t0 = performance.now(), l = [], out = [];
+const ch = new MessageChannel(), calls = []; ch.port1.onmessage = () => calls.shift()?.(); const rest = () => new Promise((f) => { calls.push(f); ch.port2.postMessage(0); });
+await P.stand(from * 1000); for (let k = 0; P.busy() && k < 3000; k++) P.step(0), await new Promise((f) => setTimeout(f, 4));
+P.quiet(true); P.walk(true, 6); let y0, v0, km = from, high = [0, 0], n = 0, sum = 0, late = 0;
+while (performance.now() - t0 < most * 1000) {
+  P.step(1 / 30); P.draw(1 / 30); n++; await rest(); for (let k = 0; P.busy() > 40 && k < 200; k++) late++, P.step(0), await rest();
+  const q = P.where(), y = P.cam.position.y, v = y0 === undefined ? undefined : (y - y0) * 30, over = y - P.way(q.along).y; km = q.day / 1000; if (n > 60 && v0 !== undefined) { const d = Math.abs(v - v0); sum += Math.min(d, 5); if (d > 0.8) l.push([d, km, v0, v]); if (over > high[0]) high = [over, km]; } y0 = y; v0 = v; if (km > to || km * 1000 > P.long() - 60) break;
+}
+P.walk(false); P.quiet(false); l.sort((a, b) => b[0] - a[0]); const top = []; for (const q of l) if (top.length < 10 && !top.some((p) => Math.abs(p[1] - q[1]) < 0.02)) top.push(q);
+return `${(top[0]?.[0] ?? 0) < 1.5 ? "ok  " : "BAD "} ${from} to ${km.toFixed(2)} km at 6x, ${n} steps in ${((performance.now() - t0) / 1000).toFixed(0)} s: ${new Set(l.filter((q) => q[0] > 1.5).map((q) => q[1].toFixed(2))).size} kicks over 1.5 m/s; ${(sum / n).toFixed(3)} m/s a step on average; the camera at most ${high[0].toFixed(1)} m over the way (${high[1].toFixed(2)} km)\n` + top.map((q) => `     ${q[0].toFixed(2)} m/s at ${q[1].toFixed(3)} km (${q[2].toFixed(1)} to ${q[3].toFixed(1)})`).join("\n");
