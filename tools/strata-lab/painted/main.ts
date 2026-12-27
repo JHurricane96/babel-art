@@ -199,6 +199,8 @@ grass.about = low.standing;
 grass.slow = true;
 // (they lie at the origin for good, hundreds of meshes: three need not work out anew every frame where they are)
 for (const o of [wood.group, low.group, grass.group, light.casters]) o.updateMatrixWorld = () => {};
+// (its paint once for each point: only where the chip is a phone's. On an RTX 3060 it took up to 3 ms longer: `tester/less.js`)
+land.single(Q.has("once") ? Q.get("once") !== "0" : lite);
 // (on a phone the land may be a little further from its true shape: 2 points of 324 lines, where a wall's 1080 have 1.3)
 if (lite) land.tell.px = Number(Q.get("px")) || 2;
 light.storm = squall;
@@ -289,6 +291,7 @@ function resize() {
     [dw, dh] = [Math.round(w * k1), Math.round(h * k1)];
   if (dev) dev.resize(dw, dh, w, h);
   else dev = new Develop(dw, dh, cam, w, h, Number(Q.get("samples") ?? 4), Number(Q.get("looks")) || (lite ? 8 : 14));
+  dev.before = (r, s, c, w, h) => land.before(r, s, c, [light.sun, light.sun.target, light.hemi, light.flash, light.flash.target], w, h);
   dev.set(moment.look, floor);
   // The last strokes, the finish and the steadying are laid on 1440 lines at most, and the last step draws that as large as the screen is: at 3840x2160, looked at
   // side by side and unscaled, the two could not be told apart (2026-12-23).
@@ -2605,10 +2608,11 @@ async function tryOut(run: NonNullable<typeof trial>) {
 press("test", () => void (trial ? tryOut(trial) : test()).catch(fail));
 
 /** For a check of whether a cheaper way draws the same: each can be put back to how it was. */
-function tune(o: { over?: number; samples?: number; laid?: number; clear?: number; flat?: number; finer?: number; harder?: number; px?: number; rings?: number }) {
+function tune(o: { once?: boolean; over?: number; samples?: number; laid?: number; clear?: number; flat?: number; finer?: number; harder?: number; px?: number; rings?: number }) {
   if (o.rings !== undefined) BRUSH.rings = o.rings;
   if (o.flat !== undefined) wood.flatly(!!o.flat), low.flatly(!!o.flat);
   land.tell.px = o.px ?? land.tell.px;
+  if (o.once !== undefined) land.single(o.once);
   CRISP.value.set(o.finer ?? CRISP.value.x, o.harder ?? CRISP.value.y);
   if (o.clear !== undefined) clear = !!o.clear;
   laid = o.laid ?? laid;
