@@ -1002,7 +1002,9 @@ let coarse: { pts: [number, number][]; at: number[] } = { pts: [], at: [] },
   going = 0;
 let said: number | undefined;
 const wayEnd = () => wayAt[wayAt.length - 1] - past,
-  onWay = (s: number) => pointAt(way, wayAt, s + past),
+  /** The way as it lies; and as one walks it: over a small bridge along its planks (works.ts, `straight`). */
+  rawWay = (s: number) => pointAt(way, wayAt, s + past),
+  onWay = (s: number) => works.straight(s, rawWay(s)),
   dayEnd = () => coarse.at[coarse.at.length - 1],
   /** Metres along the day's walk. (A check may say it is elsewhere, for the light.) */
   day = () => {
@@ -1712,7 +1714,7 @@ function about(): Here {
   return { now: time, x, z, yaw: eye.yaw, going, way: walkOn ? Math.atan2(ax - x, az - z) : eye.yaw, biome: Math.max(0, named), hour: moment.hour, origin, up: rise.now, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), crowns: wood.crowns, open: bare, on: walkOn ? (d) => onWay(along + d) : undefined };
 }
 /** And the herds. */
-const walker = () => ({ now: time, x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw, along, long: way.length > 1 ? wayEnd() : 0, at: onWay, going, half: half(), mark: (s: number) => markOf(stones, s), of: (m: number) => alongOf(stones, m) });
+const walker = () => ({ now: time, x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw, along, long: way.length > 1 ? wayEnd() : 0, at: onWay, raw: rawWay, going, half: half(), mark: (s: number) => markOf(stones, s), of: (m: number) => alongOf(stones, m) });
 /** One step of everything but the drawing. */
 function advance(dt: number) {
   ticks++;

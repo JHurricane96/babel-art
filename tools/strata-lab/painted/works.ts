@@ -85,7 +85,11 @@ function upright(pos: ArrayLike<number>): [number, number] {
   for (let i = 1; i < pos.length; i += 3) (low = Math.min(low, pos[i])), (high = Math.max(high, pos[i]));
   return [low, high];
 }
+/** A small bridge over a stream, by the way. */
+interface Span { from: number; to: number; ax: number; az: number; bx: number; bz: number }
 interface Work {
+  /** (a small bridge) */
+  span?: Span;
   /** Metres along the way. */
   s: number;
   plot?: Plot;
@@ -123,6 +127,17 @@ export class Works {
   private asked = new Map<number, Promise<Site | undefined>>();
   /** How far along the way streams have been looked for. */
   private looked = -1e9;
+  /** The small bridges over streams, by the way: from where to where (m along it), and the line their planks take (x, z, x, z). Known as soon as the stream is found, before the bridge itself is made. */
+  private spans: Span[] = [];
+  /** The way at `s`, where it is `x`, `z`: over a small bridge along the middle of its planks. (The planks go straight from bank to bank and the way bends over the water as it likes: the three walked up to 2.5 m beside the bridge, over the stream; the tester, 20261231, 35.77 km.) */
+  straight(s: number, at: [number, number]): [number, number] {
+    for (const q of this.spans) {
+      if (s <= q.from || s >= q.to) continue;
+      const u = (s - q.from) / (q.to - q.from), e = Math.min(1, Math.min(s - q.from, q.to - s) / 3), k = e * e * (3 - 2 * e);
+      return [at[0] + (q.ax + (q.bx - q.ax) * u - at[0]) * k, at[1] + (q.az + (q.bz - q.az) * u - at[1]) * k];
+    }
+    return at;
+  }
   /** Told when something has been built, or is gone. */
   changed?: () => void;
   /** What is under the way there: whether it is water. */
@@ -181,6 +196,7 @@ export class Works {
     for (const w of this.all) this.drop(w);
     this.all = [];
     this.looked = -1e9;
+    this.spans = [];
     this.smoke.from([]);
   }
   /** For a check: all that is on its way in is there. */
@@ -262,7 +278,7 @@ export class Works {
     this.smoke.from(this.all.flatMap((w) => w.site.smoke.map(([x, y, z]) => new THREE.Vector3(x, y, z).add(w.u.siteAt.value))));
   }
   /** `mark`: how far along the road one is, so many metres along the way; `of`: the other way about. */
-  step(w: { now: number; x: number; z: number; along: number; long: number; at: (s: number) => [number, number]; mark: (s: number) => number; of: (m: number) => number }, origin: { x: number; z: number }) {
+  step(w: { now: number; x: number; z: number; along: number; long: number; /** The way as it lies, without what `straight` does to it: what is laid by it must not depend on what is there already. */ raw: (s: number) => [number, number]; mark: (s: number) => number; of: (m: number) => number }, origin: { x: number; z: number }) {
     if (!this.on) return;
     // (one after another while there is a picture; before that all at once)
     const here = w.mark(w.along),
@@ -287,14 +303,18 @@ export class Works {
       for (let n = 0; n < (seen ? 60 : 600) && this.looked < to; n++, this.looked += 2) {
         this.looked += (2 - (w.mark(this.looked) % 2)) % 2;
         const a = this.looked,
-          at = (s: number) => this.wet!(...w.at(s));
+          at = (s: number) => this.wet!(...w.raw(s));
         if (!at(a) || at(a - 2)) continue;
         let b = a;
         while (b < a + 48 && at(b)) b += 2;
         this.looked = b;
         // (unless there is one)
-        const [mx, mz] = w.at((a + b) / 2);
-        if (b - a > 2 && b < a + 48 && !this.all.some((q) => q.site.over && Math.hypot(q.site.x - mx, q.site.z - mz) < 16)) void this.add([w.at(a - 3.8), w.at(b + 2.2)], (a + b) / 2, Math.round(w.mark(a)) + 7, w.now, true, origin, "bridge");
+        const [mx, mz] = w.raw((a + b) / 2);
+        if (b - a > 2 && b < a + 48 && !this.all.some((q) => q.site.over && Math.hypot(q.site.x - mx, q.site.z - mz) < 16)) {
+          const [ax, az] = w.raw(a - 3.8), [bx, bz] = w.raw(b + 2.2), span: Span = { from: a - 3.8, to: b + 2.2, ax, az, bx, bz };
+          this.spans.push(span);
+          void this.add([[ax, az], [bx, bz]], (a + b) / 2, Math.round(w.mark(a)) + 7, w.now, true, origin, "bridge").then((got) => { if (got) got.span = span; else this.spans = this.spans.filter((q) => q !== span); });
+        }
       }
     }
     for (const q of this.all.slice()) {
@@ -303,6 +323,7 @@ export class Works {
       if (q.plot ? !stands(q.plot, here, w.x, w.z, 200) : d > 2600 || (q.s < w.along - 700 && d > 700)) {
         this.drop(q);
         this.all.splice(this.all.indexOf(q), 1);
+        if (q.span) this.spans = this.spans.filter((o) => o !== q.span);
         this.from(origin);
         if (q.site.mown.length) this.changed?.();
         continue;
