@@ -46,7 +46,7 @@ import { Roofs } from "./roofs";
 import { type Deck, footing, nearing, onStones, roomOn, shoulder, spanned, treads } from "./decks";
 import type { Day } from "./pack";
 import { BEHIND, GAZE, Gaze, Glide, glance, groundAhead, stride, trodden } from "./glide";
-import { type Spot, look, mean as meanOf, score } from "./survey";
+import { type Spot, look, mean as meanOf, score, wooded } from "./survey";
 
 declare const WORKER_SOURCE: string;
 declare const PARTY_HERE: boolean;
@@ -1190,7 +1190,8 @@ function prospect(m: number, off: number): number | undefined {
     }
     if (shut > 2) return undefined;
   }
-  return score(meanOf([-0.28, 0, 0.28].map((o) => look(solid, x, z, az + o, 9000, 4.6))));
+  const at = wooded(solid, x, z);
+  return score(meanOf([-0.28, 0, 0.28].map((o) => look(at, x, z, az + o, 9000, 4.6))));
 }
 /** Come to a place: the party stands there already, and the camera a step beside the way as on the walk, for from straight behind each of them hides another. */
 function meet(want: number) {

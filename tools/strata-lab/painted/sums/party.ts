@@ -7,7 +7,7 @@ import { footing, onStones } from "../decks";
 import { GAZE, Gaze, Glide, LOOK, glance, groundAhead, outlook, stride, trodden } from "../glide";
 import { Party } from "../party";
 import { Scout, Shots, Vistas, held } from "../shots";
-import { look as sight, mean, score } from "../survey";
+import { look as sight, mean, score, wooded } from "../survey";
 import { opensTo } from "../regions";
 import { clearOf, comes, dayOf, goes, stretch } from "../road";
 import { site } from "../sites";
@@ -58,7 +58,7 @@ export function party(file, paces, from = 0, to = 1e9, /** The camera asks nobod
     gaze.yaw = glance(x, z, (m) => onWay(from + m)).yaw;
     const free = (m, side, far, lift = 0) => { if (blind) return far; const [ax, az] = onWay(m - 6), [bx, bz] = onWay(m + 6), [cx, cz] = onWay(m), l = Math.hypot(bx - ax, bz - az) || 1, h = Math.max(under(m)(cx, cz) + 3, y - 1) + lift; let r = 0; for (let d = 1.5; d <= far; d += 1.5) { if (H(cx + ((bz - az) / l) * side * d, cz - ((bx - ax) / l) * side * d) > h - 2.6 || (houses.some(([a, b, q]) => (a - cx - ((bz - az) / l) * side * d) ** 2 + (b - cz + ((bx - ax) / l) * side * d) ** 2 < (q + 2) ** 2))) break; r = d; } return r; };
     // (the viewpoints, as the page finds them, but for the trees)
-    const vistas = new Vistas((m, o) => { if (R.decks?.some((q) => m > q.from - 45 && m < q.to + 45)) return undefined; const [a0, b0] = onWay(m), [a, b] = onWay(m - 8), [c, d] = onWay(m + 8), az = Math.atan2(c - a, d - b) + o; return score(mean([-0.28, 0, 0.28].map((q) => sight(H, a0, b0, az + q, 9000, 4.6)))); }), turns = { ahead: 0, some: 0, side: 0, back: 0, long: 0, longAt: 0, run: 0, n: 0 }, stops = [];
+    const vistas = new Vistas((m, o) => { if (R.decks?.some((q) => m > q.from - 45 && m < q.to + 45)) return undefined; const [a0, b0] = onWay(m), [a, b] = onWay(m - 8), [c, d] = onWay(m + 8), az = Math.atan2(c - a, d - b) + o; return score(mean([-0.28, 0, 0.28].map((q) => sight(wooded(H, a0, b0), a0, b0, az + q, 9000, 4.6)))); }), turns = { ahead: 0, some: 0, side: 0, back: 0, long: 0, longAt: 0, run: 0, n: 0 }, stops = [];
     while (along < end) {
       const stop = vistas.step(DT, n * DT, them.mid(), going), vista = stop ? vistas.here : undefined; if (vista && stops.at(-1)?.m !== vista.m) stops.push({ m: vista.m, side: vista.side, held: 0, off: 0, miss: 180, seen: 0, n: 0 });
       const v = stop ? 0 : stridden(along, going) * them.wait(along, going), [px, pz] = onWay(along); going += (v - going) * (1 - Math.exp(-DT / 0.8)); along += going * DT; n++;
