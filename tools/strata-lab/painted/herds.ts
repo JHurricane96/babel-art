@@ -862,11 +862,13 @@ export class Herds {
         this.all.push({ site: -9, s: w.along, herd: new Member(o, o.size, now), band, kind: o.kind, who: [hash2(this.all.length, 5, 727)], since: now, next: Infinity, soft: this.met1 });
       }
     const kept: Stand[] = [];
+    // (how far to the right of the way we look from)
+    let eye = 0; if (w.long > 60) { const [ax, az] = w.at(w.along - 2), [bx, bz] = w.at(w.along + 2), [cx, cz] = w.at(w.along), l = Math.hypot(bx - ax, bz - az) || 1; eye = ((w.x - cx) * (bz - az) - (w.z - cz) * (bx - ax)) / l; }
     for (const h of this.all) {
       if (h.herd instanceof Wayfarer) {
         if ((h.s = h.herd.s), this.g.leaps(h.s)) h.until ??= now;
         // (the three go some 9 m before us, the first of them up to 20)
-        if (now - h.herd.asked > 0.25) (h.herd.asked = now), this.party ? h.herd.heed(w.along - 3, w.along + 20) : (h.herd.stop = undefined);
+        if (now - h.herd.asked > 0.25) (h.herd.asked = now), this.party ? h.herd.heed(w.along - 3, w.along + 20, eye) : (h.herd.stop = undefined);
       }
       if (h.herd instanceof File && now - h.herd.line[0].asked > 0.25) (h.herd.line[0].asked = now), Gait.heed(h.herd.line, h.herd.over, w.along - 3, w.along + (this.party ? 20 : 3), w.going);
       if (h.herd instanceof Member && ((h.s = w.along), !this.party)) h.until ??= now;
