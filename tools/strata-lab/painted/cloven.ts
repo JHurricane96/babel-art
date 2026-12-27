@@ -76,7 +76,7 @@ interface Patch { q: V3[]; /** Which piece. */ k: number; /** How high it was on
 const TURF = ["#a3b45c", "#8fa552", "#b9b86a"].map(hex), SNOW = hex("#f4f6fc"), SCREE = hex("#a8988c"), COOL = hex("#a59aa6"), STAIN = hex("#6d5652"), GLOOM = hex("#5a5068"),
   snowy = (p: V3) => smooth(150, 205, p[1] + 60 * (soft3(p[0] / 40, 7.7, p[2] / 40) - 0.5)),
   /** How much snow holds on a face that looks up so far: on all but the steepest, and there rock comes through in places. */
-  white = (p: V3, up: number) => smooth(0.2, 0.42, up) * smooth(150, 230, p[1]) * smooth(0.18, 0.32, soft3(p[0] / 30, p[1] / 50 + 4, p[2] / 30)),
+  white = (p: V3, up: number) => smooth(0.2, 0.42, up) * smooth(150, 230, p[1]) * smooth(0.2, 0.34, soft3((p[0] + 0.5 * p[1]) / 24, p[1] / 34 + 4, p[2] / 24)),
   /** What lies on a ledge: turf, higher up scree, then snow. */
   lies = (p: V3, up: number): V3 => {
     const w = soft3(p[0] / 13, 3.3, p[2] / 13), s = snowy(p), g = mix(TURF[0], w > 0.5 ? TURF[1] : TURF[2], Math.abs(2 * w - 1)), stony = Math.max(smooth(110, 165, p[1] + 40 * (w - 0.5)), smooth(0.8, 0.6, up));
@@ -105,7 +105,7 @@ export const cloven: Model = (_s, P: Params) => {
       for (let i = 0; i < M; i++) {
         const j = (i + 1) % M, f = face[i], soft = (g: V3): V3 => (f[0] * g[0] + f[1] * g[1] + f[2] * g[2] > 0.5 ? norm([f[0] * 1.4 + g[0], f[1] * 1.4 + g[1], f[2] * 1.4 + g[2]]) : f), l = soft(face[(i + M - 1) % M]), r = soft(face[j]), q = [lo[i], lo[j], hi[j], hi[i]], wide = Math.hypot(q[3][0] - q[0][0], q[3][2] - q[0][2]);
         if (Math.hypot(...sub(q[0], q[1])) < 0.05 && Math.hypot(...sub(q[3], q[2])) < 0.05) continue;
-        const flat = !b && f[1] > 0.62, snow = b && b.hard < 0.5 && q[0][1] > 180, block = b ? Math.floor(i / 2.2 + b.i * 0.41) : 0, own = b && !snow ? 0.88 + 0.24 * h1(block * 3.1 + b.i * 1.9 + k) : 1, split = (e: number) => (b && !snow && e % 3 === 0 && Math.floor((i - 1) / 2.2 + b.i * 0.41) !== block ? 0.76 : 1), c = (w: V3) => (b ? tone(skin(w, b.c, f[1]), own) : flat ? tone(lies(w, f[1]), 0.92 + 0.16 * soft3(w[0] / 9, 5.5, w[2] / 9)) : skin(w, DIM[(k + i) % 4], f[1])), lit = (w: V3, n: V3): V3 => { const s = b ? white(w, f[1]) : 0; return s > 0.05 ? norm([n[0], n[1] + 1.5 * s, n[2]]) : n; }, v = q.map((w, e) => rock.v(w, tone(c(w), split(e)), lit(w, e === 0 || e === 3 ? l : r), 0, b && !snow ? 0.93 : 1));
+        const flat = !b && f[1] > 0.62, snow = b && b.hard < 0.5 && q[0][1] > 180, block = b ? Math.floor(i / 2.2 + b.i * 0.41) : 0, up = snow ? Math.max(f[1], 0.42) : f[1], own = b && !snow ? 0.88 + 0.24 * h1(block * 3.1 + b.i * 1.9 + k) : 1, split = (e: number) => (b && !snow && e % 3 === 0 && Math.floor((i - 1) / 2.2 + b.i * 0.41) !== block ? 0.76 : 1), c = (w: V3) => (b ? tone(skin(w, b.c, up), own) : flat ? tone(lies(w, f[1]), 0.92 + 0.16 * soft3(w[0] / 9, 5.5, w[2] / 9)) : skin(w, DIM[(k + i) % 4], f[1])), lit = (w: V3, n: V3): V3 => { const s = b ? white(w, up) : 0; return s > 0.05 ? norm([n[0], n[1] + 1.5 * s, n[2]]) : n; }, v = q.map((w, e) => rock.v(w, tone(c(w), split(e)), lit(w, e === 0 || e === 3 ? l : r), 0, b && !snow ? 0.93 : 1));
         rock.quad(v[0], v[1], v[2], v[3]);
         if (flat || (p.tier === 2 && f[1] > 0.2)) ground.push({ q, k, y: q[0][1], up: f[1], out: 0, wide });
       }
@@ -121,7 +121,12 @@ export const cloven: Model = (_s, P: Params) => {
       if (j && b.a > 190) r = r.map((q, i) => Math.max(2, Math.min(q, Math.hypot(ring[i][0] - x - lean * (b.a - p.rim), ring[i][2] - z) + (p.tier === 3 ? -0.6 : 3 * h1(b.i * 3.1) - 0.6))));
       const h = b.b - b.a, high = smooth(150, 230, b.a), back = b.hard < 0.5 ? high : 0, tilt = lean * (b.a - p.rim), at = (i: number, y: number, inward: number): V3 => { const q = Math.max(1.5, r[i] - inward); return [x + tilt + Math.cos(A[i]) * q, y, z + Math.sin(A[i]) * q]; },
         foot = A.map((a, i) => at(i, level(b.a, a, b.i), 0)), brow = A.map((a, i) => at(i, level(lerp(b.a, b.b, b.hard > 0.5 ? 0.82 - 0.2 * high : lerp(0.66, 0.96, back)), a, b.i + 0.5), (b.hard > 0.5 ? 0.06 + 0.12 * high : lerp(0.16, 0.52, back)) * h));
-      step(foot, fine && last - mean > 22 ? 4 : 1); band(foot, brow, b); ring = brow; last = mean;
+      step(foot, fine && last - mean > 22 ? 4 : 1); {
+        // (a face of snow has hollows and ribs of its own: some rows between its foot and its brow)
+        const rows = fine && back > 0.5 ? Math.min(3, Math.round(h / 10) + 1) : 1; let was = foot;
+        for (let e = 1; e <= rows; e++) { const to = e === rows ? brow : foot.map((q, i): V3 => { const w = mix(q, brow[i], e / rows), o = 3.4 * (soft3(w[0] / 17 + 4, w[1] / 14, w[2] / 17) - 0.6); return [w[0] + Math.cos(A[i]) * o, w[1] + 4 * (soft3(w[0] / 14, 8.8 + e, w[2] / 14) - 0.5), w[2] + Math.sin(A[i]) * o]; }); band(was, to, b); was = to; }
+      }
+      ring = brow; last = mean;
     }
     // its top: a shelf that rises a little toward where the rest of the mountain was; the horn ends in a point
     const [cx, cz] = [ring.reduce((s, q) => s + q[0], 0) / M, ring.reduce((s, q) => s + q[2], 0) / M], y0 = ring.reduce((s, q) => s + q[1], 0) / M, wide = ring.reduce((s, q) => s + Math.hypot(q[0] - cx, q[2] - cz), 0) / M, rise = p.tier === 3 ? 1.9 * wide : 0.2 * wide, base = ring;
@@ -148,6 +153,8 @@ export const cloven: Model = (_s, P: Params) => {
       const dir: V3 = [side[0], 0, side[1]];
       runs.push({ wide: l[0].w / 2.4, far: (q) => l[Math.round(q * (l.length - 1))].far, to: [-0.2 * dir[2], 0.5, 0.85], p: l.map(({ p, w, k }) => Array.from({ length: cols + 1 }, (_, e): V3 => { const u = (e / cols - 0.5) * w, x = p[0] + dir[0] * u, z = p[2] + dir[2] * u; return [x, k === undefined ? p[1] : Math.max(p[1], (at(k, x, z)?.y ?? -1e9) + 0.5), z]; })) });
     },
+    /** No tree or house stands before a fall: one is to see where it comes down. */
+    clear = (x: number, z: number) => { for (const d of [10, 20, 30]) wet.push([x, z + d]); },
     /** Through the air, as what runs falls: from `a` to `b`. */
     fall = (a: V3, b: V3, w0: number, w1: number, far0: number, far1: number, n: number) => Array.from({ length: n + 1 }, (_, j) => { const u = (j / n) ** 0.8; return { p: [lerp(a[0], b[0], u ** 0.55), lerp(a[1], b[1], u * u), lerp(a[2], b[2], u ** 0.55)] as V3, w: lerp(w0, w1, u), far: lerp(far0, far1, u) }; }),
     /** Over the ground of piece `k` from a place in a direction, till it has left it; gives where. */
@@ -158,7 +165,7 @@ export const cloven: Model = (_s, P: Params) => {
         gap = 0; const p: V3 = [x, g.y + 0.7, z]; wet.push([x, z]);
         // (where it lands it is white, and broader)
         const white = l.length < 6 ? 0.3 * (1 - l.length / 6) : 0;
-        if (last && last[1] - p[1] > 5) { const h = last[1] - p[1]; l.push(...fall(last, p, w, w * 1.25, 0.06, 0.2 + 0.0015 * h, Math.max(3, Math.round(h / 7))).slice(1)); } else l.push({ p, w: w * (1 + 1.6 * white), far: 0.02 + white, k });
+        if (last && last[1] - p[1] > 5) { const h = last[1] - p[1]; clear(x, z); l.push(...fall(last, p, w, w * 1.25, 0.06, 0.2 + 0.0015 * h, Math.max(3, Math.round(h / 7))).slice(1)); } else l.push({ p, w: w * (1 + 1.6 * white), far: 0.02 + white, k });
         last = p;
       }
       // (and out past the brim, whose rock stands out a little under it, before it falls)
@@ -166,7 +173,7 @@ export const cloven: Model = (_s, P: Params) => {
       return last && { p: last, out };
     },
     /** From where it leaves one piece down onto the next. */
-    plunge = (a: { p: V3; out: [number, number] }, k: number, w: number): [number, number] | undefined => { for (let d = 11; d < 60; d += 3) { const x = a.p[0] + a.out[0] * d, z = a.p[2] + a.out[1] * d, g = at(k, x, z); if (g) { const h = a.p[1] - g.y; sheet(fall(a.p, [x, g.y + 0.6, z], w, w * 1.5, 0.05, 0.16 + 0.0016 * h, fine ? Math.round(h / 8) + 3 : 5), [-a.out[1], a.out[0]]); return [x, z]; } } return undefined; };
+    plunge = (a: { p: V3; out: [number, number] }, k: number, w: number): [number, number] | undefined => { for (let d = 11; d < 60; d += 3) { const x = a.p[0] + a.out[0] * d, z = a.p[2] + a.out[1] * d, g = at(k, x, z); if (g) { clear(x, z); const h = a.p[1] - g.y; sheet(fall(a.p, [x, g.y + 0.6, z], w, w * 1.5, 0.05, 0.16 + 0.0016 * h, fine ? Math.round(h / 8) + 3 : 5), [-a.out[1], a.out[0]]); return [x, z]; } } return undefined; };
   {
     const one = course(8, [PIECES[8].x + 24, PIECES[8].z + 28], 1.75, 7), a = one && plunge(one, 5, 7), two = a && course(5, a, 1.35, 9), b = two && plunge(two, 2, 9), three = b && course(2, b, 1.2, 10);
     if (three) { const e = three.p; sheet(fall(e, [e[0] + three.out[0] * 26, CLOUD - 14, e[2] + three.out[1] * 26], 11, 24, 0.05, 0.75, fine ? 18 : 6), [-three.out[1], three.out[0]]); }
