@@ -490,6 +490,7 @@ function draw(dt: number) {
   if (calm !== undefined) AIR.gust.value = 0;
   const fwd = pose(dt);
   EYE.value.copy(cam.position);
+  if (dev) works.points = dev.main.height / (2 * Math.tan((cam.fov * deg) / 2));
   caveGlow(cavern, AIR.here.value, eye.x + origin.x, eye.z + origin.z, calm ?? time, cam);
   herds.tell(time);
   // (what stands where something is being built goes in some 2.5 s)
