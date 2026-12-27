@@ -1,12 +1,15 @@
 // A question for walk.mjs ask (put by run.mjs, which sets O): every country as a visitor has it (brushes, party, animals, wind, its own camera), come to as by the bar and walked at one pace after another, in real time by steps that a tab out of view does not slow down.
 // at: [[km, ...], ...]; walks: [[pace, seconds], ...]; up and pitch for all; `hz` pictures a second are kept small. After each place every patch of a picture is looked for in the next (the walk itself taken out), and what cannot be found again, much more than round about in time, came, went or changed at once:
 // NAME-events (the worst `most` moments of the job: two before, three from it on). NAME-0, -1, ...: a whole picture at the end of each pace, `w` wide. Said: how far one got at each pace, frames a second, when the worst moments were.
-const o = { at: [], walks: [[1, 4], [6, 5], [30, 4]], hz: 10, wide: 640, w: 900, most: 14, per: 9, name: "stroll", ...O }, c = document.getElementById("view"), out = [], shots = [], ev = [];
+const o = { at: [], walks: [[1, 4], [6, 5], [30, 4]], hz: 10, wide: 640, w: 900, most: 14, per: 9, wait: 110, all: 1000, name: "stroll", ...O }, c = document.getElementById("view"), out = [], shots = [], ev = [];
 const ch = new MessageChannel(), calls = []; ch.port1.onmessage = () => calls.shift()?.(); const rest = async (n = 0) => { const t = performance.now(); do await new Promise((f) => { calls.push(f); ch.port2.postMessage(0); }); while (performance.now() - t < n); };
 const cv = (w, h) => { const q = document.createElement("canvas"); q.width = w; q.height = h; return q; }, W = o.wide, H = Math.round((W * c.height) / c.width) & ~15, B = 16, X = W / B, Y = H / B;
 const small = cv(W, H), sg = small.getContext("2d", { willReadFrequently: true });
+const began = performance.now();
 for (const [km] of o.at) {
-  const t0 = performance.now(); P.walk(false); if (o.up) P.eye.up = 1.7; void P.seek(km * 1000); let k = 0; for (; k < 6000; k++) { await rest(5); if (k > 4 && P.ready() && P.aim() === undefined && Math.abs(P.where().day - km * 1000) < 250) break; }
+  if (performance.now() - began > o.all * 1000) { out.push(`${km} km: no time left, not looked at`); continue; }
+  const t0 = performance.now(); P.walk(false); if (o.up) P.eye.up = 1.7; void P.seek(km * 1000); let k = 0, there = false; for (; performance.now() - t0 < o.wait * 1000; k++) { await rest(5); if (k > 4 && P.ready() && P.aim() === undefined && Math.abs(P.where().day - km * 1000) < 250) { there = true; break; } }
+  if (!there) { out.push(`${km} km: NOT there after ${o.wait} s, not walked`); continue; }
   if (o.up) { P.eye.up = o.up; P.pose?.(9); } const F = [], came = performance.now() - t0, said = [];
   for (const [pace, secs] of o.walks) {
     P.walk(true, pace); const a = P.where().day, t1 = performance.now(); let last = -1e9, n = 0, worst = 0;
@@ -31,7 +34,7 @@ for (const [km] of o.at) {
     for (let k = 0; k < X * Y; k++) { if (R[n][k] < 7) continue; const u = near.map((q) => q[k]).sort((x, y) => x - y)[near.length >> 1]; if (R[n][k] > u * 1.8 + 3) hot.push([k % X, Math.floor(k / X), R[n][k] - u]); } if (hot.length) many++, mine.push({ n: n + 1, hot, score: hot.reduce((s, h) => s + h[2], 0) }); }
   mine.sort((a, b) => b.score - a.score); const top = []; for (const e of mine) if (top.every((t) => Math.abs(t.n - e.n) > 4)) { top.push(e); if (top.length >= 3) break; }
   for (const e of top) { const pics = []; for (let i = -2; i <= 2; i++) { const f = F[e.n + i]; if (!f) { pics.push(null); continue; } const q = cv(W, H); q.getContext("2d").putImageData(new ImageData(f.d, W, H), 0, 0); pics.push(q); } const f = F[e.n]; ev.push({ ...e, pics, name: `${f.km.toFixed(3)} km, ${f.pace}x, ${f.s.toFixed(1)} s, ${Math.round(e.score)}` }); }
-  out.push(`${km} km: there after ${(came / 1000).toFixed(1)} s${k >= 6000 ? " (NOT there)" : ""}; ${said.join("; ")}; ${many} of ${R.length} with something at once, worst ${top.map((e) => `${F[e.n].km.toFixed(3)} ${F[e.n].pace}x ${Math.round(e.score)}`).join(", ")}; judged in ${((performance.now() - t2) / 1000).toFixed(0)} s`);
+  out.push(`${km} km: there after ${(came / 1000).toFixed(1)} s; ${said.join("; ")}; ${many} of ${R.length} with something at once, worst ${top.map((e) => `${F[e.n].km.toFixed(3)} ${F[e.n].pace}x ${Math.round(e.score)}`).join(", ")}; judged in ${((performance.now() - t2) / 1000).toFixed(0)} s`);
 }
 ev.sort((a, b) => b.score - a.score); ev.length = Math.min(ev.length, o.most);
 if (ev.length) { const w = 440, h = Math.round((w * H) / W), s = cv(5 * w, ev.length * (h + 3)), g = s.getContext("2d"); g.font = "14px sans-serif"; ev.forEach((e, r) => { e.pics.forEach((q, i) => { if (q) g.drawImage(q, i * w, r * (h + 3), w, h); if (i === 2) { g.strokeStyle = "#f0f"; for (const [x, y] of e.hot) g.strokeRect((x * B * w) / W, r * (h + 3) + (y * B * w) / W, (B * w) / W, (B * w) / W); } }); g.fillStyle = "#fff"; g.fillRect(0, r * (h + 3), 210, 18); g.fillStyle = "#000"; g.fillText(e.name, 4, r * (h + 3) + 14); }); window.pictures[`${o.name}-events`] = s.toDataURL("image/jpeg", 0.8).split(",")[1]; }

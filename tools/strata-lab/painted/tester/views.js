@@ -7,7 +7,9 @@ const o = { at: [], secs: 1.5, w: 1129, per: 6, name: "views", ...O }, c = docum
 const ch = new MessageChannel(), calls = []; ch.port1.onmessage = () => calls.shift()?.(); const rest = async (n = 0) => { const t = performance.now(); do await new Promise((f) => { calls.push(f); ch.port2.postMessage(0); }); while (performance.now() - t < n); };
 for (const [km, up, aside = 0, pace = 1, pitch, weather = o.weather] of o.at) {
   if (weather) P.set({ weather });
-  const t0 = performance.now(); P.walk(false); P.eye.up = 1.7; void P.seek(km * 1000); for (let k = 0; k < 4000; k++) { await rest(5); if (k > 4 && P.ready() && P.aim() === undefined && Math.abs(P.where().day - km * 1000) < 200) break; }
+  const t0 = performance.now(); P.walk(false); P.eye.up = 1.7; void P.seek(km * 1000); let there = false; for (let k = 0; performance.now() - t0 < (o.wait ?? 110) * 1000; k++) { await rest(5); if (k > 4 && P.ready() && P.aim() === undefined && Math.abs(P.where().day - km * 1000) < 200) { there = true; break; } }
+  // (till then the page itself shows its loading note and draws nothing: what a check draws under it nobody sees)
+  if (!there) { out.push(`${km} km: NOT there, no picture`); continue; }
   const came = performance.now() - t0; if (up != null) { P.eye.up = up; if (up > 6) P.pose?.(9); } let yaw;
   P.walk(true, pace); for (let k = 0; k < 30 * o.secs; k++) { const t = performance.now(); if (yaw !== undefined) P.eye.yaw -= yaw; P.step(1 / 30); yaw = aside; P.eye.yaw += aside; if (pitch !== undefined) P.eye.pitch = pitch; P.draw(1 / 30); await rest(Math.max(0, 33 - performance.now() + t)); }
   const q = document.createElement("canvas"); q.width = o.w; q.height = Math.round((o.w * c.height) / c.width); q.getContext("2d").drawImage(c, 0, 0, q.width, q.height); P.walk(false);
