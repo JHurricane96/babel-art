@@ -34,35 +34,37 @@ export class Lane {
     return s !== undefined && s > this.along - 4 + 0.6 * this.going * dt && s < this.along + 25 + 1.4 * this.going * dt;
   }
 }
-/** How far a file has come along its track, for all who go in it (a caravan is of several kinds); it waits before the way until the three are past, and we. */
+/** How one who goes in a file gets on along the track: before the way they wait until the three are past, and we, unless they are over it in time. Each for themselves: so a long caravan goes on over the way until we are near, and what is left of it comes after us. (All of it waited
+ * as one at first: it needs 40 seconds, and so stood there for minutes at 1x.) */
 export class Gait {
+  /** So far they have come since they set out (m). */
   d = 0;
   k = 1;
   asked = -1e9;
-  /** Where the first of them is to stand (m of the track), if they are to. */
+  /** Where they are to stand (m of the track), if they are to. */
   private stop?: number;
-  constructor(public now: number, readonly v: number, /** Where on the track the first of them set out, and how far behind that one the last is. */ public start = 0, private back = 0, /** Where the track goes over the way: from and to (m of the track), and which metres of the way those are. */ private over: [number, number, number, number][] = []) {}
+  constructor(public now: number, readonly v: number, /** Where on the track they set out. */ public start = 0, /** How far behind the one before them. */ private gap = 0) {}
+  get at() { return this.start + this.d; }
   live(now: number) {
     const dt = now - this.now;
     if (dt <= 0) return;
-    const left = this.stop === undefined ? 1e9 : this.stop - this.start - this.d, most = left <= 0 ? 0 : Math.min(1, Math.sqrt(1.2 * left) / this.v);
+    const left = this.stop === undefined ? 1e9 : this.stop - this.at, most = left <= 0 ? 0 : Math.min(1, Math.sqrt(1.2 * left) / this.v);
     this.k = Math.max(this.k - 1.6 * dt, Math.min(most, this.k + 0.7 * dt));
     (this.d += this.v * this.k * dt), (this.now = now);
   }
-  /** `from`, `to`: where we are on the way, and the first of the three. Whoever steps onto the way is over it before they can be there, however fast they go from now on. */
-  heed(from: number, to: number) {
-    this.stop = undefined;
-    const head = this.start + this.d;
-    for (const [a, b, s0, s1] of this.over) {
-      if (head > a || from > s1 + 4 || (s0 - to) / 8.5 > (b + this.back - head) / this.v + 2) continue;
-      this.stop = Math.min(this.stop ?? 1e9, a - 0.5);
-    }
+  /** What a file is to do, the first of it first. `over`: where its track goes over the way: from and to (m of the track), and which metres of the way those are. `from`, `to`: where we are on the way, and the first of the three. Whoever steps onto the way is over it before they
+   * can be there, however fast they go from now on; and nobody walks into the one before. */
+  static heed(line: Gait[], over: Over[], from: number, to: number) {
+    line.forEach((g, i) => {
+      g.stop = undefined;
+      for (const [a, b, s0, s1] of over) if (g.at <= a && from <= s1 + 4 && (s0 - to) / 8.5 <= (b - g.at) / g.v + 2) g.stop = Math.min(g.stop ?? 1e9, a - 0.5);
+      if (i) g.stop = Math.min(g.stop ?? 1e9, line[i - 1].at - 0.62 * g.gap);
+    });
   }
-  /** Where the first of them can set out so that none of them stands on the way: where they would, or before it (`least` at the least), or beyond it (`most` at the most). */
-  static from(start: number, back: number, over: [number, number, number, number][], least: number, most: number) {
-    const ok = (s: number) => over.every(([a, b]) => s <= a - 0.5 || s - back >= b);
-    if (ok(start)) return start;
-    for (const s of [...over.map(([a]) => a - 0.5).filter((s) => s <= start).reverse(), ...over.map(([, b]) => b + back + 0.5)]) if (s >= least && s <= most && ok(s)) return s;
+  /** Where the first of a file can set out so that none of it stands on the way (`back`: how far behind the first each is): as near to `start` as may be, between `least` and `most`. */
+  static from(start: number, back: number[], over: Over[], least: number, most: number) {
+    for (let k = 0; k < 160; k++) { const s = start + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.5; if (s >= least && s <= most && over.every(([a, b]) => back.every((o) => s - o <= a - 0.5 || s - o >= b))) return s; }
     return undefined;
   }
 }
+export type Over = [number, number, number, number];

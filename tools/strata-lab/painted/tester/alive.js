@@ -8,7 +8,7 @@ for (const km of KMS) {
   if (!there) { out.push(`${km} km: not there`); continue; }
   P.walk(true, 6); for (let k = 0; k < 300; k++) { P.step(1 / 30); P.set({ time: P.time() + 1 / 30 }); if (k % 5 === 0) await rest(); }
   const t = P.time(), q = P.where(), here = {}, us = new Set((P.herds.party ?? []).map((m) => m.kind)); let c = 0, wait = 0;
-  for (const h of P.herds.all) for (const a of h.herd.animals) { const m = a.at(t); if (us.has(h.kind) || Math.hypot(m.x - q.x, m.z - q.z) > 120) continue; c++; here[h.kind] = (here[h.kind] ?? 0) + 1; if (h.herd.gait && h.herd.gait.k < 0.1) wait++; }
+  for (const h of P.herds.all) for (const a of h.herd.animals) { const m = a.at(t); if (us.has(h.kind) || Math.hypot(m.x - q.x, m.z - q.z) > 120) continue; c++; here[h.kind] = (here[h.kind] ?? 0) + 1; if (h.herd.line && m.v < 0.1) wait++; }
   P.walk(false); sum += c; n++; if (!c) none++; for (const k in here) all[k] = (all[k] ?? 0) + here[k]; out.push(`${km} km: ${c} (${Object.entries(here).map(([k, v]) => `${k} ${v}`).join(", ")})${wait ? `, ${wait} wait` : ""}`);
 }
 return `${(sum / n).toFixed(1)} within 120 m on average at ${n} places, nobody at ${none}; ${Object.keys(all).length} kinds\n` + out.join("\n");
