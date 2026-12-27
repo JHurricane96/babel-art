@@ -2784,6 +2784,7 @@ function tune(o: { once?: boolean; over?: number; samples?: number; laid?: numbe
     const x = eye.x + origin.x, z = eye.z + origin.z, p = onWay(along);
     return { x, z, along, day: day(), end: wayEnd(), going, room: room(), up: cam.position.y - under()(x, z), off: Math.hypot(p[0] - x, p[1] - z), yaw: eye.yaw, pitch: eye.pitch };
   },
+  cam,
   pose,
   lean,
   eyes,

@@ -245,10 +245,12 @@ export class Shots {
     // nobody walks into the camera: on whichever side of them it is, there it stays until they are past, and leaves them room. (It stood 2.6 m beside the way, and whoever came toward us went by at 2.8 to 4.1 m: a head filled the picture; 20261228, 10.19 km, and, waiting, 20261231, 8.91 km)
     const by = folk.filter((q) => q.on - this.on > -2.5 && q.on - this.on < 8 + 5.5 * (v + 1.5) && Math.abs(q.right) < 9).sort((a, b) => a.right - a.room - b.right + b.room);
     for (let i = 0; i < by.length; ) {
-      let low = by[i].right - by[i].room, high = by[i].right + by[i].room;
-      for (i++; i < by.length && by[i].right - by[i].room < high; i++) high = Math.max(high, by[i].right + by[i].room);
-      const m = us + this.on, may = (x: number) => Math.abs(x) < 1.2 || (Math.abs(x) < 9 && free(m, Math.sign(x), Math.abs(x)) >= Math.abs(x) - 0.3), near = this.right > (low + high) / 2 ? [high, low] : [low, high], to = near.find(may) ?? near[0];
-      if (to === high ? right < high && this.right > low - 1.5 : right > low && this.right < high + 1.5) right = to;
+      let low = by[i].right - by[i].room, high = by[i].right + by[i].room, first = by[i].on - this.on;
+      for (i++; i < by.length && by[i].right - by[i].room < high; i++) (high = Math.max(high, by[i].right + by[i].room)), (first = Math.min(first, by[i].on - this.on));
+      // (between them and the middle of the way, or beyond them; never from the one to the other through them, but while they are far off, if there is no room beyond)
+      const m = us + this.on, room1 = (x: number) => Math.abs(x) < 1.2 || (Math.abs(x) < 9 && free(m, Math.sign(x), Math.abs(x)) >= Math.abs(x) - 0.3), left = Math.abs(low) < Math.abs(high), inner = left ? low : high, outer = left ? high : low, sign = left ? 1 : -1;
+      if ((this.right - (low + high) / 2) * sign > 0 && (room1(outer) || first < 3.5 * (v + 1.5))) right = sign * Math.max(sign * right, room1(outer) ? sign * outer : sign * this.right);
+      else right = sign * Math.min(sign * right, room1(inner) ? sign * inner : Math.min(1, sign * inner));
     }
     const w = 0.55 + 0.07 * Math.min(8, v), to = [on, right, up, look.on, look.right, look.up], now = [this.on, this.right, this.up, this.look.on, this.look.right, this.look.up];
     for (let i = 0; i < 6; i++) (this.v[i] += (w * w * (to[i] - now[i]) - 2 * w * this.v[i]) * dt), (now[i] += this.v[i] * dt);

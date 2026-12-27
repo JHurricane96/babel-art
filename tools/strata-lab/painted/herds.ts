@@ -644,15 +644,15 @@ export class Herds {
     const [ax, az] = at(s - 2.5), [bx, bz] = at(s + 2.5), [x, z] = at(s), l = Math.hypot(bx - ax, bz - az) || 1, X = x + ((bz - az) / l) * off, Z = z - ((bx - ax) / l) * off;
     return Math.abs(this.g.height(X, Z) - this.g.tread(x, z)) < 1 && !this.g.ledge(X, Z);
   }
-  /** Who is on the way, or stands beside it, in the next metres (`far`), for the camera: how far on from us, how far to the right of the way, and how much room they want (m). Not beasts that go off by themselves as we come. */
+  /** Who is on the way, or stands beside it, in the next metres (`far`), for the camera: how far on from us, how far to the right of the way, and how much room they want (m). Not beasts on the run. */
   passers(far: number): Passer[] {
     const w = this.way, out: Passer[] = [];
     if (!w || w.long <= 60) return out;
     for (const h of this.all) {
-      if (!(h.herd instanceof Wayfarer || h.herd instanceof File || h.herd instanceof Busy) || h.until !== undefined) continue;
+      if (h.herd instanceof Member || h.until !== undefined || Math.hypot(h.herd.home.x - w.x, h.herd.home.z - w.z) > far + 40) continue;
       for (const a of h.herd.animals) {
-        const { x, z } = a.at(w.now);
-        if (Math.hypot(x - w.x, z - w.z) > far + 12) continue;
+        const { x, z, v } = a.at(w.now);
+        if (Math.hypot(x - w.x, z - w.z) > far + 12 || (v > 3 && h.herd.run)) continue;
         const s = this.lane.by(x, z, 9);
         if (s === undefined || s > w.along + far || s < w.along - 14) continue;
         const [ax, az] = w.at(s - 2), [bx, bz] = w.at(s + 2), [cx, cz] = w.at(s), l = Math.hypot(bx - ax, bz - az) || 1, dx = (bx - ax) / l, dz = (bz - az) / l;
