@@ -4,6 +4,7 @@
 //
 //   ?seed=YYYYMMDD  a given day     ?place=N  start there     ?walk=PACE  set off at once     ?w=&h=  a fixed picture size
 //   ?hold  step it from outside
+import trial from "./trial";
 import * as THREE from "three";
 import { BIOMES } from "../../../engine/strata/biomes";
 import { FORMAT, load, save } from "../vista/cache";
@@ -2584,7 +2585,21 @@ function stepwise(rest: () => Promise<unknown>, how?: { times?: number; tries?: 
   })).finally(() => (steadily = false));
 }
 let testedAt = -1e9;
-press("test", () => void test().catch(fail));
+/** Another test in place of that one (trial.ts), for one question at a time. */
+async function tryOut(run: NonNullable<typeof trial>) {
+  if (testing || !dev || !style) return;
+  const say1 = (t: string) => ($("speed").textContent = t);
+  while (completing) say1("Testing… as soon as all the land is laid"), await new Promise((f) => setTimeout(f, 200));
+  if (testing) return;
+  testing = true;
+  if (fore && !fore.whole) fore = undefined;
+  purge();
+  const id = `tests/${Date.now()}`, was1 = walkOn, awake = await Promise.race([(navigator as any).wakeLock?.request?.("screen").catch(() => undefined), new Promise<undefined>((f) => setTimeout(f, 800))]) as { release?: () => void } | undefined,
+    db = await Promise.race([(window as any).claude?.use?.("db"), new Promise((f) => setTimeout(() => f(null), 8000))]).catch(() => null) as any,
+    keep1 = async (o: object) => { (window as any).painted.tested = o; try { return !!db && (await db.doc(id).set({ ...o, at: new Date().toISOString() }), true); } catch (e) { return console.warn("the test was not saved", e), false; } };
+  try { await run((window as any).painted, say1, keep1); } finally { void awake?.release?.(); testing = false; walkOn = was1; shown(); }
+}
+press("test", () => void (trial ? tryOut(trial) : test()).catch(fail));
 
 /** For a check of whether a cheaper way draws the same: each can be put back to how it was. */
 function tune(o: { over?: number; samples?: number; laid?: number; clear?: number; flat?: number; finer?: number; harder?: number; px?: number; rings?: number }) {
