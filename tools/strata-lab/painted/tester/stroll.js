@@ -3,6 +3,8 @@
 // NAME-events (the worst `most` moments of the job: two before, three from it on). NAME-0, -1, ...: a whole picture at the end of each pace, `w` wide. Said: how far one got at each pace, frames a second, when the worst moments were.
 const o = { at: [], walks: [[1, 4], [6, 5], [30, 4]], hz: 10, wide: 640, w: 900, most: 14, per: 9, wait: 110, all: 1000, name: "stroll", ...O }, c = document.getElementById("view"), out = [], shots = [], ev = [];
 const ch = new MessageChannel(), calls = []; ch.port1.onmessage = () => calls.shift()?.(); const rest = async (n = 0) => { const t = performance.now(); do await new Promise((f) => { calls.push(f); ch.port2.postMessage(0); }); while (performance.now() - t < n); };
+// (and the page's own clocks go by messages too while this runs: a jump waits by them several times, and in a tab long out of view a browser rings them once a minute: jumps took over 110 s, and never came to their end)
+const bell = window.setTimeout, hush = window.clearTimeout, off = new Set(); let rung = 0; window.setTimeout = (f, n = 0, ...a) => { if (n > 1000 || typeof f !== "function") return bell.call(window, f, n, ...a); const id = -++rung; void rest(n).then(() => off.delete(id) || f(...a)); return id; }; window.clearTimeout = (id) => (id < 0 ? void off.add(id) : hush.call(window, id));
 const cv = (w, h) => { const q = document.createElement("canvas"); q.width = w; q.height = h; return q; }, W = o.wide, H = Math.round((W * c.height) / c.width) & ~15, B = 16, X = W / B, Y = H / B;
 const small = cv(W, H), sg = small.getContext("2d", { willReadFrequently: true });
 const began = performance.now();
@@ -39,5 +41,5 @@ for (const [km] of o.at) {
 ev.sort((a, b) => b.score - a.score); ev.length = Math.min(ev.length, o.most);
 if (ev.length) { const w = 440, h = Math.round((w * H) / W), s = cv(5 * w, ev.length * (h + 3)), g = s.getContext("2d"); g.font = "14px sans-serif"; ev.forEach((e, r) => { e.pics.forEach((q, i) => { if (q) g.drawImage(q, i * w, r * (h + 3), w, h); if (i === 2) { g.strokeStyle = "#f0f"; for (const [x, y] of e.hot) g.strokeRect((x * B * w) / W, r * (h + 3) + (y * B * w) / W, (B * w) / W, (B * w) / W); } }); g.fillStyle = "#fff"; g.fillRect(0, r * (h + 3), 210, 18); g.fillStyle = "#000"; g.fillText(e.name, 4, r * (h + 3) + 14); }); window.pictures[`${o.name}-events`] = s.toDataURL("image/jpeg", 0.8).split(",")[1]; }
 const C = Math.min(3, o.walks.length); for (let n = 0; n * o.per < shots.length; n++) { const g0 = shots.slice(n * o.per, (n + 1) * o.per), h = g0[0][1].height, s = cv(C * o.w, h * Math.ceil(g0.length / C)), g = s.getContext("2d"); g0.forEach(([l, q], i) => { const x = (i % C) * o.w, y = Math.floor(i / C) * h; g.drawImage(q, x, y); g.font = "17px sans-serif"; g.fillStyle = "#fff"; g.fillRect(x, y, 330, 22); g.fillStyle = "#000"; g.fillText(l, x + 4, y + 16); }); window.pictures[`${o.name}-${n}`] = s.toDataURL("image/jpeg", 0.82).split(",")[1]; }
-ch.port1.close();
+window.setTimeout = bell; window.clearTimeout = hush; await new Promise((f) => bell(f, 50)); ch.port1.close();
 return out.join("\n");
