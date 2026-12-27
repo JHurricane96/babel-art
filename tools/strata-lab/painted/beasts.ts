@@ -46,7 +46,7 @@ function dissolving<M extends THREE.Material>(m: M): M {
   return m;
 }
 /** Of how many bones a skeleton is at most; and what the bands without any have in the place of their picture. */
-const JOINTS = 17, /** A cloak's net is at most so many rows (motion/cloth.ts). */ ROWS = 17, NONE = new THREE.DataTexture(new Float32Array(4), 1, 1, THREE.RGBAFormat, THREE.FloatType); NONE.needsUpdate = true;
+const JOINTS = 17, /** A cloak's net is at most so many rows (motion/cloth.ts). (It was 17, and the longer cloaks have 18 and 20: their hems were drawn at the neck, a sheet of cloth over the hood. The owner saw it, 2026-12-26: "the cape clipping through at the neck".) */ ROWS = 24, NONE = new THREE.DataTexture(new Float32Array(4), 1, 1, THREE.RGBAFormat, THREE.FloatType); NONE.needsUpdate = true;
 export class Band implements Figure {
   g = new THREE.InstancedBufferGeometry();
   mesh: THREE.Mesh;
@@ -128,7 +128,7 @@ export class Band implements Figure {
     this.u.points.value = o.n;
     this.u.boned.value = o.boned ? 1 : 0;
     if (o.boned && !this.frame) this.frame = new THREE.DataTexture(new Float32Array(JOINTS * 3 * (3 + 3 * ROWS) * 4), JOINTS * 3, 3 + 3 * ROWS, THREE.RGBAFormat, THREE.FloatType);
-    if (o.cloak) this.u.net.value.set(o.cloak.cols, o.cloak.rows);
+    if (o.cloak) { if (o.cloak.rows > ROWS || o.cloak.cols > JOINTS * 3) throw new Error(`a cloak of ${o.cloak.cols} by ${o.cloak.rows} points: there is room for ${JOINTS * 3} by ${ROWS}`); this.u.net.value.set(o.cloak.cols, o.cloak.rows); }
     this.u.bones.value = o.boned ? this.frame! : NONE;
     this.large = 0;
     for (let i = 0; i < o.pos.length; i += 3) this.large = Math.max(this.large, 1.25 * Math.hypot(o.pos[i], o.pos[i + 1], o.pos[i + 2]));

@@ -13,7 +13,7 @@ const asks = (g: Gap, pull: number) => { const D = Math.hypot(g.b.x - g.a.x, g.b
 export class Guide {
   readonly slow: number; readonly m: Mover; private shown: Drawn; private t0 = 0; private began = false;
   /** How far along the way they are; the gaps that are still to come; where each foot has come down. */
-  s = 0; gaps: Gap[] = []; contacts: { x: number; z: number; foot: 0 | 1 }[] = [];
+  s = 0; gaps: Gap[] = []; contacts: { x: number; z: number; yaw: number; foot: 0 | 1 }[] = [];
   /** Told of each landing: when, where (body metres), how hard, which way they go. */ landed?: (t: number, x: number, y: number, z: number, much: number, yaw: number) => void;
   /** How careful they go: stooped, and with bent knees (0 to 1). */ careful = 0;
   may?: (g: Gap) => 0 | 1 | 2;
@@ -51,7 +51,7 @@ export class Guide {
       const { much, need } = asks(g, m.pull), most = need + 1; m.eager = 1.3; if (left < 0.6 + 1.5 * need) v = Math.max(v, need + 0.15); if (left < Math.max(3.6, 1.8 + 1.4 * m.v)) v = Math.min(v, most, need + 0.8);
       // so many steps are left to the edge, all as long as each other and as near as can be to their own: quicker or slower ones make up for the rest
       const ux = Math.sin(g.yaw), uz = Math.cos(g.yaw), to = (q: { x: number; z: number }) => ux * (g.a.x - q.x) + uz * (g.a.z - q.z), was = this.contacts[this.contacts.length - 1], stood = m.rests ? undefined : was, R = stood ? to(stood) : left, own = Math.max(0.42, 0.5 * m.g.T * Math.max(m.v, 0.75 * Math.min(v, m.v + 0.9)));
-      if (stood && R < 0.36 * own && R > -0.12 && m.feet[was.foot].down) this.go(g, much);
+      if (stood && R < 0.36 * own && /* (whoever has stepped a little past it leaps from there) */ R > -0.42 && m.feet[was.foot].down) this.go(g, much);
       else if (R < 4.6 * own) {
         const n = this.steps && this.steps.g === g && this.steps.of === was ? this.steps.n : Math.max(1, Math.round(R / own)), L = R / n, f = (m.rests || !was ? undefined : 1 - was.foot) as 0 | 1 | undefined; this.steps = { g, of: was, n }; m.quick = clamp((0.5 * m.g.T * Math.max(0.5, m.v)) / L, 0.76, 1.5);
         if (f !== undefined && !m.feet[f].down) { const k = R - L, nx = uz, nz = -ux, side = (f ? -0.045 : 0.045) + (nx * (m.x - g.a.x) + nz * (m.z - g.a.z)) * ((n - 1) / n); m.aim = { f, x: g.a.x - ux * k + nx * side, z: g.a.z - uz * k + nz * side }; if (n === 1) this.set = f; }
@@ -63,7 +63,7 @@ export class Guide {
     if (v < 0.05 && m.v < 0.3) { const f = this.face?.(t); yaw = f ?? this.place(this.s).yaw; if (m.rests && Math.abs(near(m.yaw, yaw) - m.yaw) < 0.12) yaw = m.yaw; }
     m.gather = gather; const was = [m.feet[0].down, m.feet[1].down], x = m.x, z = m.z, p = this.place(this.s); this.shown.step(TICK, { v, yaw });
     for (const f of [0, 1] as const) if (m.feet[f].down && !was[f]) {
-      this.contacts.push({ x: m.feet[f].x, z: m.feet[f].z, foot: f }); if (this.set === f && this.leaping && !this.over) this.go(this.leaping.g, this.leaping.much); }
+      this.contacts.push({ x: m.feet[f].x, z: m.feet[f].z, yaw: m.feet[f].yaw, foot: f }); if (this.set === f && this.leaping && !this.over) this.go(this.leaping.g, this.leaping.much); }
     if (this.set !== undefined && this.over && m.leaping) this.set = undefined;
     { const c = Math.cos(p.yaw), s = Math.sin(p.yaw); void x, z; this.s += clamp((m.x - p.x) * s + (m.z - p.z) * c, -0.1, 0.4); } this.metres.push({ t: this.t0 + m.t * this.slow, s: this.s });
   }

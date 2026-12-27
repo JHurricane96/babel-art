@@ -1,4 +1,4 @@
-// The bands along the fields' edges (rims.ts), as they are drawn: squares of the land round us, asked of the workers while they are still some way off, painted by the land's own shader. The land leaves out what lies under them as
+// The bands along the fields' edges (rims.ts), as they are drawn: squares of the land round us, asked of the workers while they are still some way off, painted as the land is. The land leaves out what lies under them as
 // far as all of them are there (`edged`), and they rise out of it over the last third of that way.
 import * as THREE from "three";
 import { LAND } from "./ground";
@@ -18,7 +18,7 @@ export class Edges {
   private of = -1;
   /** How many triangles they have. */
   drawn = 0;
-  constructor(private land: THREE.Mesh, private ask: (squares: [number, number, boolean][], size: number, stale: () => boolean) => Promise<(Rim | undefined)[]>, /** Whether any field may lie there at all. */ private any: (x: number, z: number, size: number) => boolean) {}
+  constructor(private land: THREE.Mesh, private paint: THREE.Material, private ask: (squares: [number, number, boolean][], size: number, stale: () => boolean) => Promise<(Rim | undefined)[]>, /** Whether any field may lie there at all. */ private any: (x: number, z: number, size: number) => boolean) {}
   /** `x`, `z`: where we are (world). `origin`: the scene's. The faster we go, the further ahead it is asked for. */
   aim(x: number, z: number, origin: { x: number; z: number }, dt: number, changes: number) {
     const go = dt > 0 && this.was ? Math.min(60, Math.hypot(x - this.was[0], z - this.was[1]) / dt) : 0;
@@ -60,6 +60,20 @@ export class Edges {
   settle() { this.reach = FAR; }
   /** The land is another one, or lies elsewhere. */
   clear() { for (const s of this.all.values()) this.drop(s); this.all.clear(); this.reach = LAND.edged.value.z = 0; }
+  private dummy?: THREE.Mesh;
+  /** While the page loads: something to make their shader for (and then, without it, no more). */
+  warm(on: boolean) {
+    if (this.dummy) this.land.remove(this.dummy), this.dummy.geometry.dispose(), (this.dummy = undefined);
+    if (!on) return;
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(9), 3));
+    g.setAttribute("rimN", new THREE.BufferAttribute(new Int8Array(12), 4, true));
+    g.setAttribute("patchAt", new THREE.InstancedBufferAttribute(new Float32Array([0, 0, 1, -2]), 4));
+    g.instanceCount = 1;
+    this.dummy = new THREE.Mesh(g, this.paint);
+    (this.dummy.frustumCulled = false), (this.dummy.receiveShadow = true);
+    this.land.add(this.dummy);
+  }
   private drop(s: Square) { if (s.mesh) this.land.remove(s.mesh), s.mesh.geometry.dispose(); s.mesh = undefined; }
   private get(some: [number, string, Square, boolean][]) {
     for (const [, , s] of some) s.asked = true;
@@ -76,7 +90,7 @@ export class Edges {
     g.setAttribute("patchAt", s.at);
     g.setIndex(new THREE.BufferAttribute(b.idx, 1));
     g.instanceCount = 1;
-    s.mesh = new THREE.Mesh(g, this.land.material);
+    s.mesh = new THREE.Mesh(g, this.paint);
     (s.mesh.frustumCulled = false), (s.mesh.receiveShadow = true), (s.mesh.renderOrder = 6.9); // (before the land, so that what lies under it need not be painted)
     this.land.add(s.mesh);
   }

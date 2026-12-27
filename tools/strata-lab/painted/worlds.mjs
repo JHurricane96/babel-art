@@ -27,10 +27,13 @@ if (!isMainThread) {
     const land = ask({ type: "world", seed, n: 512, regions: true, trial: ["new", "four", "twelve"].includes(process.env.LANDS) && process.env.LANDS }).land;
     // (as the page does: the views are looked for on the land with its countries' own shapes)
     ask({ type: "land", data: land });
-    const { spots, coarse, coarseAt } = ask({ type: "places", land, /* (the trial day has all seven new countries in it and is longer: at 40 its bar ended in the middle of the canyon, before the town and the spring, 26 December 2026) */ km: process.env.LANDS === "new" ? 60 : 40 });
+    // (as far as its countries go: the worker ends it there. At 40 km the trial day's bar ended in the middle of the canyon, before the town and the spring, 26 December 2026, and every ordinary day lost its last kilometres, 27 December)
+    const { spots, coarse, coarseAt, ends } = ask({ type: "places", land, km: 60 });
     // (and its road, and what is built along that)
-    let { road } = ask({ type: "road", coarse, coarseAt, places: spots });
-    const again = () => (road = ask({ type: "road", coarse, coarseAt, places: spots }).road);
+    // (all of it, and some way on: what the page finds for itself is neither eased nor built along)
+    const total = Math.min(coarseAt[coarseAt.length - 1], Math.ceil(Math.max(spots[spots.length - 1].at + 8000, ends + 3000) / 2500) * 2500);
+    let { road } = ask({ type: "road", coarse, coarseAt, places: spots, total });
+    const again = () => (road = ask({ type: "road", coarse, coarseAt, places: spots, total }).road);
     // (a way up to a high place in each high country that has one worth it: it is cut into the land, the road goes by it, and it is a place of the day like the others)
     const { climbs } = ask({ type: "climb", road }),
       tops = [];

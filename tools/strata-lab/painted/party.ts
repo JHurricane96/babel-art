@@ -2,6 +2,7 @@
 // Vista." docs/strata-floating-islands.md.) From behind as a rule, along the way itself, for the eye goes there some metres up anyway; beside a bridge, out over what it goes over, while they cross it. One shot goes over into the other
 // slowly, and nothing is ever cut. Behind `?party` until the owner has seen it. Arithmetic only: metres of the world, x east, z north; seconds.
 import type { Deck } from "./decks";
+import { high, laid, reach, stands } from "./leapstones";
 import { THREE as WHO } from "../concept/models/travellers";
 import type { Moment } from "./herd";
 import type { Strike } from "./struck";
@@ -33,7 +34,7 @@ export interface Asked { narrow(s: number, side: number): number; rope(s: number
 const APART = 1.3,
   apart = (l: Stones | undefined, s: number) => (l ? 1 + APART * smooth(l[0].s - 38, l[0].s - 4, s) * smooth(l[l.length - 1].s + 30, l[l.length - 1].s + 3, s) : 1),
   /** So far in from the edge of a stone the ankle stands for a leap, and where they come down (m). (The owner, 2026-12-26: "sometimes the jump is right at the edge, when it should be a bit more on flat land. Similar issue with the landing.") */
-  EDGE = 0.5, INTO = 0.55;
+  EDGE = 0.68;
 /** On the stones each keeps a little to one side, so that two have room on one if it comes to that (m to the right). */
 const BESIDE = [0.36, -0.38, 0];
 /** What is known of a gap with stones: from where to where each leap goes, and the way over them all, straight from one to the next. */
@@ -41,9 +42,12 @@ interface Over { from: number; to: number; gaps: { s0: number; s1: number; a: { 
 const known = new WeakMap<Stones, Over>();
 function overOf(l: Stones, way: Way, ground: (x: number, z: number) => number): Over {
   const was = known.get(l); if (was) return was;
-  const n = l.length - 1, y = (i: number, x: number, z: number) => (i > 0 && i < n ? l[i].y : ground(x, z)),
-    gaps = l.slice(0, n).map((a, j) => { const b = l[j + 1], d = Math.hypot(b.x - a.x, b.z - a.z), ux = (b.x - a.x) / d, uz = (b.z - a.z) / d, p = a.r - EDGE, q = d - b.r + INTO, long = b.s - a.s, A = { x: a.x + ux * p, z: a.z + uz * p }, B = { x: a.x + ux * q, z: a.z + uz * q }; return { s0: a.s + (long * p) / d, s1: a.s + (long * q) / d, a: { ...A, y: y(j, A.x, A.z) }, b: { ...B, y: y(j + 1, B.x, B.z) }, yaw: Math.atan2(ux, uz), before: j ? 2 * a.r - EDGE - INTO : 9, after: j < n - 1 ? 2 * b.r - EDGE - INTO : 9 }; }),
+  const n = l.length - 1, S = laid(l.slice(1, -1).map((o) => [o.x, o.z, o.y, o.r])), stone = (i: number) => (i > 0 && i < n ? S[i - 1] : undefined), top = (i: number, x: number, z: number) => l[i].y + high(S[i - 1], x - l[i].x, z - l[i].z), y = (i: number, x: number, z: number) => (stone(i) ? top(i, x, z) : ground(x, z)),
+    lands = (i: number, ux: number, uz: number) => (stone(i) ? stands(stone(i)!, ux, uz) : l[i].r - EDGE),
+    gaps = l.slice(0, n).map((a, j) => { const b = l[j + 1], d = Math.hypot(b.x - a.x, b.z - a.z), ux = (b.x - a.x) / d, uz = (b.z - a.z) / d, p = lands(j, ux, uz), q = d - lands(j + 1, -ux, -uz), long = b.s - a.s, A = { x: a.x + ux * p, z: a.z + uz * p }, B = { x: a.x + ux * q, z: a.z + uz * q }; return { s0: a.s + (long * p) / d, s1: a.s + (long * q) / d, a: { ...A, y: y(j, A.x, A.z) }, b: { ...B, y: y(j + 1, B.x, B.z) }, yaw: Math.atan2(ux, uz), before: 9, after: 9 }; }),
     first = gaps[0], last = gaps[n - 1], SOFT = 6;
+  // (so long a run there is from where they come down to where they leap off)
+  for (let j = 1; j < n; j++) gaps[j].before = gaps[j - 1].after = Math.hypot(gaps[j].a.x - gaps[j - 1].b.x, gaps[j].a.z - gaps[j - 1].b.z);
   const at: Way = (s) => {
     if (s < first.s0) { const [x, z] = way(s), [ax, az] = way(first.s0), k = smooth(first.s0 - SOFT, first.s0, s); return [x + (first.a.x - ax) * k, z + (first.a.z - az) * k]; }
     if (s > last.s1) { const [x, z] = way(s), [bx, bz] = way(last.s1), k = smooth(last.s1 + SOFT, last.s1, s); return [x + (last.b.x - bx) * k, z + (last.b.z - bz) * k]; }
@@ -54,7 +58,7 @@ function overOf(l: Stones, way: Way, ground: (x: number, z: number) => number): 
     }
     return way(s);
   };
-  const o: Over = { from: first.s0 - SOFT, to: last.s1 + SOFT, gaps, at, /* (beyond a stone's edge there is nothing: as high as the stone that is nearest) */ y: (x, z) => { let best = 0, near = 1e9; for (let i = 0; i <= n; i++) { const d = Math.hypot(x - l[i].x, z - l[i].z) - l[i].r; if (d < near) (near = d), (best = i); } return best && best < n && near < 4 ? l[best].y : undefined; } };
+  const o: Over = { from: first.s0 - SOFT, to: last.s1 + SOFT, gaps, at, /* (beyond a stone's edge there is nothing: as high as the stone that is nearest) */ y: (x, z) => { let best = 0, near = 1e9; for (let i = 0; i <= n; i++) { const dx = x - l[i].x, dz = z - l[i].z, q = stone(i), d = Math.hypot(dx, dz) - (q ? reach(q, dx, dz, true) : l[i].r); if (d < near) (near = d), (best = i); } return best && best < n && near < 4 ? top(best, x, z) : undefined; } };
   known.set(l, o); return o;
 }
 /** Side by side, to look at something (the owner, 2026-12-26: "it would be nice if they stopped together instead of in single file, so they actually seem like they're looking at the view"): so far from each other (m). */

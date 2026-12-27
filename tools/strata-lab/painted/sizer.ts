@@ -69,8 +69,11 @@ export class Sizer {
   /** Before the first picture: a frame of the present size takes so long, waited for to its end. Gives how long it will take at the size it settles on. (The part that does not go by the size is
    * reckoned with it: so it asks for less than it might have.) */
   open(cost: number): number {
-    const at = (s: number) => cost * (s / this.scale) ** 2,
-      most = Math.min(1, this.failed * 0.9);
+    const at = (s: number) => cost * (s / this.scale) ** 2;
+    // (what was too much then would take less than half the time there is now: it was not the size, then, but something else on the card. Our own films were drawn on the owner's laptop while they had the page open, 26 December 2026, and for twelve hours after,
+    // and it would have been for three days, they saw it at half its size, on a card that could draw it whole in half the time)
+    if (this.failed < Infinity && at(this.failed) < this.every * 0.45) (this.failed = Infinity), (this.when = 0);
+    const most = Math.min(1, this.failed * 0.9);
     let to = this.scale;
     if (cost > this.every * 0.9) to = Math.max(LEAST, this.scale * Math.sqrt((this.every * 0.84) / cost));
     // (up only with much to spare: a place may ask for twice as much as another)
