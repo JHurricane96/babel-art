@@ -602,6 +602,11 @@ export class Herds {
     this.train = s;
     return true;
   }
+  /** Can somebody stand so far to the right of the way at a place of it: on ground about as high as the way itself? (On a bridge it is what they go on that counts, and beside that there is none.) */
+  private foot(at: (s: number) => [number, number], s: number, off: number) {
+    const [ax, az] = at(s - 2.5), [bx, bz] = at(s + 2.5), [x, z] = at(s), l = Math.hypot(bx - ax, bz - az) || 1, X = x + ((bz - az) / l) * off, Z = z - ((bx - ax) / l) * off;
+    return Math.abs(this.g.height(X, Z) - this.g.tread(x, z)) < 1 && !this.g.ledge(X, Z);
+  }
   /** People on the way: one to four of them, coming toward us or going where we go, a few steps apart. */
   private travellers(w: Walker, s: number, seed: number, soft: boolean) {
     const R = (k: number) => hash2(seed, k, 641),
@@ -617,7 +622,7 @@ export class Herds {
       if (!band) return;
       band.take(cast);
       const at = s - Math.sign(v) * i * (1.5 + 1.1 * R(10 + i)),
-        herd = new Wayfarer(w.at, at, w.now, v, cast.of.gaits.walk.stride, (2.8 + 1.3 * R(20 + i)) * (ahead ? 1 : -1), large(kind) * (0.94 + 0.12 * R(30 + i)), R(40 + i), this.g.narrow, Math.abs(at - s));
+        herd = new Wayfarer(w.at, at, w.now, v, cast.of.gaits.walk.stride, (2.8 + 1.3 * R(20 + i)) * (ahead ? 1 : -1), large(kind) * (0.94 + 0.12 * R(30 + i)), R(40 + i), this.g.narrow, Math.abs(at - s), (m, off) => this.foot(w.at, m, off));
       this.all.push({ site: -2, s: at, herd, band, kind, who: [R(50 + i)], since: w.now, next: Infinity, soft });
     });
     return true;
