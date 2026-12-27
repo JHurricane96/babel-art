@@ -232,3 +232,9 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 - **The fjord's beach** is smooth right up to our feet, and a ruled line runs beside the way (trial day 23.9 to 24.65 km; 20261226, 15.55 to 16.3 km; tester, 2026-12-26).
 - **Colour smeared into upright streaks on steep banks** (trial day 26.7 km from high up, 27.25 km from the ground), and a canyon wall whose ribs stop at an upright line (41.7 km from high up; tester, 2026-12-26).
 - **Four peaks nearly alike in a row** from the moor of 20261226, 1.5 to 4.0 km; not on the trial day (tester, 2026-12-26).
+- **The three walk beside a small bridge, over the water** (31 December 2026, 35.77 km, all paces; smaller at 36.34 km and on 27 December at 26.44 km): the bridge is laid straight, the way bends (`tester/planks.js`; tester, 2026-12-27, c428967c). This and the next five with pictures: `painted/FINDINGS.md`.
+- **Animals and the three walk through each other** at 1x and 6x, in 8 of 23 stretches with herds (`tester/meets.js`; tester, 2026-12-27).
+- **The red one's cloak stands up over the head** for half a second after a jump to 2.87 km of 28 December 2026, every time (`tester/cloaks.js`; tester, 2026-12-27).
+- **Travellers stand inside the three** after a jump made at 30x and then slowed to 1x (tester, 2026-12-27).
+- **Shores as if ruled, and toothed ones** (31 December 2026 12.15 km; 27 December 1.39 km; 29 December 34.60 km; tester, 2026-12-27).
+- **Green shards up a jungle tower** (29 December 2026, 24.26 km), oval smudges in the grass (7.40 km at 30x), a dark rod on the canyon wall (28 December, 28.47 km; tester, 2026-12-27).

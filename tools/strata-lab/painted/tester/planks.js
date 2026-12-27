@@ -1,6 +1,6 @@
 // A question for walk.mjs ask (put by run.mjs, which sets O): does the way go over the bridges, or beside them? A small bridge over a stream is laid straight from bank to bank (works.ts), the way under it bends as it likes, and the three walk the way.
 // Jumps along the day (from, to, every: km), waits for the bridges near there, and asks at every half metre of each how far the way is from its middle line. `half`: half the width of the planks (0.55 to 0.85 m by the model; 0.8), `over`: so much more is BAD.
-// No picture and no walking: some 2 s a place. Not seen: the bridges of the road itself (decks.ts: road by its own line), and what the three do of their own beside the way (up to 0.5 m more). `see: [km]` lists only those places.
+// No picture and no walking: some 15 s a place in software, a whole day in 20 to 25 minutes. Not seen: the bridges of the road itself (decks.ts: road by its own line), and what the three do of their own beside the way (up to 0.5 m more).
 const o = { from: 0.3, to: 47, every: 0.5, half: 0.8, over: 0.2, wait: 60, all: 1000, ...O }, out = [], known = new Set(), t0 = performance.now();
 const ch = new MessageChannel(), calls = []; ch.port1.onmessage = () => calls.shift()?.(); const rest = async (n = 0) => { const t = performance.now(); do await new Promise((f) => { calls.push(f); ch.port2.postMessage(0); }); while (performance.now() - t < n); };
 const bell = window.setTimeout, hush = window.clearTimeout, off = new Set(); let rung = 0;

@@ -57,6 +57,10 @@ node tools/strata-lab/painted/tester/run.mjs sweep '{"at":[1.7,5,10.2]}' --pack=
 | `views.js` | whole pictures at places of the day, to look at by eye: `[km, up, aside, pace, pitch, weather]` each |
 | `frames.js` | frame after frame at a place, walked up to or jumped to, twelve on a sheet, and how much changed from each to the next |
 | `pace.js` | after a jump: metres walked in each second, at each pace (found the walk that crawled, 2026-12-26) |
+| `stroll.js` | the page walks by itself at places of the day, at 1x, 6x and 30x, frames on one sheet: `at: [[km]]`, to look at by eye |
+| `meets.js` | do the three walk through the animals and travellers they meet: nearest distance, who, where, how long. `at: [[km, pace, secs, pace set while jumping]]`; reads bodies' middles, so under 0.6 m is BAD and a long animal may touch at more |
+| `planks.js` | does the way lie on the small bridges over streams, or beside them (whole day 20 to 25 minutes in software) |
+| `cloaks.js` | does a cloak stand up over its wearer's head: its highest point against the collar. `at: [[km, pace, secs]]` |
 | `underfoot.ts` | by arithmetic, no page: which country's ground lies under the way and beside it: `[LANDS=new] npx tsx .../underfoot.ts DAY FROM_KM TO_KM [step] [side]` |
 
 (`truth.js`: until 26 December, a stretch at the page's own height that came after a raised one was looked at from the raised one's height. Mended; words on such stretches of 24 to 26 December hold for 45 m up.)

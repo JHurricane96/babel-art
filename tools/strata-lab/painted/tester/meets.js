@@ -1,5 +1,6 @@
 // A question for walk.mjs ask (put by run.mjs, which sets O): do our three walk through the animals and the people they meet? Come to each place as by the bar, then walked without a picture, and at every step asked how near each of the three is to every other body (middle to middle).
 // at: [[km, pace, seconds, the pace set while one jumped there (the same)], ...]. Under `near` metres (0.6) they are in one another, whatever way they stand: a person is some 0.5 m through, a horse 0.6 m across and 2.4 m long (so a horse's neck or tail in someone is not told by this). Said: who, for how long, how near, where; and how many bodies came within 10 m at all.
+// (The clock of the page goes on in `draw` alone: without a picture it has to be put on by hand, or everybody stands where they stood. The first runs of 27 December, before 11:40 UTC, did not, and their "ok" says nothing.)
 const o = { at: [], near: 0.6, wait: 110, ...O }, out = [], ch = new MessageChannel(), calls = []; ch.port1.onmessage = () => calls.shift()?.(); const rest = async (n = 0) => { const t = performance.now(); do await new Promise((f) => { calls.push(f); ch.port2.postMessage(0); }); while (performance.now() - t < n); };
 const bell = window.setTimeout, hush = window.clearTimeout, off = new Set(); let rung = 0; window.setTimeout = (f, n = 0, ...a) => { if (n > 1000 || typeof f !== "function") return bell.call(window, f, n, ...a); const id = -++rung; void rest(n).then(() => off.delete(id) || f(...a)); return id; }; window.clearTimeout = (id) => (id < 0 ? void off.add(id) : hush.call(window, id));
 for (const [km, pace = 1, secs = 30, came = pace] of o.at) {
@@ -7,7 +8,7 @@ for (const [km, pace = 1, secs = 30, came = pace] of o.at) {
   if (!there) { out.push(`${km} km: NOT there`); continue; }
   P.walk(true, pace); const hits = new Map(), met = new Set(); let frames = 0, most = 1e9;
   for (let k = 0; k < 30 * secs; k++) {
-    P.step(1 / 30); if (k % 5 === 0) await rest(); const t = P.time(), us = P.herds.party; if (!us) continue; frames++; const three = us.map((m) => m.at(t)), ours = new Set(us.map((m) => m.at));
+    P.step(1 / 30); P.set({ time: P.time() + 1 / 30 }); if (k % 5 === 0) await rest(); const t = P.time(), us = P.herds.party; if (!us) continue; frames++; const three = us.map((m) => m.at(t)), ours = new Set(us.map((m) => m.at));
     for (const h of P.herds.all) h.herd.animals.forEach((a, n) => { if (ours.has(a.at)) return; const q = a.at(t); three.forEach((m, i) => { const d = Math.hypot(m.x - q.x, m.z - q.z); if (d < 10) met.add(`${h.kind}${n}`); most = Math.min(most, d); if (d < o.near) { const key = `${us[i].kind} and ${h.kind} ${n}`, w = hits.get(key) ?? { n: 0, d: 9, km: P.where().day / 1000, s: k / 30 }; w.n++; w.d = Math.min(w.d, d); hits.set(key, w); } }); });
   }
   if (o.all) { const n = P.time(), us = P.herds.party ?? [], a = us[0]?.at(n); if (a) out.push("   " + P.herds.all.map((h) => { const q = h.herd.animals.map((b) => b.at(n)); return `${h.kind} x${q.length} ${Math.min(...q.map((b) => Math.hypot(b.x - a.x, b.z - a.z))).toFixed(1)}`; }).join(", ")); }
