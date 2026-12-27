@@ -13,7 +13,7 @@ for (const f of args) {
   for (const [nth, deck] of decks.entries()) if (nth % parts === part) for (const [how, paces, before] of [["toward", [6, 6], 123], ["toward", [1, 1], 68], ["before", [6, 6], 187], ["toward", [1, 6], 100], ["before", [1, 6], 120]].slice(0, every ? 3 : 5)) for (const shift of every ? [0] : [-18, 0, 18]) {
     let along = (deck.from + deck.to) / 2 - before + shift, going = 1.35 * paces[0] * 0.7, t = 100, near = 1e9, at = 0, waited = 0; const start = along, sent = along + 150, them = new Party(onWay), v = (how === "before" ? 1 : -1) * 1.45;
     // (as the page: nobody is sent to a bridge, or right before one)
-    if (start < 60 || sent > all - 60 || [-6, 0, 6, 14].some((q) => roomOn(R, sent + q) < 0.55)) continue;
+    if (start < 60 || sent > all - 60 || [-6, 0, 6, 14].some((q) => roomOn(R, sent + q) < 0.55 || [1, -1].some((side) => narrow(sent + q, side) < 0.55 && !foot(sent + q, 1.8 * side)))) continue;
     const people = [0, 1, 2].map((i) => new Wayfarer(onWay, sent - Math.sign(v) * i * 2, t, v, 1.4, (2.8 + 0.6 * i) * (how === "before" ? 1 : -1), 1.3, i / 3, narrow, i * 2, foot)); runs++;
     for (let k = 0; k < 110 / DT && along < deck.to + 60; k++) {
       t += DT; const pace = paces[along > start + 0.4 * before ? 1 : 0], most = 1.35 * pace, to = goes(R, along, stride((x, z) => footing(R, along, x, z, H(x, z)), onWay, along, going, most), most) * them.wait(along, going);

@@ -791,7 +791,8 @@ export class Herds {
     if (w.long > 200 && w.going > 0.3 && w.along > this.met && w.along + 190 < w.long && w.going < 14) {
       const n = Math.floor(this.met);
       // (nobody comes to be on a bridge, or right before one: the three might be there before they are off it)
-      if ([-6, 0, 6, 14].some((q) => this.g.narrow(w.along + 150 + q, 1) < 0.55)) this.met = w.along + 12;
+      // (nor to where one cannot step aside, such as the bank through the rice)
+      if ([-6, 0, 6, 14].some((q) => [1, -1].some((side) => this.g.narrow(w.along + 150 + q, side) < 0.55 && !this.foot(w.at, w.along + 150 + q, 1.8 * side)))) this.met = w.along + 12;
       else if (this.g.leaps(w.along + 150) || this.travellers(w, w.along + 150, n, true)) this.met = w.along + 150 + 190 * hash2(n, 9, 643);
     }
     // -- what they do
