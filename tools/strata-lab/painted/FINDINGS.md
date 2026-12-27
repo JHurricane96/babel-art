@@ -4,6 +4,34 @@ Open faults, worst first; the day is 20261223 unless said. Pictures are in [`fin
 
 ## Open
 
+### Who comes too near the camera, and how the camera moves: b426cb2 to 87f3559, six days (2026-12-27, afternoon and evening)
+`mingle.js` tells now who comes nearer than 1.5 m to the camera, how it swings, whether it goes into land, a tree or a house, and how high it stands over the way; `kick.js` looks at its height step by step. Mostly 6x (45 to 50 s after a jump: passers-by meet us some 26 s on), caravans at 1x. The oldest first, since each commit mended one thing and two of them spoiled another.
+
+| commit | wrong there |
+| --- | --- |
+| b426cb2 | an oryx on the run through the red one, 29 Dec 5.158 km (gone in 2121c58); the camera through three passers-by, 31 Dec 25.19 km (0.00 m), near two at 30 Dec 0.61 km (0.66 m) and 31 Dec 9.80 km (1.22 m); a caravan's leader 1.34 m, 31 Dec 7.65 km ([picture](findings/caravan-leader-close-to-the-camera-7.65km-6x-20261231-b426cb2.jpg)) |
+| d16024b | a passer-by 0.76 m, 27 Dec 15.593 km (1.92 m before); an elephant over a third of the picture, 31 Dec 34.78 km ([picture](findings/elephant-over-the-picture-34.78km-6x-20261231-d16024b.jpg)); an ibex 1.29 m, 27 Dec 14.22 km |
+| 2121c58 | the camera through three passers-by on a dike, 29 Dec 15.757 km, 0.22 m each (1.72 m before) ([picture](findings/through-three-passers-by-on-the-dike-15.757km-6x-20261229-2121c58.jpg)); three at 1.31 to 1.47 m, 1 Jan 34.36 km; a camel 2.05 m, over a third of the picture, 31 Dec 12.77 km ([picture](findings/camel-over-the-picture-12.77km-6x-20261231-2121c58.jpg)) |
+
+- **The camera's height jumped in one step** (old; the same on b426cb2 at the places run there): 1.14 m at 30 Dec 11.0389 km, coming off a hanging bridge ([one frame and the next](findings/camera-jumps-up-off-the-bridge-11.04km-6x-20261230-2121c58.jpg)); by number only 0.19 m at 27 Dec 10.871 km, 0.08 m at 29 Dec 5.177 km, 0.07 m at 3.589 km, 0.05 m at 1 Jan 24.677 km and 30 Dec 33.301 km. Cause at the first, measured: the floor of 1.9 m over the land under the camera.
+- **Sideways** at most 10 m/s2 but for 20 at 28 Dec 25.27 and 43.15 km (not looked at); into land, trees or houses nowhere, by reckoning.
+- **Once only, not understood:** 31 Dec 42.5 km on the laptop, the three were not there for the first 51 steps after the jump; five tries in software did not show it. On 87f3559 the same at 29 Dec 31.72 km, 2 of 5 visits (`gone.js`): after the jump they stand 0.7 m before the camera, and `Apart` (looks.ts) takes them away for 1.7 s and puts them down 16 m ahead. They were outside the picture then (five frames looked at).
+- **87f3559, the last of the evening, 107 stretches of 33 s at 6x, most at places not tried before:** nobody nearer than 1.55 m to the camera (1 Jan 34.36 km), on the dike 1.57 m; nobody through anybody; into no land, tree or house. The height at six old places: at most 0.044 m in a step (30 Dec 11.03 km: 0.016 m, was 1.14 m). 64 pictures looked at (29 Dec: caves, giant forest, terraces, sea cliffs; 31 Dec: canyon ledge, hamlet, forest, dunes): the camera climbs nowhere it should not.
+- **Still so on 87f3559:** a camel passes at 2.05 m, 31 Dec 12.77 km, as in the picture above.
+- **Not looked at on 87f3559:** 1x but for the dike, so waiting caravans and dog teams there (at 1x on 2121c58 they were well); 30x; a tunnel; phone.
+
+### The mended meetings and bridges, looked at by somebody who did not build them: ab2d76a, six days (2026-12-27, afternoon)
+On the owner's laptop with `mingle.js` (places not tried before, but for one), 27, 28, 29, 31 December and 1 January, 22 to 28 stretches each at 1x (60 s), 6x (20 to 25 s) and come to at 30x then slowed (15 s); 30 December too, 19 stretches, nothing wrong.
+
+1. **The camera goes through the waiting caravan's leader:** 31 Dec 8.908 km, 1x, 0.32 m from the camera, the head fills the picture and is seen from inside ([picture](findings/camera-through-the-caravan-leader-8.91km-1x-20261231-ab2d76a.jpg)). Where they stop is on our own line.
+2. **The yellow one brushes such a leader:** 29 Dec 5.135 km, 6x, 0.54 m middle to middle, 0.1 s ([picture](findings/caravan-leader-too-near-the-way-5.14km-6x-20261229-ab2d76a.jpg)).
+- **Weak, by number only:** a villager there at once, in the direction of view, just after a jump: 31 Dec 20.651 km (21 m off; not on a second visit), 28 Dec 34.651 km (28 m).
+- **A caravan stands before the way** until we are past: 8 s at 6x, 24 to 76 s at 1x. In line, and goes on afterwards; looks natural in the pictures.
+- **Bridges, `planks.js`, all six days:** 62 small ones, none with the way beside it.
+- **Otherwise on these six days:** nobody nearer than 1.1 m to the three, nobody jumps or goes at once.
+- **A dog team waits too:** 30 Dec 39.72 km, 1x, 34 s, 8 m from the camera, then goes on.
+- **Not seen:** running herds sought out; how near anybody comes to the camera, but at 31 Dec 8.8 km and on 30 December; legs, necks and tails (only middles are measured).
+
 ### Every country at 1x, 6x and 30x: c428967c, 27, 28, 29 and 31 December, and three countries of 1 January (2026-12-27)
 The page walking by itself, everything on, on the owner's laptop at 2258x1153, `further=2.4`; numbers marked (arithmetic) or (software) come from here. Worst first. The torn mountains, the short days and the travellers on the road's bridges are known and left out.
 

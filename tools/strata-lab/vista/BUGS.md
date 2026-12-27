@@ -238,3 +238,5 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 - **Travellers stand inside the three** after a jump made at 30x and then slowed to 1x (tester, 2026-12-27).
 - **Shores as if ruled, and toothed ones** (31 December 2026 12.15 km; 27 December 1.39 km; 29 December 34.60 km; tester, 2026-12-27).
 - **Green shards up a jungle tower** (29 December 2026, 24.26 km), oval smudges in the grass (7.40 km at 30x), a dark rod on the canyon wall (28 December, 28.47 km; tester, 2026-12-27).
+- **The camera walks through the leader of a waiting caravan** (31 December 2026, 8.908 km, 1x; the yellow one brushes one on 29 December at 5.135 km, 6x; ab2d76a, `tester/mingle.js`; tester, 2026-12-27). Mended since: no leader nearer than 2.3 m to the camera on 2121c58.
+- **After a jump the three may stand right at the camera and are taken away for 1.7 s, then put down 16 m ahead** (29 December 2026, 31.72 km, 6x, 2 of 5 visits; outside the picture there; 87f3559, `tester/gone.js`; tester, 2026-12-27).
