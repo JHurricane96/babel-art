@@ -1665,7 +1665,7 @@ try {
     }, [opt("at", "11.3").split(",").map(Number), pace, Number(opt("s", 6)), !!opt("out", ""), args.includes("--long")]);
     for (const o of r) {
       const all = o.by.all;
-      tell(!all, `${o.name}, ${o.gone.toFixed(0)} m on at ${pace}x: ${all} squares of 1/80 of the width jump, in ${o.hit} of ${o.frames} frames${o.skipped ? ` (${o.skipped} not looked at)` : ""}${o.lit ? ` (and ${o.lit} with lightning, left out)` : ""}; ${o.took.toFixed(0)} ms a frame${all && o.by.sharp !== undefined ? `; without sharp shadows ${o.by.sharp}, without trees ${o.by.trees}, without low things ${o.by.low}, without grass ${o.by.grass}` : ""}`);
+      if (!(o.gone > 1)) tell(false, `${o.name}: it did not walk on (the day ends there?), so this says nothing: choose another place`); else tell(!all, `${o.name}, ${o.gone.toFixed(0)} m on at ${pace}x: ${all} squares of 1/80 of the width jump, in ${o.hit} of ${o.frames} frames${o.skipped ? ` (${o.skipped} not looked at)` : ""}${o.lit ? ` (and ${o.lit} with lightning, left out)` : ""}; ${o.took.toFixed(0)} ms a frame${all && o.by.sharp !== undefined ? `; without sharp shadows ${o.by.sharp}, without trees ${o.by.trees}, without low things ${o.by.low}, without grass ${o.by.grass}` : ""}`);
       for (const [i, e] of o.worst.entries()) { console.log(`     ${e.n} squares, by ${e.s.toFixed(0)} at most, at ${(e.at / 1000).toFixed(3)} km, x ${e.x}-${e.x1}, up ${e.y}-${e.y1}; ${e.without.length ? `without sharp, trees, low, grass: ${e.without.join(", ")}; ` : ""}${e.why || "by itself"}`); if (e.url) writeFileSync(`${opt("out")}-${o.km}-${i}.jpg`, Buffer.from(e.url.split(",")[1], "base64")); }
     }
     console.log(since());
@@ -1675,7 +1675,7 @@ try {
     // (walking on, or going up as by the E key, does anything come late from behind a hill, or for want of its shape? What the eye has a clear line to and is in no list, frame by frame, and what should be
     // seen in full in a version that is not made yet. By count, nothing drawn, in time as it passes: --patient, as on the page. `--ways=1,6,30,up7,up30`: paces, and metres a second straight up. `--lay`: new land comes in
     // meanwhile; give it `--s=35` in software)
-    for (const km of opt("at", "34.4,14.2,27.7").split(",").map(Number)) {
+    for (const km of opt("at", "31.9,14.2,27.7").split(",").map(Number)) {
       const cdp = args.includes("--profile") && (await profiler(page));
       const r = await page.evaluate(async ([km, ways, secs, wrong, lay]) => {
         const P = painted, cam = P.parts.cam, e = P.eye, G = P.parts.grids, two = [["tree", P.wood()], ["low", P.low()]], out = [], rest = (ms) => new Promise((f) => setTimeout(f, ms)), TOLD = 9, tan = Math.tan(Math.atan(Math.tan((cam.fov * Math.PI) / 360) * cam.aspect)), PT = 1303.7 * P.fine();
@@ -1730,7 +1730,7 @@ try {
         return { out, where: document.getElementById("place").textContent };
       }, [km, opt("ways", "1,6,30,up7,up30").split(","), Number(opt("s", 8)), Number(opt("wrong", 0)), args.includes("--lay")]);
       if (cdp) await functions(cdp);
-      for (const o of r.out) tell(!o.late && !o.lack, `${r.where}, ${o.way.startsWith("up") ? `up by ${o.way.slice(2)} m a second` : `on at ${o.way}x, ${o.gone.toFixed(0)} m`}: in ${o.late} of ${o.frames} frames something in plain sight is in no list${o.late ? `, ${o.most} at most (the most to be seen ${o.tall.toFixed(0)} points: ${o.what})` : ""}; in ${o.lack} a shape was not made yet${o.lack ? `, ${o.lacks} at most (${o.missing})` : ""};${o.handed ? ` handed over to new land in ${o.handed} of them;` : ""}${o.laid === 0 ? " (the new land was not ready in this time: --s=30)" : ""} the longest frame took the processor ${o.longest.toFixed(1)} ms`);
+      for (const o of r.out) if (!o.way.startsWith("up") && !(o.gone > 1)) tell(false, `${r.where}, ${km} km, on at ${o.way}x: it did not walk on (the day ends there?), so this says nothing: choose another place`); else tell(!o.late && !o.lack, `${r.where}, ${o.way.startsWith("up") ? `up by ${o.way.slice(2)} m a second` : `on at ${o.way}x, ${o.gone.toFixed(0)} m`}: in ${o.late} of ${o.frames} frames something in plain sight is in no list${o.late ? `, ${o.most} at most (the most to be seen ${o.tall.toFixed(0)} points: ${o.what})` : ""}; in ${o.lack} a shape was not made yet${o.lack ? `, ${o.lacks} at most (${o.missing})` : ""};${o.handed ? ` handed over to new land in ${o.handed} of them;` : ""}${o.laid === 0 ? " (the new land was not ready in this time: --s=30)" : ""} the longest frame took the processor ${o.longest.toFixed(1)} ms`);
     }
     console.log(since());
   }
