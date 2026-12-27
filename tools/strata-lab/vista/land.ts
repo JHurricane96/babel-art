@@ -49,6 +49,8 @@ export interface LandData {
   route?: { coarse: [number, number][]; coarseAt: number[]; from: number; parts: { region: number; to: number }[]; led?: [number, number][] };
   /** Paths cut into it, each up to a high place of the day's walk (../painted/climb.ts). */
   climbs?: Climb[];
+  /** Where the road goes up or down too steeply, the land is eased under it (../painted/eased.ts): paths, as the climbs have. */
+  eased?: Climb["path"][];
   /** A gorge cut into it across the road, for a trunk to lie over (../painted/road.ts). */
   gorge?: Gorge;
   /** Where its road goes through the rice (world metres, piece by piece): a dry bank lies under it there (../painted/regions.ts, `cutInto`). */
@@ -281,7 +283,7 @@ export function onTop<T>(f: () => T): T {
 /** Use this land (in each thread that asks). */
 export function setLand(d: LandData) {
   L = d;
-  benches = (d.climbs ?? []).map((c) => new Bench(c));
+  benches = [...(d.climbs ?? []), ...(d.eased ?? []).map((path) => ({ path }))].map((c) => new Bench(c));
   gorge = d.gorge && new Cut(d.gorge);
   WETTOP = new Float32Array(d.n * d.n).fill(-1e9);
   for (let i = 0; i < d.n * d.n; i++)

@@ -245,8 +245,13 @@ function lay(R: Road, a: number, b: number, path: Way, over: { is: Pick<Deck, "k
 /** The stones over a gap, from one edge to the other (`base`: what is to be added to the heights newlands.ts gives them), and the line the eye takes over them, which rises and sinks as they do, but softly. */
 function leapt(ends: [number, number], base: number, at: (s: number, d: number) => [number, number] | undefined, n: number, on: (k: number) => [number, number]): Deck["stones"] {
   const cm = (v: number) => Math.round(v * 100) / 100,
-    edges = ends.map((m): [number, number, number, number] => { const [x, z] = at(m, 0)!; return [cm(x), cm(z), cm(onTop(() => ground(x, z))), 1.5]; }),
-    all = [edges[0], ...STONES.map((o): [number, number, number, number] => { const [x, z] = at(o.s, o.d)!; return [cm(x), cm(z), cm(base + o.h), o.r]; }), edges[1]],
+    /* (the last level ground at each end, as it is drawn: a cliff has a point every 2 m, and is straight between) */ edges = ends.map((m, i): [number, number, number, number] => {
+      const [x0, z0] = at(m, 0)!, [x1, z1] = at(ends[1 - i], 0)!, l = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / l, uz = (z1 - z0) / l, land = (x: number, z: number) => onTop(() => ground(x, z)), coarse = (x: number, z: number) => { const i = Math.floor(x / 2), j = Math.floor(z / 2), u = x / 2 - i, v = z / 2 - j, h = (a: number, b: number) => land((i + a) * 2, (j + b) * 2); return (h(0, 0) * (1 - u) + h(1, 0) * u) * (1 - v) + (h(0, 1) * (1 - u) + h(1, 1) * u) * v; };
+      let t = -5; for (; t < 4; t += 0.1) if ([-0.6, 0, 0.6].some((d) => [land, coarse].some((f) => { const h = (q: number) => f(x0 + ux * q - uz * d, z0 + uz * q + ux * d); return Math.abs(h(t + 0.1) - h(t - 0.4)) > 0.12; }))) break;
+      const x = x0 + ux * (t - 1.5), z = z0 + uz * (t - 1.5); return [cm(x), cm(z), cm(land(x, z)), 1.5];
+    }),
+    /* (from edge to edge, straight; `right`: the way's own right side) */ far = Math.hypot(edges[1][0] - edges[0][0], edges[1][1] - edges[0][1]), long = far - 3, fx = (edges[1][0] - edges[0][0]) / far, fz = (edges[1][1] - edges[0][1]) / far, aside = at(ends[0], 1)!, mid = at(ends[0], 0)!, hand = (aside[0] - mid[0]) * -fz + (aside[1] - mid[1]) * fx > 0 ? 1 : -1,
+    all = [edges[0], ...STONES(long, hand).map((o): [number, number, number, number] => { const u = 1.5 + o.u; return [cm(edges[0][0] + fx * u - fz * hand * o.d), cm(edges[0][1] + fz * u + fx * hand * o.d), cm(base + o.h), o.r]; }), edges[1]],
     line = Array.from({ length: n + 1 }, (_, i): [number, number, number] => {
       const [x, z] = on(i / n);
       let w = 0, y = 0;

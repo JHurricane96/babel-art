@@ -422,7 +422,8 @@ const ruin: Model = (seed, P) => {
       }
     },
     climb = (...o: Parameters<typeof climbing> extends [Yard, ...infer A] ? A : never) => climbing(Y, ...o),
-    fallen = (at: V3[], big: number) => at.forEach((c, i) => {
+    // (`swept`: a way goes through it, and nothing lies on it: a gate on the floating islands)
+    fallen = (at: V3[], big: number) => P.swept ? undefined : at.forEach((c, i) => {
       for (let j = 0; j < [1, 3, 6][Y.detail]; j++) {
         const e = (q: number) => h1(i * 7.3 + j * 3.1 + q * 1.7 + Y.ph),
           a = e(1) * TAU,
@@ -497,7 +498,7 @@ const ruin: Model = (seed, P) => {
     for (const c of [-1.75, 1.75]) vault([0, 2.4 * K, c * K], [0, 0, 1], 1.25 * K, 0.42 * K, 0.95 * K, 0, Math.PI);
     climb(w.on, 4.4 * K, 4.4 * K, 1.4 * K, 0.48 * K, 1, t), fallen([[1.1 * K, 0, 4.4 * K], [-0.9 * K, 0, 5.1 * K]], 0.45 * K);
   }
-  tufts(Y, steps(0, 7, 7).map((i): V3 => [0.75 * K * (i % 2 ? 1 : -1), 0, lerp(-2.6, 2.8, i / 7) * K]), 0.36);
+  tufts(Y, steps(0, 7, 7).map((i): V3 => [0.75 * K * (i % 2 ? 1 : -1), 0, lerp(-2.6, 2.8, i / 7) * K]).filter((c) => !P.swept || Math.abs(c[2]) > 1.6 * K), 0.36);
   return built(Y);
 };
 

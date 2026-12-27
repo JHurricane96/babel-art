@@ -10,7 +10,7 @@ import { FORMAT, load, save } from "../vista/cache";
 import { GRIDS, type GridSpec, hash2, smooth } from "../vista/common";
 import { PART } from "../vista/grids";
 import { append, pointAt } from "../vista/journey";
-import { biomeAt, type LandData, ground, setLand, shaped, tops, worldSize } from "../vista/land";
+import { G, biomeAt, type LandData, ground, onTop, setLand, shaped, tops, worldSize } from "../vista/land";
 import { caveGlow, caveLight } from "./cavelight";
 import { REGIONS, regionOf, rimOf, opensTo, shapeOf, cloudUnder, placed } from "./regions";
 import { TOWN } from "./newlands";
@@ -29,10 +29,12 @@ import { Kites } from "./kites";
 import { type Held, LEAST, Sizer } from "./sizer";
 import { Gusts } from "./gusts";
 import { type Group, HOT, Herds, type Mate, type Walker, herdsOf } from "./herds";
-import { type Asked, Escort, MIDDLE, PARTY, Party, type Stones } from "./party";
+import { type Asked, MIDDLE, PARTY, Party, type Stones } from "./party";
+import { Apart, Aside, Scout, Shots, Vistas, held as within } from "./shots";
 import type { Shown, Wanted } from "./show";
 import { Horizon } from "./horizon";
 import { Motes } from "./motes";
+import { Struck } from "./struck";
 import { Squall, under as darkened } from "./squall";
 import { type Here, Life } from "./life";
 import { BLADE, Grass, LEAN, PARTS, Wood, SHADE, SHADE1, levelled, sharpen } from "./plants";
@@ -40,10 +42,11 @@ import { Looks, type Thing, overDeck, worthOf } from "./looks";
 import { passes } from "./passes";
 import { LAMP, Works } from "./works";
 import { type Led, type Plot, type Road, type Spur, alongOf, clearOf, climbAt, comes, goes, lanes, lead, markOf, metreOf, stretch, whole } from "./road";
+import { Roofs } from "./roofs";
 import { type Deck, footing, nearing, onStones, roomOn, shoulder, spanned, treads } from "./decks";
 import type { Day } from "./pack";
 import { BEHIND, GAZE, Gaze, Glide, glance, groundAhead, stride, trodden } from "./glide";
-import { type Spot, look, mean as meanOf, score } from "./survey";
+import { type Spot, type View, look, mean as meanOf, score, wooded } from "./survey";
 
 declare const WORKER_SOURCE: string;
 declare const PARTY_HERE: boolean;
@@ -161,8 +164,8 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
     return shoulder(onWay, (a, b) => (grids.flooded(a, b) ? -1e9 : grids.height(a, b)), ground1.kept, s, side);
   },
   herds: Herds = new Herds(
-    { get origin() { return origin; }, height: (a, b) => grids.height(a, b), deep: (a, b) => grids.deep(a, b), kind: (a, b) => grids.kind(a, b), film: (a, b) => grids.film(a, b), field: (a, b) => grids.flooded(a, b), filmy: () => grids.filmy(), pool: (a, b) => grids.pool(a, b, eye.x + origin.x, eye.z + origin.z), here: () => named, crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => treads(road1, a, b, works.tread(a, b, grids.height(a, b))), narrow: (s, side): number => Math.min(works.narrow(s), roomOn(road1, marked(s)), beside(s, side)), leaps: (s) => { const l = stonesAt(s); return !!l && s > l[0].s - 4 && s < l[l.length - 1].s + 4; }, /* (nor in the town under the canyon's rock: horses galloped through its street) */ ledge: (a, b) => grids.ledge(a, b) || inTown(a, b), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
-    (kind) => ask({ type: "beast", kind, detail: lite ? 0 : /^walker-/.test(kind) ? 2 : 1 }).then((d) => d.beast),
+    { get origin() { return origin; }, height: (a, b) => grids.height(a, b), deep: (a, b) => grids.bed(a, b), kind: (a, b) => grids.kind(a, b), film: (a, b) => grids.film(a, b), field: (a, b) => grids.flooded(a, b), filmy: () => grids.filmy(), pool: (a, b) => grids.pool(a, b, eye.x + origin.x, eye.z + origin.z), here: () => named, crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => treads(road1, a, b, works.tread(a, b, grids.height(a, b))), narrow: (s, side): number => Math.min(works.narrow(s), roomOn(road1, marked(s)), beside(s, side)), leaps: (s) => { const l = stonesAt(s); return !!l && s > l[0].s - 4 && s < l[l.length - 1].s + 4; }, /* (nor in the town under the canyon's rock: horses galloped through its street) */ ledge: (a, b) => grids.ledge(a, b) || inTown(a, b), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
+    (kind) => ask({ type: "beast", kind, detail: lite ? 0 : /^walker-/.test(kind) ? 2 : 1 }).then((d) => { if (d.beast.cloak) party.dress(kind, d.beast.cloak); return d.beast; }),
     (t) => renderer.initTexture(t),
   ),
   works: Works = new Works(
@@ -172,6 +175,7 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
     (at) => { const seen = $("loading").hidden; wood.clearing(at, seen); low.clearing(at.map(([x, z, r]) => [x, z, r + 0.4]), seen); light.stale = true; grass.fresh(); },
   ),
   motes = new Motes(),
+  struck = new Struck(),
   /** The thunderstorm. */
   squall: Squall = new Squall(renderer, lite, 1200, (t, sun, stale) => ask({ type: "squall", t, sun }, stale).then((d) => d.squall)),
   horizon = new Horizon(),
@@ -198,7 +202,7 @@ for (const o of [wood.group, low.group, grass.group, light.casters]) o.updateMat
 if (lite) land.tell.px = Number(Q.get("px")) || 2;
 light.storm = squall;
 SKY.stormView.value = squall.view;
-scene.add(squall.group, light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, kites.group, ...life.meshes, ...herds.bands.flatMap((b) => [b.mesh, b.mirror]), works.group, motes.mesh, sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
+scene.add(struck.mesh, squall.group, light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, kites.group, ...life.meshes, ...herds.bands.flatMap((b) => [b.mesh, b.mirror]), works.group, motes.mesh, sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
 
 let origin = { x: 0, z: 0 },
   places: Spot[] = [],
@@ -445,7 +449,17 @@ function pose(dt: number) {
     fwd = new THREE.Vector3(Math.sin(eye.yaw) * Math.cos(eye.pitch), Math.sin(eye.pitch), -Math.cos(eye.yaw) * Math.cos(eye.pitch));
   if (landed) glide.land();
   cam.position.set(x, glide.step(dt, y, ground + 1.7, going, walkOn && !frozen ? foreseen1() : undefined) + shot.up, -z);
-  if (shot.x || shot.z) cam.position.y = Math.max(cam.position.y, grids.height(x + origin.x, z + origin.z) + 1.9);
+  if (shot.x || shot.z || escort.lifted) {
+    // (the land it will be over in the next seconds: the way goes on there, and it beside it)
+    let need = -9;
+    for (let t = 0; t < 3; t += 0.25) { const [a, b] = onWay(along + going * t), [c, d] = onWay(along), [e, f] = escort.drift(t); need = Math.max(need, grids.height(x + origin.x + a - c + e, z + origin.z + b - d + f) + 2.3 - cam.position.y); }
+    cam.position.y += escort.over1(dt, need, going);
+    cam.position.y = Math.max(cam.position.y, grids.height(x + origin.x, z + origin.z) + 1.9);
+  }
+  // (and under the rock that hangs over the way, however high the view had risen: down in good time before it, and up again behind it)
+  flying += ((walkOn ? Math.min(1, Math.max(0, (pace - 6) / 20)) : 0) - flying) * (landed ? 1 : 1 - Math.exp(-dt / 4));
+  const most = roofs?.over(x + origin.x, z + origin.z, flying) ?? Infinity;
+  if (cam.position.y > most - 4 && grids.height(x + origin.x, z + origin.z) + 1.7 < most) cam.position.y = Math.min(cam.position.y, most) - Math.max(0, 1 - Math.abs(cam.position.y - most) / 4) ** 2;
   landed = false;
   if (put1 !== undefined) cam.position.y = put1;
   cam.lookAt(cam.position.clone().add(fwd));
@@ -504,7 +518,8 @@ function draw(dt: number) {
   // (never both in one frame: each takes some milliseconds when it has to choose anew)
   const most = patient && frames > 3 ? 1.5 : Infinity;
   if (!wood.see(at, half(), hill, most) || frames < 4 || wood.swift || low.late(at)) low.see(at, half(), hill, most);
-  grass.see(renderer, at, half(), rough(), grids.grassy);
+  wood.trim(watcher ? undefined : cam), low.trim(watcher ? undefined : cam);
+  grass.see(renderer, at, half(), rough(), grids.grassy, watcher ? undefined : cam);
   // (from the first picture of a place on, it takes its time over growing or being cut)
   grass.slow = true;
   gusts.draw(renderer, cam.position, lite ? 128 : 240);
@@ -687,7 +702,7 @@ function clouds(dt: number, atOnce = false) {
   else dev?.sea(sea.h, sea.k * ramp(off, 12000, 14500), high, time);
 }
 /** The light in the glowing caves, where a day has them. */
-let cavern: ReturnType<typeof caveLight>;
+let cavern: ReturnType<typeof caveLight>, roofs: Roofs | undefined, /** Whether we go so fast that the view comes down before a roof from further off (0 to 1). */ flying = 0;
 const lowest = (x: number, z: number, az: number, step = clime.now.reach / 40) => Math.min(...Array.from({ length: 40 }, (_, k) => grids.land(x + Math.sin(az) * k * step, z + Math.cos(az) * k * step)));
 
 /** Get a shape on to the card before it is first seen: some are a megabyte, and several at once would hold up a frame. */
@@ -1113,7 +1128,7 @@ function stand(p: { x: number; z: number }, yaw: number, pitch: number) {
   Object.assign(gaze, { yaw, pitch, v: 0, w: 0 });
   Object.assign(aside, { yaw: 0, pitch: 0, t: 9 });
   lean.now = 0;
-  eyes.land(), party.land(), escort.land(), (shot.x = shot.z = shot.up = 0);
+  eyes.land(), party.land(), escort.land(), aside1.land(eyes.now), vistas.land(), (party.look = undefined), (apart.away = resting = false), (shot.x = shot.z = shot.up = 0);
   Object.assign(rise, { to: 0, now: 0, v: 0, t: 0, stay: 45 });
   icy = nameOf(grids.kind(p.x, p.z)) === "Blue ice" ? 1 : 0;
   frames = 0;
@@ -1145,25 +1160,62 @@ function atThem(p: { x: number; z: number }, [x, z]: number[], want: number) {
   return az + Math.max(-0.28, Math.min(0.28, turn(want - az)));
 }
 /** Which way one looks to have the party in the picture, from there: toward what there is to see (`want`, `tip`) so far as they stay in it (`most`, radians); from beside, it is them one looks at, a little below the middle. */
-function holding(x: number, y: number, z: number, want: number, tip: number, most: number) {
-  const mid = party.mid(), [mx, mz] = onWay(mid), d = Math.max(4, Math.hypot(mx - x, mz - z)), low = Math.atan2(under(mid)(mx, mz) + 1.2 - y, d), az = Math.atan2(mx - x, mz - z), k = escort.beside,
-    back = d < 40 ? az + Math.max(-most, Math.min(most, turn(want - az))) : want;
-  return { yaw: back + turn(az - back) * k, pitch: (d < 40 ? Math.min(tip, low + 0.26) : tip) * (1 - k) + Math.max(-0.5, low + 0.06) * k, k };
+function holding(x: number, y: number, z: number, want: number, tip: number, most: number, /** Which way the way goes. */ ahead: number) {
+  const mid = party.mid(), [mx, mz] = onWay(mid), d = Math.max(4, Math.hypot(mx - x, mz - z)), low = Math.atan2(under(mid)(mx, mz) + 1.2 - y, d), az = Math.atan2(mx - x, mz - z), k = escort.beside, [lx, ly, lz] = escort.aim(onWay, mid, (s) => under(s)(...onWay(s))), look = Math.atan2(lx - x, lz - z), tilt = Math.atan2(ly - y, Math.max(3, Math.hypot(lx - x, lz - z))),
+    back = d < 40 ? within(az, want, most, ahead) : want;
+  return { yaw: back + turn(look - back) * k, pitch: (d < 40 ? Math.min(tip, low + 0.26) : tip) * (1 - k) + /* (never so high that they are cut off below: on a hillside at a viewpoint it stands 4 m over them) */ Math.max(-0.5, Math.min(tilt, low + 0.24)) * k, k };
 }
-const lookout = (d: Deck) => opensTo(d.line[d.line.length >> 1][0], d.line[d.line.length >> 1][1]);
+const lookout = (m: number) => opensTo(...onWay(alongOf(stones, m)));
+/** The land along the road, for the camera that goes with the three: as it really lies, for it looks further ahead than the fine land is made. */
+const scouted = { of: undefined as unknown, scout: undefined as Scout | undefined }, vistas = new Vistas(prospect), scout = () => {
+  if (scouted.of !== road1) (scouted.of = road1), vistas.anew(), (scouted.scout = road1 && new Scout((m) => pointAt(road1!.way, road1!.at, m), (m) => { const [x, z] = pointAt(road1!.way, road1!.at, m); return footing(road1!, m, x, z, solid(x, z)); }, solid));
+  return scouted.scout;
+}, solid = (x: number, z: number) => Math.max(onTop(() => ground(x, z)), G.level);
+/** How much there is to see from a metre of the road, so far to the right of where it goes: nothing where one cannot stand about (a bridge, stones, under a roof), or where trees or a house stand right before it. */
+function* prospect(m: number, off: number): Generator<unknown, number | undefined> {
+  const [x, z] = pointAt(road1!.way, road1!.at, m), [a, b] = pointAt(road1!.way, road1!.at, m - 8), [c, d] = pointAt(road1!.way, road1!.at, m + 8), az = Math.atan2(c - a, d - b) + off;
+  if (road1!.decks?.some((q) => m > q.from - 45 && m < q.to + 45) || roofs?.near(x, z, 40) || inTown(x, z)) return undefined;
+  const h = solid(x, z) + 1.6;
+  if (off) for (const q of [9, 18, 30, 46]) for (const o of [-0.25, 0.1]) {
+    const u = x + Math.sin(az + o) * q, v = z + Math.cos(az + o) * q;
+    if (wood.crowns(u, v, 3.5) > h + 0.02 * q || works.all.some(({ site: w }) => w.kind !== "isle" && w.clear.some(([e, f, g]) => (e - u) ** 2 + (f - v) ** 2 < (g + 2) ** 2))) return undefined;
+  }
+  // (and farther off a wood hides what the land would show: a clearing in the giant forest was taken for a viewpoint. Of the lines of sight to the skyline no more than a third may end in trees)
+  if (off) {
+    let shut = 0;
+    for (let i = 0; i < 7; i++) {
+      const a = az + (i - 3) * 0.15, s = Math.sin(a), c = Math.cos(a); let top = -1;
+      for (let q = 60; q < 1500; q *= 1.3) top = Math.max(top, (solid(x + s * q, z + c * q) - h - 2) / q);
+      for (const q of [70, 95, 125, 160, 200, 245]) if (wood.crowns(x + s * q, z + c * q, 9) > h + 2 + (top + 0.03) * q) { shut++; break; }
+      yield;
+    }
+    if (shut > 2) return undefined;
+  }
+  // (the land's true height is asked at every point of three lines of sight out to 9 km. That takes long, so it is done in small pieces, each point once, and then looked along)
+  const at = wooded(solid, x, z), views: View[] = [];
+  for (const o of [-0.28, 0, 0.28]) {
+    const points: number[] = [], heights: number[] = [];
+    look((u, v) => (points.push(u, v), 0), x, z, az + o, 9000, 4.6);
+    for (let i = 0; i < points.length; i += 2) { heights.push(at(points[i], points[i + 1])); if (i % 10 === 8) yield; }
+    let i = 0; views.push(look(() => heights[i++], x, z, az + o, 9000, 4.6));
+  }
+  return score(meanOf(views));
+}
 /** Come to a place: the party stands there already, and the camera a step beside the way as on the walk, for from straight behind each of them hides another. */
 function meet(want: number) {
   if (!PARTYING || pace >= 20 || way.length < 2) return;
   party.step(time, 0, along, 0, wayEnd(), calls);
+  // (and they are in the first picture of a place: they joined a frame after it, and so softly, and one saw through them for two seconds. The tester, 2026-12-26)
+  herds.party = mates;
   const [x, z] = onWay(along);
   // (as high as it will be here, and not where we come from: it asks for room between the trees)
   cam.position.y = trodden(under(), x, z) + eye.up;
-  for (let i = 0; i < 100; i++) escort.step(0.1, marked(along), marked(party.mid()), WALK * pace, road1?.decks, free, lookout), escort.over(0.05, onWay, along);
+  for (let i = 0; i < 100; i++) escort.step(0.1, marked(along), marked(party.mid()), WALK * pace, road1?.decks, free, lookout, scout(), eye.up), escort.over(0.05, onWay, along);
   [shot.x, shot.z] = escort.over(0, onWay, along);
   shot.up = escort.up;
   const x1 = x + shot.x, z1 = z + shot.z,
     // (as `pose` will have it)
-    y = Math.max(trodden(under(), x, z) + eye.up + shot.up, grids.height(x1, z1) + 1.9), { yaw, pitch } = holding(x1, y, z1, want, -0.03, 0.28);
+    y = Math.max(trodden(under(), x, z) + eye.up + shot.up, grids.height(x1, z1) + 1.9), { yaw, pitch } = holding(x1, y, z1, want, -0.03, 0.28, Math.atan2(onWay(along + 12)[0] - x, onWay(along + 12)[1] - z));
   (eye.x += shot.x), (eye.z += shot.z);
   Object.assign(eye, { yaw, pitch });
   Object.assign(gaze, { yaw, pitch });
@@ -1390,6 +1442,8 @@ async function travel(p: Spot, i: number): Promise<boolean> {
 }
 // ---- Seeking --------------------------------------------------------------------------------------------------
 // By the bar under the picture and the buttons beside it (seek.ts), to any metre of the day. A little way on or back lies there already, and is but a step (`hop`); further off is gone to as to a place.
+/** Where the walk ends, along the way (m). */
+const goal = () => Math.min(wayEnd() - 40, wayTo(dayTo()) ?? Infinity);
 /** Where we are being taken to, along the day (m), until we are there: whoever presses again means from there. */
 let aim: number | undefined,
   hopping = false;
@@ -1518,7 +1572,8 @@ function label(biome: number, at: number, walking = false) {
   // (where two countries grow into one another it is still the first, until we have been a while in the next)
   if (biome >= 0 && biome !== 255 && (!walking || regionOf(biome) === regionOf(named) || ++other > 12)) (named = biome), (other = 0);
   else if (regionOf(biome) === regionOf(named)) other = 0;
-  $("place").textContent = `${nameOf(named)}, ${(at / 1000).toFixed(typeof DIAGNOSING !== "undefined" && DIAGNOSING ? 2 : 1)} km${typeof DIAGNOSING !== "undefined" && DIAGNOSING ? `, ${Math.round(eye.up + rise.now)} m up` : ""}${weather === "day" && moment ? `, ${clock(moment.hour)}` : ""}`;
+  // (by the same name as the bar beside it: at a border, the ground underfoot may be of the next one a hundred metres sooner)
+  $("place").textContent = `${dayBar.land(at) || nameOf(named)}, ${(at / 1000).toFixed(typeof DIAGNOSING !== "undefined" && DIAGNOSING ? 2 : 1)} km${typeof DIAGNOSING !== "undefined" && DIAGNOSING ? `, ${Math.round(eye.up + rise.now)} m up` : ""}${weather === "day" && moment ? `, ${clock(moment.hour)}` : ""}`;
 }
 
 // ---- Walking --------------------------------------------------------------------------------------------------
@@ -1564,7 +1619,9 @@ let named1 = 0;
 /** The party that walks before us, and where the camera is to see them, beside where the walk has it (party.ts): so far east, north and up. */
 const PARTYING = WITH_PARTY,
   shot = { x: 0, z: 0, up: 0 },
-  escort = new Escort(),
+  escort = new Shots(),
+  aside1 = new Aside(),
+  apart = new Apart(),
   party = new Party(onWay),
   /** (Single file over a bridge, with a hand on its rope.) */
   calls: Asked = {
@@ -1596,12 +1653,14 @@ function inTown(x: number, z: number) {
   return !!o && Math.hypot(x - o.x, z - o.z) < TOWN.half + 12;
 }
 /** How far to a side of a place of the road (m along it) the camera may go, as high as it is now: well over the ground, and into no tree. */
-function free(m: number, side: number, most: number) {
-  const s = alongOf(stones, m), [ax, az] = onWay(s - 6), [bx, bz] = onWay(s + 6), [x, z] = onWay(s), l = Math.hypot(bx - ax, bz - az) || 1, y = Math.max(under(s)(x, z) + 3, cam.position.y - 1);
+function free(m: number, side: number, most: number, /** So much higher than now it may go. */ lift = 0) {
+  const s = alongOf(stones, m), [ax, az] = onWay(s - 6), [bx, bz] = onWay(s + 6), [x, z] = onWay(s), l = Math.hypot(bx - ax, bz - az) || 1, y = Math.max(under(s)(x, z) + 3, cam.position.y - 1) + lift;
+  // (and into no house: over the low ones it may go, but there is nothing to see from there)
+  const near = works.all.filter(({ site: w }) => w.kind !== "isle" && Math.hypot(w.x - x, w.z - z) < w.r + most + 6).flatMap(({ site: w }) => w.clear.filter((o) => o[2] > 0.8));
   let far = 0;
   for (let d = 1.5; d <= most; d += 1.5) {
     const u = x + ((bz - az) / l) * side * d, v = z - ((bx - ax) / l) * side * d;
-    if (grids.height(u, v) > y - 2.6 || wood.crowns(u, v, 4) > y - 1) break;
+    if (grids.height(u, v) > y - 2.6 || wood.crowns(u, v, 4) > y - 1 || near.some(([a, b, r]) => (a - u) ** 2 + (b - v) ** 2 < (r + 2) ** 2)) break;
     far = d;
   }
   return far;
@@ -1659,6 +1718,7 @@ function advance(dt: number) {
   else {
     if (!move(dt)) going = 0;
     // (they stand before us when we stand)
+    if (apart.away) (apart.away = false), party.land();
     if (PARTYING && (pace < 20 || party.staged) && way.length > 1) party.step(time + dt, dt, along, 0, wayEnd(), calls), (herds.party = mates);
   }
   // the view: along the way while walking, and what the viewer has turned from that
@@ -1701,7 +1761,7 @@ function advance(dt: number) {
     while (completing && patient && performance.now() - t < Math.min(250, Math.max(3, 0.14 * pulse)) && (chores.length || arrived.length)) (chores.shift() ?? arrived.shift())!();
     if (sweeping >= 0 || !c) sweep();
   }
-  if (way.length > 1 && !finding && !leaving && wayEnd() - along < 6000 && road1!.to < dayEnd() - 1) void find().catch(fail);
+  if (way.length > 1 && !finding && !leaving && wayEnd() - along < 6000 && road1!.to < Math.min(dayEnd(), dayLong + 5000) - 1) void find().catch(fail);
   // (nothing to do for a second, and we stand and look: the next place, then)
   // (and let go of if we set out before it is whole)
   if (walkOn && fore && !fore.done && queue.length) (fore = fore.whole ? fore : undefined), purge();
@@ -1721,6 +1781,8 @@ function advance(dt: number) {
     if (walkOn) for (let i = 0; i < places.length; i++) if (places[i].at <= day()) here = i;
   }
 }
+/** They stand at a viewpoint. */
+let resting = false;
 /** On along the way. */
 function walk(dt: number) {
   // (all that follows is about the way, on which one walks; the camera may be beside it)
@@ -1732,9 +1794,13 @@ function walk(dt: number) {
     dz = pz - origin.z - eye.z,
     off = Math.hypot(dx, dz);
   // (set out or stop within a second or two, not at once; wait where there is no land yet, or if we have strayed)
-  const clear = room() > 300 && along < wayEnd() - 40 && off < Math.max(12, v * 1.2);
-  going += ((clear ? v : 0) - going) * (1 - Math.exp(-dt / 0.8));
-  if (!clear && off < 12) note("waiting");
+  // (and come to a halt where the bar ends: one went on for as long as there was land, 20 km past it, the owner, 2026-12-26. There the walk is over, and who walks on begins the day anew)
+  const last = goal(),
+    clear = !resting && room() > 300 && along + 0.8 * going < last && off < Math.max(12, v * 1.2);
+  if (along > last - 2 && going < 0.3 && aim === undefined) (walkOn = false), (going = 0), shown();
+  // (`along`, as the three are told it (`party.step`), and not `marked(along)`, which counts from the day's start: after every jump they seemed kilometres behind, and one crawled at a seventh of the pace for good. The tester, 2026-12-26; tester/pace.js looks for it)
+  going += ((clear ? v * (PARTYING && pace < 20 ? party.wait(along, going) : 1) : 0) - going) * (1 - Math.exp(-dt / 0.8));
+  if (!clear && !resting && off < 12) note("waiting");
   along = Math.min(wayEnd(), along + going * dt);
   const k = off > 0 ? Math.min(off * (1 - Math.exp(-dt / comes(road1, marked()))), Math.max(20, v * 3) * dt) / off : 0;
   eye.x += dx * k;
@@ -1742,7 +1808,8 @@ function walk(dt: number) {
   rise.t += dt;
   // (up there one is high as it is)
   // (and on a trunk over a gorge one is to be on the trunk: it takes some 45 s to come down from over the trees)
-  if (up1.on > 0 || nearing(road1, marked(), 45 * going)) rise.to = 0;
+  // (nor with the three before us: it rose 30 m over them at the pass, and they were gone from the picture for a minute and a half. The camera has shots of its own for that, shots.ts)
+  if (up1.on > 0 || (PARTYING && pace < 20) || nearing(road1, marked(), 45 * going) || roofs?.near(eye.x + origin.x, eye.z + origin.z, 45 * going + 30)) rise.to = 0;
   else if (rise.on && strides % 20 === 0 && pace < 20) lift();
   // (a spring with much drag: half a minute's movement has no jerk in it)
   // (and it pulls no harder over tall trees, 40 m up, than for 24: that would be a lift, not a gaze)
@@ -1758,19 +1825,29 @@ function walk(dt: number) {
     // On the climb the way goes to and fro: whoever walks slowly looks where it goes, whoever is faster looks out over the land as it sinks away, and at the top so does everybody.
     out = up1.on * Math.max(up1.top, 0.9 * smooth(2.5, 8, going)),
     tip = Math.max(-0.26, Math.min(0.2, 0.6 * Math.atan2(up, Math.max(20, Math.hypot(tx - origin.x - eye.x, tz - origin.z - eye.z))) - 0.02));
-  const them = PARTYING && (pace < 20 || party.staged);
+  if (apart.step(dt, going, herds.party ? party.mid() - along : 9)) party.land();
+  const them = PARTYING && (pace < 20 || party.staged) && !apart.away;
+  scout();
+  // (at a viewpoint all stop and look out; not in a storm, and not at the very end)
+  const stop = !!(them && road1 && lean.on && !squall.shown && vistas.step(dt, eyes.now, marked(party.mid()), going)), vista = stop ? vistas.here : undefined;
+  if (vista) { const [x, z] = pointAt(road1!.way, road1!.at, vista.m), [x1, z1] = pointAt(road1!.way, road1!.at, vista.m + 8), l = Math.hypot(x1 - x, z1 - z) || 1, k = vista.side * 300; party.look = { x: x + ((z1 - z) / l) * k + ((x1 - x) / l) * 170, z: z - ((x1 - x) / l) * k + ((z1 - z) / l) * 170 }; } else party.look = undefined;
+  resting = stop;
+  eyes.calm = 2.4;
   if (them) {
+    // (their cloaks blow in the wind that is in the grass and the trees, a storm's too)
+    party.wind = 0.45 + 0.95 * AIR.gust.value;
     party.step(time + dt, dt, along, going, wayEnd(), calls);
-    escort.step(dt, marked(along), marked(party.mid()), going, road1?.decks, free, lookout);
+    escort.step(dt, marked(along), marked(party.mid()), going, road1?.decks, free, lookout, scout(), eye.up, vista);
   } else if (escort.right || escort.on) escort.step(dt, 0, 0, going, undefined, free, () => 0);
   herds.party = them ? mates : undefined;
+  struck.step(time + dt, party.struck, origin);
   [shot.x, shot.z] = escort.over(dt, onWay, along);
   shot.up = escort.up;
   // (what there is to see, looked at as one goes by; and on a bridge down to both sides)
   eyes.now += dt;
   const me = { x: eye.x + origin.x, y: cam.position.y, z: eye.z + origin.z, az: yaw, v: going },
     m1 = marked(along),
-    side = lean.on ? opensTo(me.x, me.z) : 0,
+    side = lean.on && !them ? opensTo(me.x, me.z) : 0,
     on = lean.on && !them ? road1?.decks?.map((d) => overDeck(d, m1, going, opensTo)).find((o) => o) : undefined;
   if (on) (eyes.at = undefined), (eyes.last = eyes.now);
   // (birds that feed by the way are put up, and fly on ahead: one looks after them)
@@ -1779,10 +1856,15 @@ function walk(dt: number) {
   const at = lean.on ? eyes.where(me) : undefined;
   if (them) {
     // (they are what is held in the picture)
-    const to = holding(me.x + shot.x, cam.position.y, me.z + shot.z, at ? at.yaw : yaw + turn(up1.az - yaw) * out, at?.pitch ?? tip, 0.42);
-    gaze.step(dt, to.yaw, to.pitch, GAZE[0], () => 0, 0.22 + 0.22 * to.k * smooth(2, 7, going));
+    aside1.step(dt, eyes.now, eyes.at?.s?.id, eyes.at?.s?.worth);
+    const most = aside1.most, to = holding(me.x + shot.x, cam.position.y, me.z + shot.z, at ? yaw + Math.max(-most, Math.min(most, turn(at.yaw - yaw))) : yaw + turn(up1.az - yaw) * out, at?.pitch ?? tip, Math.max(most, 0.36), yaw);
+    gaze.step(dt, to.yaw, to.pitch, GAZE[0], () => 0, 0.22 + (vista ? 0.14 : 0.22 * to.k * smooth(2, 7, going)));
   } else if (on) gaze.step(dt, yaw + on.off, tip - on.down, GAZE[0], () => 0);
-  else if (at) gaze.step(dt, at.yaw, at.pitch ?? tip, GAZE[0], () => 0);
+  else if (at) {
+    // (and without them as with them: a little to the side, and all the way only for something great)
+    aside1.step(dt, eyes.now, eyes.at?.s?.id, eyes.at?.s?.worth);
+    gaze.step(dt, yaw + Math.max(-aside1.most, Math.min(aside1.most, turn(at.yaw - yaw))), at.pitch ?? tip, GAZE[0], () => 0);
+  }
   else gaze.step(dt, yaw + turn(up1.az - yaw) * out, tip * (1 - out) - 0.07 * out, far + (GAZE[0] - far) * out, out > 0.5 ? () => 0 : round);
   lean.now = turn(gaze.yaw - yaw);
   (eye.x += shot.x), (eye.z += shot.z);
@@ -1839,7 +1921,7 @@ async function start() {
   shaped(L.region && shapeOf(L, L.region));
   OWN.rimY.value = rimOf(L.route, ground);
   land.crown(tops());
-  (sea.under = cloudUnder(ground)), (cavern = caveLight(ground));
+  (sea.under = cloudUnder(ground)), (cavern = caveLight(ground)), (roofs = new Roofs(ground));
   // (each worker gets it: a job apiece, all taken before any comes back)
   await Promise.all(workers.map(() => ask({ type: "land", data: L })));
   say("Finding places…");
@@ -1924,6 +2006,7 @@ press("walk", () => {
   walkOn = frozen || !walkOn;
   freeze(false);
   shown();
+  if (walkOn && way.length > 1 && along > goal() - 4) void seek(0).catch(fail);
 });
 /** Stop everything, so that the page takes no more of the machine than a picture would: no frame is asked for, and the workers are given nothing more to do. Or go on. */
 function freeze(on: boolean) {
@@ -2668,6 +2751,7 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   lean,
   eyes,
   party,
+  vistas,
   /** How high the land lies at a place of the world, and the way. */
   height: (x: number, z: number) => grids.height(x, z),
   way: (s: number) => { const [x, z] = onWay(s); return { x, z, y: under(s)(x, z) }; },

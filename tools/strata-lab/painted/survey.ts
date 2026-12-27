@@ -53,6 +53,9 @@ export const mean = (r: View[]): View => {
   const m = (k: keyof View) => r.reduce((a, x) => a + x[k], 0) / r.length;
   return { face: m("face"), below: m("below"), ridges: m("ridges"), far: m("far"), sky: m("sky") };
 };
+/** Land with the crowns of a dense wood on it, from some way off a place (what stands near is seen through, and known tree by tree): so high does it hide what lies behind (m). A clearing in the giant forest looked down into a valley by the land alone, and into trees by the eye. */
+const CROWNS: Record<string, number> = { "Giant forest": 24 };
+export const wooded = (at: (x: number, z: number) => number, x: number, z: number) => (u: number, v: number) => at(u, v) + (Math.hypot(u - x, v - z) > 130 && !(ground(u, v) < G.level) ? (CROWNS[BIOMES[biomeAt(u, v)]?.name ?? ""] ?? 0) : 0);
 /** The views round a place, one every 20 degrees, with the azimuth each looks along. */
 export function round(x: number, z: number): { az: number; v: View }[] {
   const rays = Array.from({ length: RAYS }, (_, i) => look(ground, x, z, (i * 2 * Math.PI) / RAYS));

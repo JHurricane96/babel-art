@@ -21,6 +21,8 @@ export class Looks {
   at?: { s?: Thing; off: number; down?: number; since: number; until: number };
   /** Ahead till then; and when one last looked at something. */
   private free = 6;
+  /** How much longer than else one looks ahead between two things: with the three before us it is them one goes behind, and a turn to the side is for now and then. */
+  calm = 1;
   last = 0;
   /** When one last looked at a thing, and which way it lay. */
   private seen = new Map<string, [number, number]>();
@@ -57,7 +59,7 @@ export class Looks {
   choose(w: Looker, things: Thing[], clear: (s: Thing) => boolean, land: (off: number) => number, /** To which side the land falls away right beside the way (1: the right, -1: the left, 0: to none; newlands.ts, `openSide`): there one looks out most of the time. */ open: 1 | -1 | 0 = 0) {
     if (this.at && !this.at.s) {
       if (this.now < this.at.until && (this.at.down === undefined || open === Math.sign(this.at.off)) && this.pick(w, things, clear, this.at.down === undefined ? 1.1 : 1.35) === undefined) return;
-      (this.free = this.now + (this.at.down === undefined ? 3 : 4.5)), (this.side = Math.sign(this.at.off)), (this.at = undefined), (this.last = this.now);
+      (this.free = this.now + this.calm * (this.at.down === undefined ? 3 : 4.5)), (this.side = Math.sign(this.at.off)), (this.at = undefined), (this.last = this.now);
     } else if (this.at) {
       // (it may have moved)
       const now = things.find((s) => s.id === this.at!.s!.id);
@@ -68,7 +70,7 @@ export class Looks {
       this.at = undefined;
       // (what lay almost ahead was no turning aside)
       if (Math.abs(b) > 0.25) this.last = this.now;
-      this.free = this.now + 4.5 + 4 * hash2(Math.floor(this.now), 7, 981);
+      this.free = this.now + this.calm * (4.5 + 4 * hash2(Math.floor(this.now), 7, 981));
       this.side = Math.sign(b);
     }
     if (this.now < this.free) return;

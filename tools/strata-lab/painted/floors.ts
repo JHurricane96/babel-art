@@ -100,6 +100,7 @@ const F: Record<string, [Patch, Patch]> = {
   "Glowing caves": [["#7a6f8a", 0.4, 14, 0], ["#557f84", 0.25, 9, 0]],
   "High meadows": [["#a5a48e", 0.3, 22, 0], ["#8ba254", 0.3, 20, 1]],
   "Misty moor": [["#7a4a70", 0.42, 19, 1], ["#8c8450", 0.3, 26, 1]],
+  "Water meadows": [["#7c9a45", 0.4, 20, 1], ["#a9bd62", 0.25, 9, 1]],
   "Flooded forest": [["#7f8c50", 0.4, 14, 1], ["#a89468", 0.2, 9, 0]],
   "Floating islands": [["#b39a80", 0.3, 12, 0], ["#8aa850", 0.35, 20, 1]],
   "Cloud valley": [["#35563a", 0.4, 24, 1], ["#5f7f48", 0.2, 16, 1]],
@@ -132,6 +133,7 @@ const OWNS: Record<string, Own> = {
   "Great canyon": { stone: "#dcb886", share: 2, bare: 0.12, ripples: 0.2 },
   // (share 1: with the canyon's 2 the dust of the beds above lay over all that is green)
   // (its banks break off steeply: pale earth there, not rock in its own shadow, which looked like holes)
+  "Water meadows": { stone: "#a89a78", share: 0.6, bare: 0.3, pure: 0.6 },
   "Flooded forest": { stone: "#b8a070", share: 1, bare: 0.55, pure: 1 },
   "Canyon gardens": { stone: "#cfae7c", share: 1, bare: 0.3 },
   "Cavern woods": { stone: "#8d8a86", share: 1, bare: 0.3, pure: 0.6 },

@@ -14,6 +14,7 @@ import type { MeshData, Model, Params } from "../concept/models/types";
 import { burnfalls, chutes, outlets, pour } from "./falls";
 import { isle } from "./island";
 import { cloven } from "./cloven";
+import { laid } from "./leapstones";
 import { caveroof, glowcaps } from "./cavern";
 import { canyonbrow, canyonfalls, canyonlights, canyonroof, onetree, townvault, townwork } from "./canyon";
 import { hash2 } from "../vista/common";
@@ -186,6 +187,8 @@ const HOMES: Record<string, Home> = {
   log: { model: "logcabin", params: [{}], r: 4.6, steep: 1.3, along: 15, extras: ["barrel", "crates", "handcart"], n: [1, 4] },
   // (on stone feet that go two metres down: they stand on a slope as others on the level)
   timber: { model: "timberhouse", params: [{ snow: 1, lit: 0.3 }], r: 5, steep: 3.2, along: 15, extras: ["barrel", "crates"], n: [3, 6], many: 12, mid: true },
+  // (the same without snow, for green meadows: under the high pass they stood snowed in among flowers, 27 December 2026)
+  meadowhouse: { model: "timberhouse", params: [{ lit: 0.3 }], r: 5, steep: 3.2, along: 15, extras: ["barrel", "crates"], n: [3, 6], many: 12, mid: true },
   stilt: { model: "house", params: [{ shape: "stilt", roof: "thatch" }, { shape: "stilt", roof: "shingle" }], r: 3.8, steep: 2.4, along: 12, extras: ["creels", "washing", "netrack", "pots"] },
   town: { model: "townhouse", params: [{}], r: 3.4, steep: 2.6, along: 8.6, extras: ["pots", "handcart", "stall", "crates", "pots"], row: 5.2 },
 };
@@ -201,7 +204,7 @@ const HOME: Partial<Record<number, string[]>> = {
   };
 /** The regions' own (regions.ts): what people build is part of what one knows a country by. */
 const OWN_HOME: Record<string, string[]> = {
-    "Poppy hills": ["cottage"], "Lavender hills": ["cottage"], "Mustard hills": ["cottage"], "Green hills": ["cottage"], "Fire land": ["hide"], "Blue ice": ["hide"], "Mirror flats": ["ger"], "Red maple lakes": ["log", "cottage"], "Giant forest": ["log"], "High peaks": ["timber", "timber", "log"], "High meadows": ["timber", "log"], "Cavern woods": ["log"],
+    "Poppy hills": ["cottage"], "Lavender hills": ["cottage"], "Mustard hills": ["cottage"], "Green hills": ["cottage"], "Fire land": ["hide"], "Blue ice": ["hide"], "Mirror flats": ["ger"], "Red maple lakes": ["log", "cottage"], "Giant forest": ["log"], "High peaks": ["timber", "timber", "log"], "High meadows": ["meadowhouse", "log"], "Cavern woods": ["log"],
   },
   homesOf = (biome: number) => (OWN_HOME[BIOMES[biome]?.name ?? ""] ?? HOME[BIOMES[biome]?.zone ?? -1]),
   milled = (biome: number) => /^(Poppy|Lavender|Mustard|Green) hills$/.test(BIOMES[biome]?.name ?? "");
@@ -387,10 +390,10 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
     parts.push({ model: "ropebridge", seed, params: { span, sag }, x: (ax + bx) / 2, y: (ya + yb) / 2, z: (az + bz) / 2, fx: (bx - ax) / span, fz: (bz - az) / span, slope: (yb - ya) / span, fine: 2 });
   } else if (kind === "stones") {
     // (stones that hang free, to be leapt on: road.ts, `leapt`. The artist's eight, painted-isles.ts, each as long as this one reaches along the way, no two neighbours alike and the large one with turf on it; small floating rocks till they are there)
-    const all = of!.split(";").map((o) => o.split(",").map(Number)), own = "leapstone" in LANDS, HALF = [1.8, 1.3, 0.95, 2.05, 1.15, 1.55, 0.8, 1.45], ROW = [0, 5, 4, 1, 6, 7, 3, 2];
+    const all = of!.split(";").map((o) => o.split(",").map(Number)), own = "leapstone" in LANDS, lies = laid(all);
     all.forEach(([x, z, y, r], i) => {
-      const [ax, az] = all[Math.max(0, i - 1)], [bx, bz] = all[Math.min(all.length - 1, i + 1)], l = Math.hypot(bx - ax, bz - az) || 1, k = r > 4 ? 3 : ROW[(i + (i > 8 ? 3 : 0)) % 8], a = 2.4 * i;
-      parts.push(own ? { model: "leapstone", seed: k, params: {}, x, y, z, fx: (bx - ax) / l, fz: (bz - az) / l, size: r / HALF[k] / 0.92, fine: 2 } : { model: "skystone", seed: seed + i, params: { size: r / 0.84, trees: 0, isle: 1 }, x, y: y - 0.05 * r, z, fx: Math.cos(a), fz: Math.sin(a), fine: 2 });
+      const q = lies[i], a = 2.4 * i;
+      parts.push(own ? { model: "leapstone", seed: q.k, params: {}, x, y, z, fx: q.fx, fz: q.fz, size: q.size, fine: 2 } : { model: "skystone", seed: seed + i, params: { size: r / 0.84, trees: 0, isle: 1 }, x, y: y - 0.05 * r, z, fx: Math.cos(a), fz: Math.sin(a), fine: 2 });
     });
   } else if (kind === "trunk") {
     // (what the road goes over: decks.ts, and road.ts, which has found its place and says how high its rims are)

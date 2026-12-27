@@ -6,7 +6,7 @@ import { G, ground, onTop } from "../../vista/land";
 import { footing } from "../decks";
 import { clearOf, dayOf, stretch } from "../road";
 import { site } from "../sites";
-import { openDay } from "./opened";
+import { openDay, siteOf } from "./opened";
 /** `part`: only every so-manieth thing, for several to go side by side: [which, of how many]. */
 export function touch(file, part = [0, 1]) {
   const { road: R, plots } = openDay(file), H = (x, z) => Math.max(onTop(() => ground(x, z)), G.level), found = []; let n = 0;
@@ -15,7 +15,7 @@ export function touch(file, part = [0, 1]) {
     const way = [];
     for (let m = Math.max(0, q.s - q.r - 80); m < Math.min(R.at[R.at.length - 1], q.s + q.r + 80); m += 0.4) { const [x, z] = pointAt(R.way, R.at, m); if (Math.hypot(x - q.x, z - q.z) < q.r + 30) way.push([m, x, z]); }
     if (!way.length) continue;
-    const it = site(stretch(R, q.s), q.seed, q.as, false, q.nth, clearOf(R, q.s)); if (!it?.near.pos.length) continue; n++;
+    const it = siteOf(R, q); if (!it?.near.pos.length) continue; n++;
     const P = it.near.pos, I = it.near.idx, pts = way.map(([m, x, z]) => [m, x - it.x, footing(R, m, x, z, H(x, z)) - it.y, -(z - it.z)]), low = [1e9, 0, 0], eye = [1e9, 0, 0];
     for (let i = 0; i < I.length; i += 3) {
       const v = [0, 1, 2].map((k) => [P[I[i + k] * 3], P[I[i + k] * 3 + 1], P[I[i + k] * 3 + 2]]), cx = (v[0][0] + v[1][0] + v[2][0]) / 3, cz = (v[0][2] + v[1][2] + v[2][2]) / 3, wide = Math.max(...v.map((w) => Math.hypot(w[0] - cx, w[2] - cz))), lowest = Math.min(v[0][1], v[1][1], v[2][1]), highest = Math.max(v[0][1], v[1][1], v[2][1]), fine = Math.max(3, Math.min(24, Math.ceil(wide / 0.25)));

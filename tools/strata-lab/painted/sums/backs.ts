@@ -5,11 +5,11 @@
 import { pointAt } from "../../vista/journey";
 import { BIOMES } from "../../../../engine/strata/biomes";
 import { biomeAt, onTop } from "../../vista/land";
-import { dayOf } from "../road";
+import { dayOf, metreOf } from "../road";
 import { openDay } from "./opened";
 const BESIDE = 45, AGO = 50, LONG = 4000, STEP = 4, CELL = 50;
 export function backs(file) {
-  const { road: R } = openDay(file), end = Math.min(R.at[R.at.length - 1], R.knots[R.knots.length - 1][0]), n = Math.floor(end / STEP), P = Array.from({ length: n }, (_, i) => pointAt(R.way, R.at, i * STEP)),
+  const { road: R, spots } = openDay(file), /* (as far as one can walk: the bar's end) */ end = Math.min(R.at[R.at.length - 1], metreOf(R, spots[spots.length - 1].at + 2000)), n = Math.floor(end / STEP), P = Array.from({ length: n }, (_, i) => pointAt(R.way, R.at, i * STEP)),
     // (which way one goes, over some 24 m)
     dir = P.map((_, i) => { const [ax, az] = P[Math.max(0, i - 3)], [bx, bz] = P[Math.min(n - 1, i + 3)], l = Math.hypot(bx - ax, bz - az) || 1; return [(bx - ax) / l, (bz - az) / l]; }), cells = new Map(), key = (x, z) => Math.floor(x / CELL) * 1e5 + Math.floor(z / CELL), found = [];
   let on;
