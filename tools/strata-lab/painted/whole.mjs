@@ -10,6 +10,8 @@ export const REMEMBER = () => {
   // (`mend` false: all stays as the check before left it, to see that the proof below does fail then: --as-left)
   const mended = () => {
     P.walk(false); P.watch(false); P.be?.(); P.calm(false); P.quiet(false);
+    // (and the light of the day, which `versions` leaves at noon: `own` after it held noon against the afternoon of another version, 2026-12-27)
+    P.set({ weather: "day" });
     for (const [o, k, was] of laid) put(o, k, was);
     Object.defineProperty(S, "needsUpdate", { configurable: true, enumerable: true, writable: true, value: true });
     L.noWood = false; L.sun.castShadow = near; if (L.sun.shadow) L.sun.shadow.intensity = 1; P.herds.on = herds; P.eye.up = up; P.eye.pitch = 0;

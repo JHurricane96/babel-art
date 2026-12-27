@@ -153,7 +153,7 @@ export class Mesh {
       indices: new Uint32Array(this.idx),
       wind: new Float32Array(this.wnd),
       open: new Float32Array(this.opn),
-      ...(this.cut.size ? { cut: Uint8Array.from({ length: this.pos.length / 3 }, (_, i) => this.cut.get(i) ?? 0) } : {}),
+      ...(this.cut.size ? { cut: [...this.cut].reduce((a, [v, c]) => ((a[v] = c), a), new Uint8Array(this.pos.length / 3)) } : {}),
       kind: this.kind,
     };
   }

@@ -96,7 +96,9 @@ const TALLEST = 2.6,
   /** How tall one stands (m), of the height it was planned with: `sorted` and `wanted` must agree. */
   stands = (h: number, kind: number, c: number, r: number, low: boolean) => h * (low || kind >= 400 ? 1 : 0.62 + 0.3 * hash2(c, r, 9));
 /** A version goes over into the next between these parts of its reach. */
-const OVER = [0.92, 1.08];
+const OVER = [0.92, 1.08],
+  /** And a low thing into its picture, on a small screen: it cannot become that first, point by point, so it takes longer over it (`walk.mjs versions --lite --own`: 8.5% of what is seen in a step, now 6.3). */
+  SOFTLY = [0.82, 1.08];
 const SEEDS = 6;
 const TILE = 64,
   /** The square of sharp shadows. */
@@ -305,7 +307,7 @@ export class Wood {
     /** For a small screen: far ones are drawn as flat pictures. */
     pics?: Pictures,
   ) {
-    if (pics) (this.cards = new Cards(pics, fading, this.leaving)), this.group.add(this.cards.mesh);
+    if (pics) (this.cards = new Cards(pics, fading, this.leaving, low)), this.group.add(this.cards.mesh);
     this.reach = [...(low ? LOW_REACH : REACH)] as Reach;
     if (whole) this.reach[1] = this.reach[2];
     this.seeds = low ? LOW_SEEDS : SEEDS;
@@ -347,6 +349,7 @@ export class Wood {
     // (What stands low keeps its distances whatever the picture's size: its far versions are too plain to come nearer, and it costs little. Trees' near ones go by that
     // size, which is most of what they cost; the plain far ones only some of the way, for they are told by their outline.)
     const base = this.low ? (this.flats ? LOW_FLAT : LOW_REACH) : REACH;
+    this.over = [OVER, this.low && this.flats ? SOFTLY : OVER];
     this.reach[0] = base[0] * this.further * (this.low ? 1 : this.fine ** 0.5);
     this.reach[1] = this.whole ? base[2] : base[1] * this.further * (this.low ? 1 : this.fine ** 0.45);
     for (const k of this.kinds.values()) k.meshes.forEach((m, lod) => m && (m.band.set(...this.bandOf(lod)), this.becomes(m, lod)));
@@ -363,11 +366,15 @@ export class Wood {
       from = this.low ? 0.27 : lod ? 0.47 : 0.167 + 0.103 * Math.min(1, Math.max(0, (this.further - 1) / 1.4));
     m.change.set(Math.max(a * OVER[1], b * from), lod === 2 || ((this.whole || (this.low && this.flats)) && lod) ? 0 : b * OVER[0], !lod ? 1 : this.low ? 0.89 : -1);
   }
+  /** Between which parts of its reach a version goes over into the next. */
+  private over = [OVER, OVER];
   /** From where to where (m) a version comes in, and goes out. */
   private bandOf(lod: number): [number, number, number, number] {
-    const [a, b] = [lod ? this.reach[lod - 1] : 0, this.reach[lod]];
+    const [a, b] = [lod ? this.reach[lod - 1] : 0, this.reach[lod]],
+      [a0, a1] = this.over[lod - 1] ?? OVER,
+      [b0, b1] = this.over[lod] ?? OVER;
     if (this.whole && lod) return [a * OVER[0], a * OVER[1], this.reach[2] * GOES, this.reach[2] * 0.98];
-    return lod < 2 ? [a * OVER[0], a * OVER[1], b * OVER[0], b * OVER[1]] : [a * OVER[0], a * OVER[1], b * (this.low ? GOES : 0.84), b * 0.98];
+    return lod < 2 ? [a * a0, a * a1, b * b0, b * b1] : [a * a0, a * a1, b * (this.low ? GOES : 0.84), b * 0.98];
   }
   /** The kinds of tree that stand here. */
   static kindsIn(trees: Float32Array) {
@@ -529,7 +536,7 @@ export class Wood {
       if (low && e > reach[2] * j * seenBy(T[i + 3]) + 24 + ahead) continue;
       for (let lod = 0; lod < (this.whole ? 2 : 3); lod++) {
         const last = lod === 2 || (this.whole && lod === 1),
-          gap = Math.max(0, lod ? reach[lod - 1] * j * OVER[0] - 24 - e : 0, last ? 0 : e - reach[lod] * j * OVER[1] - 24),
+          gap = Math.max(0, lod ? reach[lod - 1] * j * this.over[lod - 1][0] - 24 - e : 0, last ? 0 : e - reach[lod] * j * this.over[lod][1] - 24),
           u = gap ? 1 + gap : now;
         want(id, lod, u);
         // (a low thing's picture is taken of its middle version; and the leaves that fall are learnt from the first of a kind)
@@ -1027,10 +1034,10 @@ export class Wood {
         if (casts && (!plain || e < LOW_CASTS + 8)) k.caster?.next.push(q);
         // (in both lists where it goes over, and as far as we may walk before this is asked again)
         for (let lod = 0; lod < (this.whole ? 2 : 3); lod++) {
-          if (reach.forced !== undefined ? lod !== reach.forced : (lod && e < reach[lod - 1] * j * OVER[0] - this.slack) || (lod < 2 && !(this.whole && lod) && e > reach[lod] * j * OVER[1] + this.slack)) continue;
+          if (reach.forced !== undefined ? lod !== reach.forced : (lod && e < reach[lod - 1] * j * this.over[lod - 1][0] - this.slack) || (lod < 2 && !(this.whole && lod) && e > reach[lod] * j * this.over[lod][1] + this.slack)) continue;
           const m: Kind["meshes"][number] | undefined = k.meshes[lod];
           // (asked for well before: `wanted`. For a check, how many in view are not there yet, that should be seen in full)
-          if (!m && seen && (!lod || e > reach[lod - 1] * j * OVER[1]) && (lod === 2 || e < reach[lod] * j * OVER[0])) lack++;
+          if (!m && seen && (!lod || e > reach[lod - 1] * j * this.over[lod - 1][1]) && (lod === 2 || e < reach[lod] * j * this.over[lod][0])) lack++;
           if (!m) continue;
           if (seen) m.next.push(q), drawn[lod]++;
           // (till that one is there it throws its own)

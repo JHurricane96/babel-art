@@ -20,6 +20,17 @@ function shapeOf(o: Pose, bags: number[], to: Shape): Shape {
   for (let i = 0; i < bags.length; i += 7) bar(on(o.pelvis, bags[i], bags[i + 1] - HIPS, bags[i + 2]), on(o.pelvis, bags[i + 3], bags[i + 4] - HIPS, bags[i + 5]), bags[i + 6]);
   return to;
 }
+/** So much further of a cloak is to be reckoned: from when, how long, in what air, and how the body is at its end. */
+interface Part { t: number; long: number; wind: V3; shape: Shape }
+/** What a worker is asked for: to go on with a cloak, from how it lies here where that is not where the worker left it; and what comes back: how it lay at each moment. (`nth`: since it was last put on somebody anew.) */
+export interface Errand { type: "cloth"; who: number; nth: number; from?: { cut: Cut; size: number; seed: number; now: number; P: Float64Array; Q: Float64Array; is: Float64Array }; parts: Part[] }
+export interface Done { who: number; nth: number; kept: { t: number; P: Float64Array }[]; Q: Float64Array; is: Float64Array }
+const there = new Map<number, Cloth>();
+/** In the worker: an errand done. */
+export function sewn(e: Errand): Done {
+  if (e.from) { const f = e.from, c = new Cloth(f.cut, f.size, f.seed); c.take(f.now, f.P, f.Q, f.is), there.set(e.who, c); }
+  return there.get(e.who)!.run(e);
+}
 export class Cloth {
   readonly n: number; private P: Float64Array; private Q: Float64Array; private F: Float64Array; private A: Int32Array; private B: Int32Array; private L: Float64Array; private pull: Float64Array; private push: Float64Array; private far: Float64Array; private top: Int32Array; private fast: Uint8Array; /** The square of the length from which on a thread does nothing. */ private slack: Float64Array; /** Round each bar the box that nothing is out of and yet touches it. */ private box = new Float64Array(0); private lid: Uint8Array; private local: Float64Array;
   /** Until when it is reckoned. */
@@ -44,14 +55,33 @@ export class Cloth {
   seat(t: number, o: Pose) { shapeOf(o, this.cut.bags, this.is); const S = this.is, L = this.local, P = this.P; for (let k = 0; k < this.n * 3; k += 3) for (let e = 0; e < 3; e++) P[k + e] = S[24 + e] + S[27 + e] * L[k] + S[30 + e] * L[k + 1] + S[33 + e] * L[k + 2]; this.Q.set(P); this.now = t; this.due = 0; this.kept = [{ t, P: P.slice() }]; }
   /** Whoever wears it is somewhere else at once: it hangs on them anew. */
   lost() { this.now = NaN; }
+  /** Up to when it is known how it lies. */
+  get known() { return this.kept.length ? this.kept[this.kept.length - 1].t : NaN; }
+  take(now: number, P: Float64Array, Q: Float64Array, is: Float64Array) { (this.now = now), this.P.set(P), this.Q.set(Q), this.is.set(is), (this.kept = [{ t: now, P: this.P.slice() }]); }
+  run(e: Errand): Done { this.kept = []; for (const p of e.parts) this.part(p); return { who: e.who, nth: e.nth, kept: this.kept, Q: this.Q.slice(), is: this.is.slice() }; }
+  private nth = 0; private lent = false;
+  /** As `step`, but reckoned by somebody else, who is some moments ahead of what is drawn (`to`), so that nobody waits. Only where it hangs on somebody anew it is reckoned here, at once. */
+  ahead(to: number, who: number, pose: (t: number) => Pose, wind: (t: number) => V3, send: (e: Errand) => void, most = 0.5) {
+    if (!(this.now <= to) || to - this.now > most) { this.step(to, pose, wind, most); this.lent = false; }
+    let from: Errand["from"]; if (!this.lent) (this.lent = true), this.nth++, (from = { cut: this.cut, size: this.size, seed: this.seed, now: this.now, P: this.P.slice(), Q: this.Q.slice(), is: this.is.slice() });
+    const parts: Part[] = []; while (this.now < to - 1e-6) { const long = Math.min(KEEP, to - this.now), t = this.now; parts.push({ t, long, wind: wind(t), shape: shapeOf(pose(t + long), this.cut.bags, new Float64Array(this.is.length)) }); this.now = t + long; }
+    if (from || parts.length) send({ type: "cloth", who, nth: this.nth, from, parts });
+  }
+  /** It has come. */
+  came(d: Done) { if (!this.lent || d.nth !== this.nth || !d.kept.length) return; this.kept.push(...d.kept); while (this.kept.length > 40) this.kept.shift(); this.P.set(this.kept[this.kept.length - 1].P), this.Q.set(d.Q), this.is.set(d.is); }
   /** On to a moment. `pose`: how the body is at any moment till then; `wind`: how the air goes there (m/s of the body's metres, east, up, north). After a long pause it is only the last of it that is reckoned. */
   step(to: number, pose: (t: number) => Pose, wind: (t: number) => V3, most = 0.5) {
+    // (somebody else has reckoned it till now: from where that is known)
+    if (this.lent) (this.lent = false), (this.now += this.known - this.now); // (nowhere, where it is lost)
     if (!(this.now <= to) || to - this.now > 4) this.seat(to - most, pose(to - most)); if (to - this.now > most) { const o = pose(to - most); this.seat(to - most, o); }
     while (this.now < to - 1e-6) {
-      const part = Math.min(KEEP, to - this.now), n = Math.max(1, Math.round(part / H)), h = part / n, t0 = this.now, w = wind(t0); [this.was, this.is] = [this.is, this.was]; shapeOf(pose(t0 + part), this.cut.bags, this.is);
-      for (let i = 1; i <= n; i++) { const k = i / n; for (let q = 0; q < this.mid.length; q++) this.mid[q] = this.was[q] + (this.is[q] - this.was[q]) * k; this.move(h, t0 + i * h, w, 1 / n); }
-      this.now = t0 + part; this.kept.push({ t: this.now, P: this.P.slice() }); while (this.kept.length > 26) this.kept.shift();
+      const long = Math.min(KEEP, to - this.now), t = this.now; this.part({ t, long, wind: wind(t), shape: shapeOf(pose(t + long), this.cut.bags, this.was) }); while (this.kept.length > 26) this.kept.shift();
     }
+  }
+  private part({ t, long, wind, shape }: Part) {
+    const n = Math.max(1, Math.round(long / H)), h = long / n; if (shape === this.was) [this.was, this.is] = [this.is, this.was]; else this.was.set(this.is), this.is.set(shape);
+    for (let i = 1; i <= n; i++) { const k = i / n; for (let q = 0; q < this.mid.length; q++) this.mid[q] = this.was[q] + (this.is[q] - this.was[q]) * k; this.move(h, t + i * h, wind, 1 / n); }
+    this.now = t + long; this.kept.push({ t: this.now, P: this.P.slice() });
   }
   private move(h: number, t: number, wind: V3, part: number) {
     const { P, Q, F, A, B, L, pull, push, slack, fast, local, cut } = this, S = this.mid, C = cut.cols, R = cut.rows, N3 = this.n * 3, V = this.is, W = this.was; F.fill(0);

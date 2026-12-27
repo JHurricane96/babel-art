@@ -4,6 +4,7 @@
 //
 //   ?seed=YYYYMMDD  a given day     ?place=N  start there     ?walk=PACE  set off at once     ?w=&h=  a fixed picture size
 //   ?hold  step it from outside
+import trial from "./trial";
 import * as THREE from "three";
 import { BIOMES } from "../../../engine/strata/biomes";
 import { FORMAT, load, save } from "../vista/cache";
@@ -141,7 +142,7 @@ const scene = new THREE.Scene(),
   light = new Light(renderer, lite ? 50 : 80),
   grids = new Grids(renderer),
   land = terrain(lit, SKY, SKYAT, Number(Q.get("squares")) || (lite ? 16 : 32)),
-  edges = new Edges(land.mesh, (squares, size, stale) => ask({ type: "rim", squares, size }, stale).then((d) => d.rims), (x, z, size) => grids.pooled(x, z, size)),
+  edges = new Edges(land.mesh, land.rim, (squares, size, stale) => ask({ type: "rim", squares, size }, stale).then((d) => d.rims), (x, z, size) => grids.pooled(x, z, size)),
   /** Spread what the processor has to do over frames. (Checks that step by hand want it done when they look.) */
   patient = !Q.has("hold") || Q.has("patient"),
   grass = new Grass(),
@@ -198,6 +199,8 @@ grass.about = low.standing;
 grass.slow = true;
 // (they lie at the origin for good, hundreds of meshes: three need not work out anew every frame where they are)
 for (const o of [wood.group, low.group, grass.group, light.casters]) o.updateMatrixWorld = () => {};
+// (its paint once for each point: only where the chip is a phone's. On an RTX 3060 it took up to 3 ms longer: `tester/less.js`)
+land.single(Q.has("once") ? Q.get("once") !== "0" : lite);
 // (on a phone the land may be a little further from its true shape: 2 points of 324 lines, where a wall's 1080 have 1.3)
 if (lite) land.tell.px = Number(Q.get("px")) || 2;
 light.storm = squall;
@@ -288,6 +291,7 @@ function resize() {
     [dw, dh] = [Math.round(w * k1), Math.round(h * k1)];
   if (dev) dev.resize(dw, dh, w, h);
   else dev = new Develop(dw, dh, cam, w, h, Number(Q.get("samples") ?? 4), Number(Q.get("looks")) || (lite ? 8 : 14));
+  dev.before = (r, s, c, w, h) => land.before(r, s, c, [light.sun, light.sun.target, light.hemi, light.flash, light.flash.target], w, h);
   dev.set(moment.look, floor);
   // The last strokes, the finish and the steadying are laid on 1440 lines at most, and the last step draws that as large as the screen is: at 3840x2160, looked at
   // side by side and unscaled, the two could not be told apart (2026-12-23).
@@ -489,6 +493,7 @@ function draw(dt: number) {
   if (calm !== undefined) AIR.gust.value = 0;
   const fwd = pose(dt);
   EYE.value.copy(cam.position);
+  if (dev) works.points = dev.main.height / (2 * Math.tan((cam.fov * deg) / 2));
   caveGlow(cavern, AIR.here.value, eye.x + origin.x, eye.z + origin.z, calm ?? time, cam);
   herds.tell(time);
   // (what stands where something is being built goes in some 2.5 s)
@@ -1001,7 +1006,9 @@ let coarse: { pts: [number, number][]; at: number[] } = { pts: [], at: [] },
   going = 0;
 let said: number | undefined;
 const wayEnd = () => wayAt[wayAt.length - 1] - past,
-  onWay = (s: number) => pointAt(way, wayAt, s + past),
+  /** The way as it lies; and as one walks it: over a small bridge along its planks (works.ts, `straight`). */
+  rawWay = (s: number) => pointAt(way, wayAt, s + past),
+  onWay = (s: number) => works.straight(s, rawWay(s)),
   dayEnd = () => coarse.at[coarse.at.length - 1],
   /** Metres along the day's walk. (A check may say it is elsewhere, for the light.) */
   day = () => {
@@ -1080,7 +1087,7 @@ async function foresee() {
     gust = AIR.gust.value;
   AIR.gust.value = Math.max(0.3, gust);
   works.warm(true);
-  motes.warm(true), squall.warm(true);
+  motes.warm(true), squall.warm(true), edges.warm(true);
   scene.add(...strange);
   scene.traverse((o) => o.userData.moves && !o.visible && (hid.push(o), (o.visible = true)));
   // (of the scene itself, what is not to be seen just now, too)
@@ -1102,7 +1109,7 @@ async function foresee() {
     for (const o of hid) o.visible = false;
     AIR.gust.value = gust;
     works.warm(false);
-    motes.warm(false), squall.warm(false);
+    motes.warm(false), squall.warm(false), edges.warm(false);
   }
   for (const { o, m, s, c, to } of noted) {
     await new Promise((f) => setTimeout(f, 0));
@@ -1201,6 +1208,11 @@ function* prospect(m: number, off: number): Generator<unknown, number | undefine
   }
   return score(meanOf(views));
 }
+/** The planks of a small bridge are there: whoever of the three stood on the bank below them (we had come there before the bridge had) is put on them, and does not shoot up two metres in a fifth of a second with the cloak over the head. (The tester, 20261228, a jump to 2.87 km.) */
+works.bridged = (from, to) => {
+  if (!herds.party || way.length < 2 || !party.all.some((o) => { const s = o.g.metre(time) * o.size; return s > from - 1 && s < to + 1; })) return;
+  party.land(), party.step(time, 0, along, going, wayEnd(), calls);
+};
 /** Come to a place: the party stands there already, and the camera a step beside the way as on the walk, for from straight behind each of them hides another. */
 function meet(want: number) {
   if (!PARTYING || pace >= 20 || way.length < 2) return;
@@ -1348,7 +1360,7 @@ async function travel(p: Spot, i: number): Promise<boolean> {
     warmed = true;
     herds.warm(cast!);
     ready(works.warm(true));
-    motes.warm(true), squall.warm(true);
+    motes.warm(true), squall.warm(true), edges.warm(true);
     for (const m of [wood.flatMesh, low.flatMesh]) if (m) ready(m);
     const hid = [land.water, wood.leaves!.mesh, ...life.meshes].map((m) => [m, m.visible] as const);
     for (const f of life.flocks) (f.g.instanceCount = 1), (f.u.more.value.w = 1);
@@ -1360,7 +1372,7 @@ async function travel(p: Spot, i: number): Promise<boolean> {
     life.ground.warm(false), life.gulls.warm(false), kites.warm(false);
     herds.warm();
     works.warm(false);
-    motes.warm(false), squall.warm(false);
+    motes.warm(false), squall.warm(false), edges.warm(false);
     draw(1 / 60);
     const px = new Uint8Array(4),
       done = () => renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, px);
@@ -1617,6 +1629,10 @@ function lift() {
 const names = new WeakMap<object, string>();
 let named1 = 0;
 /** The party that walks before us, and where the camera is to see them, beside where the walk has it (party.ts): so far east, north and up. */
+/** A worker for the cloaks alone, as the others are at a house for seconds at a time; begun with the page, and used once it has answered (it takes 0.4 s to come, and they hung stiff for so long). */
+let sewing = false;
+const sewer = WITH_PARTY && !Q.has("sew") ? new Worker(url) : undefined;
+if (sewer) (sewer.onmessage = (e) => { if (e.data.error) (sewing = false), console.error(`the cloaks: ${e.data.error}`); else if (e.data.sewn) party.sewn(e.data.sewn); else sewing = true; }), (sewer.onerror = () => void (sewing = false)), sewer.postMessage({ type: "cloth" });
 const PARTYING = WITH_PARTY,
   shot = { x: 0, z: 0, up: 0 },
   escort = new Shots(),
@@ -1707,7 +1723,7 @@ function about(): Here {
   return { now: time, x, z, yaw: eye.yaw, going, way: walkOn ? Math.atan2(ax - x, az - z) : eye.yaw, biome: Math.max(0, named), hour: moment.hour, origin, up: rise.now, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), crowns: wood.crowns, open: bare, on: walkOn ? (d) => onWay(along + d) : undefined };
 }
 /** And the herds. */
-const walker = () => ({ now: time, x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw, along, long: way.length > 1 ? wayEnd() : 0, at: onWay, going, half: half(), mark: (s: number) => markOf(stones, s), of: (m: number) => alongOf(stones, m) });
+const walker = () => ({ now: time, x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw, along, long: way.length > 1 ? wayEnd() : 0, at: onWay, raw: rawWay, going, half: half(), mark: (s: number) => markOf(stones, s), of: (m: number) => alongOf(stones, m) });
 /** One step of everything but the drawing. */
 function advance(dt: number) {
   ticks++;
@@ -1925,11 +1941,12 @@ async function start() {
   // (each worker gets it: a job apiece, all taken before any comes back)
   await Promise.all(workers.map(() => ask({ type: "land", data: L })));
   say("Finding places…");
-  const found = await ask({ type: "places", land: L, km: 40, from: Q.has("from") ? Number(Q.get("from")) * 1000 : undefined, spots: Q.has("from") ? undefined : (day?.spots ?? saved?.spots) });
+  const found = await ask({ type: "places", land: L, km: L.route?.parts ? 60 : 40, from: Q.has("from") ? Number(Q.get("from")) * 1000 : undefined, spots: Q.has("from") ? undefined : (day?.spots ?? saved?.spots) });
   places = found.spots;
   const kept: Kept = { ...L, spots: places.slice() };
   if (!day && !saved && !Q.has("from")) setTimeout(() => void save("land", META, kept), 3000);
-  dayLong = (places[places.length - 1]?.at ?? 1) + 2000;
+  // (to the end of its last country, whether there is a place in that or not)
+  dayLong = Math.max((places[places.length - 1]?.at ?? 1) + 2000, found.ends ?? 0);
   // (none on the day that shows the new countries: a storm stood over the flooded forest, and all its water was grey)
   light1 = daylight(SEED, L.biome.includes(BIOMES.findIndex((b) => b.name === "Flooded forest")));
   moment = light1.fixed("noon");
@@ -2318,6 +2335,11 @@ press("mark", () => recorder.mark());
 addEventListener("keydown", (e) => {
   if (!(typeof PUBLIC !== "undefined" && PUBLIC) && e.key.toLowerCase() === "m" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target as HTMLElement).closest?.("input, select, textarea")) recorder.mark();
 });
+/** On by a frame, as the page itself goes on: the cloaks are reckoned by their worker. (A check that steps the page by hand has them at once.) */
+function goOn(dt: number) {
+  party.sew = sewing ? (e) => sewer!.postMessage(e) : undefined;
+  try { advance(dt); } finally { party.sew = undefined; }
+}
 function loop(t: number) {
   if (frozen) return;
   requestAnimationFrame(loop);
@@ -2331,7 +2353,7 @@ function loop(t: number) {
   pulse = mean;
   const t0 = performance.now();
   if (resized) (resized = false), resize();
-  advance(dt);
+  goOn(dt);
   governor.look();
   const clocked = governor.begin(t);
   draw(dt);
@@ -2396,7 +2418,7 @@ async function test() {
         a = performance.now(),
         busy = `${chores.length ? "chores " : ""}${sweeping >= 0 ? "sweep " : ""}${laying[0] || laying[1] ? "laying" : ""}`;
       last = t;
-      advance(dt);
+      goOn(dt);
       const b = performance.now();
       draw(dt);
       const c = performance.now();
@@ -2574,13 +2596,28 @@ function stepwise(rest: () => Promise<unknown>, how?: { times?: number; tries?: 
   })).finally(() => (steadily = false));
 }
 let testedAt = -1e9;
-press("test", () => void test().catch(fail));
+/** Another test in place of that one (trial.ts), for one question at a time. */
+async function tryOut(run: NonNullable<typeof trial>) {
+  if (testing || !dev || !style) return;
+  const say1 = (t: string) => ($("speed").textContent = t);
+  while (completing) say1("Testing… as soon as all the land is laid"), await new Promise((f) => setTimeout(f, 200));
+  if (testing) return;
+  testing = true;
+  if (fore && !fore.whole) fore = undefined;
+  purge();
+  const id = `tests/${Date.now()}`, was1 = walkOn, awake = await Promise.race([(navigator as any).wakeLock?.request?.("screen").catch(() => undefined), new Promise<undefined>((f) => setTimeout(f, 800))]) as { release?: () => void } | undefined,
+    db = await Promise.race([(window as any).claude?.use?.("db"), new Promise((f) => setTimeout(() => f(null), 8000))]).catch(() => null) as any,
+    keep1 = async (o: object) => { (window as any).painted.tested = o; try { return !!db && (await db.doc(id).set({ ...o, at: new Date().toISOString() }), true); } catch (e) { return console.warn("the test was not saved", e), false; } };
+  try { await run((window as any).painted, say1, keep1); } finally { void awake?.release?.(); testing = false; walkOn = was1; shown(); }
+}
+press("test", () => void (trial ? tryOut(trial) : test()).catch(fail));
 
 /** For a check of whether a cheaper way draws the same: each can be put back to how it was. */
-function tune(o: { over?: number; samples?: number; laid?: number; clear?: number; flat?: number; finer?: number; harder?: number; px?: number; rings?: number }) {
+function tune(o: { once?: boolean; over?: number; samples?: number; laid?: number; clear?: number; flat?: number; finer?: number; harder?: number; px?: number; rings?: number }) {
   if (o.rings !== undefined) BRUSH.rings = o.rings;
   if (o.flat !== undefined) wood.flatly(!!o.flat), low.flatly(!!o.flat);
   land.tell.px = o.px ?? land.tell.px;
+  if (o.once !== undefined) land.single(o.once);
   CRISP.value.set(o.finer ?? CRISP.value.x, o.harder ?? CRISP.value.y);
   if (o.clear !== undefined) clear = !!o.clear;
   laid = o.laid ?? laid;
@@ -2760,6 +2797,9 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   /** How far along the way the middle of the party is, waits on the stones and all; and one of them at this moment. */
   mid: () => party.mid(),
   mate: (i: number) => party.one(i, time),
+  /** As `step`, but as the page itself goes on: the cloaks are reckoned by their worker, ahead. And how far the reckoning of each is ahead of the picture (s; below nothing: it has not come). */
+  onward: (dt: number) => goOn(dt),
+  cloaks: () => party.all.map((o) => (o.cloth ? o.cloth.known - time : NaN)),
   /** Where the middle of the party is now. */
   partyAt: (): [number, number] => onWay(party.mid()),
   escort,

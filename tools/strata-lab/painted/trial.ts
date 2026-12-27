@@ -1,0 +1,3 @@
+// What "Test speed" does on a page built with `--trial=FILE` (build.mjs, walk.mjs): FILE takes this one's place. For a question only the owner's own device can answer: a script of ours, one press, and what it finds lies in the page's database (`tests`). Here: nothing, and Test speed is what it always is.
+// The script: `export default async (P, say, keep) => {}`: P is `window.painted`; `say` writes a line on the page; `keep` saves what is known so far (an object), again and again under the same name.
+export default undefined as undefined | ((P: any, say: (t: string) => void, keep: (o: object) => Promise<boolean>) => Promise<void>);
