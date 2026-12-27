@@ -182,7 +182,8 @@ const MARKS: Record<string, () => Piece[][]> = {
     [{ model: "hoist", seed: 1, params: { drop: 16 }, s: 2150, d: -12.5, to: "out", round: Math.PI }, { model: "polelantern", seed: 1, params: { lit: 1 }, s: 2138, d: -7 }],
     [{ model: "hoist", seed: 2, params: { drop: 12 }, s: 2330, d: -12.5, to: "out", round: Math.PI }],
     // the temple that broke in two with its island: what stands on one side of the gap goes on on the other
-    [{ model: "ruin", seed: 4, s: 2676, d: 12, size: 1.7 }, { model: "ruin", seed: 0, s: 2686, d: 0, size: 1.9, round: Math.PI / 2 }, { model: "ruin", seed: 1, s: 2650, d: 34, size: 1.7, to: "out" }],
+    // (one walks through its gate: across the way, with nothing lying in it. It stood along the way until 2026-12-26, one pillar behind the other, and eye and travelers went through both: `touch` looks)
+    [{ model: "ruin", seed: 4, s: 2676, d: 12, size: 1.7 }, { model: "ruin", seed: 0, params: { swept: 1 }, s: 2686, d: 0, size: 1.9 }, { model: "ruin", seed: 1, s: 2650, d: 34, size: 1.7, to: "out" }],
     [{ model: "ruin", seed: 4, s: 2742, d: -12, size: 1.7 }, { model: "ruin", seed: 5, s: 2752, d: -30, size: 1.8, round: 0.5 }, { model: "ruin", seed: 3, s: 2806, d: -26, size: 1.6, to: "out" }],
     // the hanging gardens: who tends them, and their bees
     [{ model: "timberhouse", seed: 2, params: { lit: 0.3 }, s: 3126, d: -58, to: "out" }, { model: "beehive", seed: 4, s: 3104, d: -42, to: "out" }, { model: "beehive", seed: 2, s: 3112, d: -38, to: "out" }, { model: "hayrack", seed: 1, s: 3146, d: -36, round: 0.3 }],

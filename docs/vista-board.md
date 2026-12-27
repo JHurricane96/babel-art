@@ -55,5 +55,11 @@ don't like the lag between me putting something on the board and it being read b
 **Pictures and films:** `upload_asset` to the board (jpg at quality 85 and some 1600 points wide; films as mp4, H.264), and put the `opaque_id` in `media`. One picture, one caption: what it is, where, when. Not
 the render desk's own files: those are cleared away.
 
+**Whatever the owner is to see is `waiting`, with a question and its answers.** A card that is `working` does not stand under "Your answer is needed", however much is on it: they were told twice of something on a card and could not find it (2026-12-26). So the moment there is a film, a picture or a page to try, set it to `waiting`, also while more is being made, and read the card back before telling them of it.
+
+**One subject, one card, one question.** (The owner, 2026-12-26: "There's 2 cards of the travelers, I don't know which one to look at. Do a better job of coordinating work, I don't like duplicate work.")
+Before you put up a card, list `items` and look for one about the same thing, whoever's it is. If there is one, send its owner your pictures and words to go on it, and put up none of your own. If two of you
+work on one thing, agree first whose the card is; that one asks the question for both and passes on what the owner answers. The same for `backlog`.
+
 **Writing for it:** short, plain, true. Names anyone understands. No session names or ids, no file names, no commit numbers. Say what is not certain. Few items: one that asks for nothing and shows nothing new
 is not one. The lead keeps `changes` and moves them along with the versions; add your own there with `where: "staging"` once it is merged there and can be seen.
