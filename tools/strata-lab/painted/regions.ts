@@ -944,6 +944,11 @@ class Along {
   private P: [number, number][];
   private near: Int16Array;
   private box: [number, number, number, number];
+  /** Its pieces, each: where it begins, how far it goes to the east and north, and the square of its length. */
+  private legs: Float64Array;
+  /** The place asked for last: several ask for the same one after another. */
+  private lastX = NaN;
+  private lastZ = NaN;
   s = 0;
   d = 0;
   /** What the shape is told: from its beginning to its end (0 to 5000) between the borders, where one country goes over into the next (`EDGE` m on either side): a fjord told for the last kilometre was lost in that. */
@@ -957,6 +962,10 @@ class Along {
       w = Math.ceil((Math.max(...P.map((p) => p[0])) + 3600 - x0) / 100),
       h = Math.ceil((Math.max(...P.map((p) => p[1])) + 3600 - z0) / 100);
     this.box = [x0, z0, w, h];
+    this.legs = Float64Array.from({ length: n * 5 }, (_, q) => {
+      const [a, b] = [P[Math.floor(q / 5)], P[Math.floor(q / 5) + 1]], vx = b[0] - a[0], vz = b[1] - a[1];
+      return [a[0], a[1], vx, vz, vx * vx + vz * vz || 1][q % 5];
+    });
     this.near = new Int16Array(w * h);
     for (let j = 0; j < h; j++)
       for (let i = 0; i < w; i++) {
@@ -973,16 +982,20 @@ class Along {
     return [a[0] + (b[0] - a[0]) * (t - i), a[1] + (b[1] - a[1]) * (t - i), (q[0] - p[0]) / l, (q[1] - p[1]) / l];
   }
   ask(x: number, z: number) {
+    if (x === this.lastX && z === this.lastZ) return;
+    (this.lastX = x), (this.lastZ = z);
     const [x0, z0, w, h] = this.box,
-      P = this.P,
-      n = P.length - 1,
+      L = this.legs,
+      n = L.length / 5,
       c = this.near[Math.min(h - 1, Math.max(0, Math.floor((z - z0) / 100))) * w + Math.min(w - 1, Math.max(0, Math.floor((x - x0) / 100)))];
     let best = 1e18;
     for (let i = Math.max(1, c - 7); i <= Math.min(n, c + 8); i++) {
-      const [ax, az] = P[i - 1],
-        vx = P[i][0] - ax,
-        vz = P[i][1] - az,
-        l2 = vx * vx + vz * vz || 1;
+      const o = (i - 1) * 5,
+        ax = L[o],
+        az = L[o + 1],
+        vx = L[o + 2],
+        vz = L[o + 3],
+        l2 = L[o + 4];
       let t = ((x - ax) * vx + (z - az) * vz) / l2;
       // (before its beginning and beyond its end it goes straight on)
       t = Math.max(i === 1 ? -200 : 0, Math.min(i === n ? 200 : 1, t));
