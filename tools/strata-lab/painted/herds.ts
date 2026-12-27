@@ -9,6 +9,7 @@ import { Herd } from "./herd";
 import type { Moment } from "./herd";
 import { PEOPLE, type Poses } from "./poses";
 import { DEEP, lies, stands } from "./shallows";
+import { Wayfarer } from "./wayfarer";
 
 /** How much larger than life each is drawn (the owner: small animals must be seen; trees here are smaller than life, too). */
 const LARGE: Record<string, number> = { buffalo: 1.3, "buffalo-egret": 1.3, egret: 1.5, bison: 1.2, pronghorn: 1.55, gazelle: 1.6, wildebeest: 1.35, zebra: 1.35, stag: 1.45, hind: 1.4, caribou: 1.4, ibex: 1.6, camel: 1.2, "camel-rider": 1.2, "camel-rider-2": 1.2, "camel-pack": 1.2, "camel-pack-pale": 1.2, "camel-pack-dark": 1.2, "folk-leader": 1.2, dogteam: 1.15, "folk-hauler": 1.2, oryx: 1.4, muskox: 1.3, fox: 1.8, hare: 2.1, boar: 1.35, piglet: 1.6, heron: 1.6, seal: 1.3, "seal-pale": 1.3, flamingo: 1.6, sheep: 1.35, "sheep-brown": 1.35, goat: 1.35, "goat-tawny": 1.35, cow: 1.15, "cow-pied": 1.15, donkey: 1.2, "donkey-pack": 1.2, hen: 1.9, "hen-pale": 1.9, cock: 1.9, elephant: 1.1, giraffe: 1.05, bear: 1.45, "bear-white": 1.45, "bear-white-cub": 1.45, wolf: 1.7, "horse-bay": 1.35, "horse-dun": 1.35, "horse-grey": 1.35, "horse-black": 1.35, walker: 1.12 };
@@ -137,65 +138,6 @@ interface Company {
   home: { x: number; z: number };
   live(now: number): void;
   run?(dx: number, dz: number, now: number): boolean;
-}
-const smooth = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-/** Someone who goes along the way, toward us or on before us, at the edge of the path. Before a bridge, or wherever else there is no room for two beside each other, they wait at the side until the three who walk before us are over it (`tight`, `stop`): they went right
- * through each other there. (The owner, 2026-12-27.) */
-class Wayfarer implements Company {
-  animals: Company["animals"];
-  home = { x: 0, z: 0 };
-  /** How much of their speed they have now (0: they stand); how far through the walk; until when it is reckoned. */
-  private k = 1;
-  private u: number;
-  /** Where they are to stand (m of the way), if they are to; and when that is asked again. */
-  stop?: number;
-  asked = -1e9;
-  constructor(private at: (s: number) => [number, number], public s: number, private now: number, readonly v: number, private stride: number, readonly side: number, private size: number, phase: number, private narrow: (s: number, side: number) => number, /** How far behind the first of them (m). */ readonly back = 0) {
-    const place = (s: number): [number, number, number, number] => {
-      // (the way's corners are cut: nobody turns on the spot)
-      const [ax, az] = at(s - 2.5),
-        [bx, bz] = at(s + 2.5),
-        [cx, cz] = at(s),
-        l = Math.hypot(bx - ax, bz - az) || 1,
-        dx = (bx - ax) / l,
-        dz = (bz - az) / l,
-        // (one behind the other over a bridge)
-        off = side * narrow(s, Math.sign(side));
-      return [(ax + bx + 2 * cx) / 4 + dz * off, (az + bz + 2 * cz) / 4 - dx * off, dx * Math.sign(v), dz * Math.sign(v)];
-    };
-    this.u = phase;
-    this.animals = [{ size, end: this.home, at: (t) => {
-      const on = v * this.k * (t - this.now), [x, z, dx, dz] = place(this.s + on), k = this.k;
-      // (they stand as people do who look out, and go over into the walk and out of it)
-      return { x, z, dx, dz, v: Math.abs(v) * k, clip: 0, u: this.u + Math.abs(on) / (stride * size), to: k < 1 ? [2, t / 6 + phase, 1 - smooth(0, 0.7, k)] : undefined };
-    } }];
-    this.live(now);
-  }
-  live(now: number) {
-    const dt = now - this.now, V = Math.abs(this.v), left = this.stop === undefined ? 1e9 : (this.stop - this.s) * Math.sign(this.v),
-      // (as fast as one may go who comes to a stand there without a jerk)
-      most = left <= 0 ? 0 : Math.min(1, Math.sqrt(1.2 * left) / V);
-    this.k = dt > 0 ? Math.max(this.k - 1.6 * dt, Math.min(most, this.k + 0.7 * dt)) : this.k;
-    this.s += this.v * this.k * dt; this.u += (V * this.k * dt) / (this.stride * this.size); this.now = now;
-    [this.home.x, this.home.z] = this.at(this.s);
-  }
-  /** Is there no room for two at a place of the way? */
-  private tight(s: number) { return this.narrow(s, Math.sign(this.side)) < 0.55; }
-  /** Whether to wait, and where. `from`, `to`: where the three are on the way, the last and the first of them. Whoever steps onto a bridge is off it before the three can be there, however fast these go from now on. */
-  heed(from: number, to: number) {
-    const d = Math.sign(this.v), V = Math.abs(this.v), FAST = 8.5;
-    this.stop = undefined;
-    if (this.tight(this.s) || (d < 0 ? from > this.s : from > this.s + 6)) return;
-    let a = 2; while (a <= 44 && !this.tight(this.s + d * a)) a += 2;
-    if (a > 44) return;
-    let b = a; for (let free = 0; b < a + 260 && free < 6; b += 2) free = this.tight(this.s + d * b) ? 0 : free + 2;
-    const near = this.s + d * a, far = this.s + d * b, over = b / V + 2;
-    if ((far - to) / FAST > over) return;
-    // (at the side, where there is room: the nearest such place before it)
-    let best = near - d * 2, most = -1;
-    for (let q = 2; q <= 32; q += 2) { const k = this.narrow(near - d * q, Math.sign(this.side)); if (k > most + 0.02) (most = k), (best = near - d * q); if (k > 0.95) break; }
-    this.stop = best - d * this.back;
-  }
 }
 /** One of the party that walks before us (party.ts), who go where the walk itself has them. */
 export interface Mate { kind: string; size: number; at(t: number): Moment }
@@ -660,6 +602,13 @@ export class Herds {
     this.train = s;
     return true;
   }
+  /** Whether people may be sent to a place of the way: there is room beside it there, and a little before and after. */
+  private open(w: Walker, s: number) { return [-6, 0, 6, 14].every((q) => [1, -1].every((side) => this.g.narrow(s + q, side) >= 0.55 || this.foot(w.at, s + q, 1.8 * side))); }
+  /** Can somebody stand so far to the right of the way at a place of it: on ground about as high as the way itself? (On a bridge it is what they go on that counts, and beside that there is none.) */
+  private foot(at: (s: number) => [number, number], s: number, off: number) {
+    const [ax, az] = at(s - 2.5), [bx, bz] = at(s + 2.5), [x, z] = at(s), l = Math.hypot(bx - ax, bz - az) || 1, X = x + ((bz - az) / l) * off, Z = z - ((bx - ax) / l) * off;
+    return Math.abs(this.g.height(X, Z) - this.g.tread(x, z)) < 1 && !this.g.ledge(X, Z);
+  }
   /** People on the way: one to four of them, coming toward us or going where we go, a few steps apart. */
   private travellers(w: Walker, s: number, seed: number, soft: boolean) {
     const R = (k: number) => hash2(seed, k, 641),
@@ -675,7 +624,7 @@ export class Herds {
       if (!band) return;
       band.take(cast);
       const at = s - Math.sign(v) * i * (1.5 + 1.1 * R(10 + i)),
-        herd = new Wayfarer(w.at, at, w.now, v, cast.of.gaits.walk.stride, (2.8 + 1.3 * R(20 + i)) * (ahead ? 1 : -1), large(kind) * (0.94 + 0.12 * R(30 + i)), R(40 + i), this.g.narrow, Math.abs(at - s));
+        herd = new Wayfarer(w.at, at, w.now, v, cast.of.gaits.walk.stride, (2.8 + 1.3 * R(20 + i)) * (ahead ? 1 : -1), large(kind) * (0.94 + 0.12 * R(30 + i)), R(40 + i), this.g.narrow, Math.abs(at - s), (m, off) => this.foot(w.at, m, off));
       this.all.push({ site: -2, s: at, herd, band, kind, who: [R(50 + i)], since: w.now, next: Infinity, soft });
     });
     return true;
@@ -844,7 +793,8 @@ export class Herds {
     if (w.long > 200 && w.going > 0.3 && w.along > this.met && w.along + 190 < w.long && w.going < 14) {
       const n = Math.floor(this.met);
       // (nobody comes to be on a bridge, or right before one: the three might be there before they are off it)
-      if ([-6, 0, 6, 14].some((q) => this.g.narrow(w.along + 150 + q, 1) < 0.55)) this.met = w.along + 12;
+      // (nor to where one cannot step aside, such as the bank through the rice)
+      if (!this.open(w, w.along + 150)) this.met = w.along + 12;
       else if (this.g.leaps(w.along + 150) || this.travellers(w, w.along + 150, n, true)) this.met = w.along + 150 + 190 * hash2(n, 9, 643);
     }
     // -- what they do

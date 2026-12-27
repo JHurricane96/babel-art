@@ -4,6 +4,7 @@ import { marksOf } from "./marks";
 import { towerFire } from "../concept/models/painted-headland";
 import { lightFire } from "../concept/models/painted-lighttower";
 import type { Tied } from "./kites";
+import type { Plainer } from "./plainer";
 import { edgeFlue } from "../concept/models/painted-overhang";
 import { BIOMES, ZONE } from "../../../engine/strata/biomes";
 import { MODELS } from "../concept/models";
@@ -40,6 +41,8 @@ export interface Site {
   r: number;
   near: Built;
   far: Built;
+  /** `near` with fewer and fewer triangles, for from further and further off (plainer.ts). */
+  plainer?: Plainer[];
   /** Where nothing may grow: x, z, r. */
   clear: [number, number, number][];
   /** Chimneys, from the middle. */

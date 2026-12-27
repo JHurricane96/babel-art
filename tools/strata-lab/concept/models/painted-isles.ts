@@ -22,9 +22,9 @@ const SPURS: Spur[][] = [
 const BODY = [[0, 1], [0.06, 0.985], [0.16, 0.95], [0.3, 0.84], [0.5, 0.63], [0.7, 0.42], [0.86, 0.265], [0.95, 0.175], [1, 0.11], [1.2, 0.01]], ARCH = [[0, 1], [0.08, 0.985], [0.25, 0.9], [0.5, 0.66], [0.75, 0.4], [0.92, 0.2], [1, 0.1], [1.2, 0.01]], SLAB = [[0, 1], [0.1, 0.99], [0.32, 0.968], [0.52, 0.93], [0.7, 0.87], [0.86, 0.78], [1, 0.62], [1.3, 0.3]], BLOCK = [[0, 1], [0.3, 1.02], [0.52, 0.95], [0.7, 0.8], [0.86, 0.56], [0.96, 0.32], [1, 0.2], [1.2, 0.05]], BLUNT = [[0, 1], [0.1, 0.96], [0.28, 0.8], [0.48, 0.6], [0.68, 0.44], [0.85, 0.3], [1, 0.13], [1.2, 0.01]], SPUR = [[0, 1.12], [0.3, 0.98], [0.55, 0.82], [0.76, 0.62], [0.9, 0.42], [1, 0.22], [1.2, 0.04]],
   line = (ps: number[][], t: number) => { for (let i = 1; i < ps.length; i++) if (t <= ps[i][0]) return lerp(ps[i - 1][1], ps[i][1], clamp((t - ps[i - 1][0]) / (ps[i][0] - ps[i - 1][0]))); return ps[ps.length - 1][1]; };
 /** The beds of the great wall they were broken out of: light ones that stand out, dark ones that the weather takes first. */
-const LIGHT = ["#d2b8a0", "#c8a994", "#dfcab2", "#ccb09a", "#bf9f8e"].map(hex), DIM = ["#7a6167", "#8a6c6b", "#6e5a62", "#937470"].map(hex), DARK = hex("#7d5b54"), STREAK = hex("#6d5652"), MOSS = hex("#66794a"), SHADE = hex("#7d7093"), ROOT = hex("#6e5443");
+export const LIGHT = ["#d2b8a0", "#c8a994", "#dfcab2", "#ccb09a", "#bf9f8e"].map(hex), DIM = ["#7a6167", "#8a6c6b", "#6e5a62", "#937470"].map(hex), DARK = hex("#7d5b54"), STREAK = hex("#6d5652"), MOSS = hex("#66794a"), SHADE = hex("#7d7093"), ROOT = hex("#6e5443");
 /** The same number for the same place, 0 to 1, softly from one to the next. */
-const at3 = (i: number, j: number, k: number) => h1(i * 1.37 + j * 57.31 + k * 113.77),
+export const at3 = (i: number, j: number, k: number) => h1(i * 1.37 + j * 57.31 + k * 113.77),
   // (written out, and a corner is kept: a rock asks it for each of its points, some of them in one square, and twenty islands took fifteen seconds)
   soft3 = (x: number, y: number, z: number) => {
     const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), q = ((Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ Math.imul(k, 83492791)) >>> 0) % 1021, o = q * 11;
@@ -35,7 +35,7 @@ const at3 = (i: number, j: number, k: number) => h1(i * 1.37 + j * 57.31 + k * 1
     return s;
   };
 const CUBES = new Float64Array(1021 * 11).fill(NaN);
-interface Bed { a: number; b: number; c: V3; hard: number; /** Its number in the finest version, by which its look is chosen. */ i: number }
+export interface Bed { a: number; b: number; c: V3; hard: number; /** Its number in the finest version, by which its look is chosen. */ i: number }
 /** Beds from the top down, uneven: packs of thin ones between thick ones, light and dark by turns as a rule. From afar only `few` of the `n` are told apart: the thinnest go into the neighbour most like them, so that the others stay where they are. */
 function bedsOf(ph: number, top: number, end: number, n: number, few = n, even = false): Bed[] {
   const w = Array.from({ length: n }, (_, i) => (even ? 0.55 + 1.25 * h1(i * 5.3 + ph) ** 1.6 : 0.3 + 1.7 * h1(i * 5.3 + ph) ** 2) * (0.62 + (0.8 * i) / n)), all = w.reduce((a, b) => a + b, 0), out: Bed[] = [];
@@ -48,7 +48,7 @@ function bedsOf(ph: number, top: number, end: number, n: number, few = n, even =
   }
   return out;
 }
-interface Mass {
+export interface Mass {
   /** Points round it: how many. */ n: number;
   /** Its outline at the top: a place for each angle (x, z), and which way is out. */ rim: (a: number) => [number, number];
   /** Where it all runs to. */ tip: [number, number];
@@ -62,9 +62,9 @@ interface Mass {
   /** How deep its clefts may go in (m times five). */ cut?: number;
 }
 /** What a mass came to: its columns (angles, rising) and its rows from the top down, for what grows on it. */
-interface Hung { A: number[]; rows: V3[][] }
+export interface Hung { A: number[]; rows: V3[][] }
 /** Rock that hangs: its outline above drawn together evenly to a point below, cloven from top to bottom, each part broken off at a depth of its own, the beds running through all of it as ledges. */
-function hang(m: Mesh, o: Mass): Hung {
+export function hang(m: Mesh, o: Mass): Hung {
   const { ph, u, lobes: L, len, k: K = 1 } = o, out = o.out ?? ((a: number): [number, number] => [Math.cos(a), Math.sin(a)]), from = Array.from({ length: L }, (_, k) => ((k + 0.62 * (h1(k * 3.9 + ph) - 0.5)) / L) * TAU + ph),
     lobe = (a: number) => { const x = ((((a - from[0]) / TAU) % 1) + 1) % 1; let k = L - 1; while (k > 0 && ((((from[k] - from[0]) / TAU) % 1) + 1) % 1 > x) k--; const b = (((from[k] - from[0]) / TAU) % 1 + 1) % 1, e = k + 1 < L ? (((from[k + 1] - from[0]) / TAU) % 1 + 1) % 1 : 1; return { k, t: (2 * (x - b)) / (e - b) - 1, wide: e - b }; },
     // (a point stands at each cleft; the rest are spread between)

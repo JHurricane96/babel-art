@@ -23,6 +23,7 @@ import { REGIONS, countries as laid, placed, shapeOf, withTables } from "./regio
 import { LONG } from "./newlands";
 import { countries, show } from "./show";
 import { WAITING, site } from "./sites";
+import { lasting, plainerOf } from "./plainer";
 import { grown } from "./trees";
 import { WADE, coarser, farther } from "./wade";
 import { filler } from "../concept/stage/stormfill";
@@ -214,7 +215,9 @@ function work(job: any) {
     // (a house on a floating island stands on that; the island itself, and a bridge, over the land)
     const make = () => site(job.way, job.seed, job.kind, false, job.nth, job.lane),
       o = /^(isle|ropes|stones)\b/.test(job.kind ?? "") ? make() : onTop(make);
-    post({ site: o }, o ? [o.near, o.far, ...o.turns.map((t) => t.built)].flatMap((b) => [b.pos.buffer, b.nor.buffer, b.col.buffer, b.more.buffer, b.idx.buffer]) : []);
+    // (what is seen from kilometres off, once more with fewer triangles: works.ts)
+    if (o && lasting(o)) o.plainer = plainerOf(o.near);
+    post({ site: o }, o ? [o.near, o.far, ...(o.plainer ?? []).map((p) => p.built), ...o.turns.map((t) => t.built)].flatMap((b) => [b.pos.buffer, b.nor.buffer, b.col.buffer, b.more.buffer, b.idx.buffer]) : []);
   } else if (job.type === "cloth" && !job.parts) post({ ok: true });
   else if (job.type === "cloth") {
     const d = sewn(job);
