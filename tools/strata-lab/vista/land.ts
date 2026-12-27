@@ -19,7 +19,7 @@ import { WATER, type World2D } from "../../../engine/strata/world2d";
 import { Bench, type Climb } from "./bench";
 import { LEDGE, type Top } from "./aloft";
 import { Cut, type Gorge } from "./gorge";
-import { KIND, TREE_KINDS, TREE_OF, fbm, hash2, smooth, vnoise } from "./common";
+import { PAIR, pair, KIND, TREE_KINDS, TREE_OF, fbm, hash2, smooth, vnoise } from "./common";
 
 export interface Place {
   name: string;
@@ -267,9 +267,20 @@ export const tops = (): Top[] => {
     islands = [];
     islands = shaper?.tops?.() ?? [];
     high = was;
+    isles = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const { x, z, reach } of islands) isles = [Math.min(isles[0], x - reach), Math.min(isles[1], z - reach), Math.max(isles[2], x + reach), Math.max(isles[3], z + reach)];
   }
   return islands;
 };
+/** From where to where any of them reach: most places lie outside of that. */
+let isles = [0, 0, 0, 0];
+/** The island whose top or edge is at a place, and into `inIsle` how far inside its edge that is. */
+const islandAt = (x: number, z: number): Top | undefined => {
+  const all = tops();
+  if (x < isles[0] || z < isles[1] || x > isles[2] || z > isles[3]) return;
+  for (const t of all) if ((inIsle = t.inside(x, z)) > -LEDGE) return t;
+};
+let inIsle = 0;
 /** The ground and the country as they are on top of the islands, where there is one; without this, as they are below. */
 export function onTop<T>(f: () => T): T {
   const was = high;
@@ -428,15 +439,16 @@ function bank(d: LandData, x: number, z: number, u: number, v: number) {
 }
 /** The ground's height at (x, z); the water there (G.level) and the nearest river (G.river, G.rw). */
 export function ground(x: number, z: number) {
-  if (high)
-    for (const t of tops()) {
-      const i = t.inside(x, z);
-      if (i <= -LEDGE) continue;
+  if (high) {
+    const t = islandAt(x, z),
+      i = inIsle;
+    if (t) {
       const { h, level } = t.ground(x, z);
       // (its water ends where it does)
       Object.assign(G, { level: i > 0.5 ? level : -1e9, river: 1e9, rw: 0, lake: true, sea: false, lava: false, glass: false, hot: false, rough: 0 });
       return h;
     }
+  }
   if (!byPath(x, z)) return sharp(x, z);
   // (By a path that is cut into a slope the land has edges, and it is drawn from a point every two metres: an edge that runs across that lattice stood in teeth, a point of the lattice being now on the one side of it
   // and now on the other. So there it is the mean of as much ground as a point stands for.)
@@ -485,8 +497,12 @@ function sharp(x: number, z: number) {
     rz = z;
   if (bucketStart[b + 1] > bucketStart[b]) {
     const far = 1 - 0.72 * rough;
-    rx += far * (84 * (vnoise(x / 270, z / 270, 111) - 0.5) + 30 * (vnoise(x / 83, z / 83, 113) - 0.5));
-    rz += far * (84 * (vnoise(x / 270, z / 270, 112) - 0.5) + 30 * (vnoise(x / 83, z / 83, 114) - 0.5));
+    pair(x / 270, z / 270, 111, 112);
+    const wide = 84 * (PAIR[0] - 0.5),
+      wideZ = 84 * (PAIR[1] - 0.5);
+    pair(x / 83, z / 83, 113, 114);
+    rx += far * (wide + 30 * (PAIR[0] - 0.5));
+    rz += far * (wideZ + 30 * (PAIR[1] - 0.5));
   }
   for (let q = bucketStart[b]; q < bucketStart[b + 1]; q++) {
     const k = bucketList[q] * 7,
@@ -602,13 +618,25 @@ function sharp(x: number, z: number) {
 export const WANDER = [0, 0];
 /** The river nearest to the point the shaper is asked about: how far off its middle is, half its width, how far its valley reaches (m), and how high it lies. */
 export const RIVER = { off: 1e9, half: 0, reach: 0, level: 0 };
+let wanderedX = NaN,
+  wanderedZ = NaN;
 export function wander(x: number, z: number) {
-  WANDER[0] = x + 500 * (vnoise(x / 1600, z / 1600, 61) - 0.5) + 280 * (vnoise(x / 430, z / 430, 71) - 0.5) + 120 * (vnoise(x / 150, z / 150, 75) - 0.5) + 50 * (vnoise(x / 55, z / 55, 91) - 0.5) + 20 * (vnoise(x / 19, z / 19, 95) - 0.5);
-  WANDER[1] = z + 500 * (vnoise(x / 1600, z / 1600, 63) - 0.5) + 280 * (vnoise(x / 430, z / 430, 73) - 0.5) + 120 * (vnoise(x / 150, z / 150, 77) - 0.5) + 50 * (vnoise(x / 55, z / 55, 93) - 0.5) + 20 * (vnoise(x / 19, z / 19, 97) - 0.5);
+  // (the height of a place asks for it, and then what grows there)
+  if (x === wanderedX && z === wanderedZ) return;
+  (wanderedX = x), (wanderedZ = z);
+  let a = x,
+    b = z;
+  pair(x / 1600, z / 1600, 61, 63), (a += 500 * (PAIR[0] - 0.5)), (b += 500 * (PAIR[1] - 0.5));
+  pair(x / 430, z / 430, 71, 73), (a += 280 * (PAIR[0] - 0.5)), (b += 280 * (PAIR[1] - 0.5));
+  pair(x / 150, z / 150, 75, 77), (a += 120 * (PAIR[0] - 0.5)), (b += 120 * (PAIR[1] - 0.5));
+  pair(x / 55, z / 55, 91, 93), (a += 50 * (PAIR[0] - 0.5)), (b += 50 * (PAIR[1] - 0.5));
+  pair(x / 19, z / 19, 95, 97), (a += 20 * (PAIR[0] - 0.5)), (b += 20 * (PAIR[1] - 0.5));
+  (WANDER[0] = a), (WANDER[1] = b);
 }
 /** The biome at a point (its borders wander a little), never water. */
 export function biomeAt(x: number, z: number, cell = 2) {
-  if (high) for (const t of tops()) if (t.inside(x, z) > -LEDGE) return t.land?.(x, z) ?? t.biome;
+  const t = high ? islandAt(x, z) : undefined;
+  if (t) return t.land?.(x, z) ?? t.biome;
   const sure = shaper ? shaper.sure(x, z) : -1;
   if (sure >= 0) return sure;
   wander(x, z);

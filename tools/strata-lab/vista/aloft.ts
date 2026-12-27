@@ -43,8 +43,11 @@ export class Top {
   }
   /** How far a place is inside its edge (m; less than 0: outside; right near the edge, and further in at least the right order). */
   inside(x: number, z: number) {
-    const u = x - this.x, v = this.z - z, d = Math.hypot(u, v);
-    if (d > this.reach) return -1e9;
+    // (nearly every point of the land asks all of them, and lies far from most: that must cost nothing)
+    const u = x - this.x, v = this.z - z, far = this.reach;
+    if (u > far || u < -far || v > far || v < -far) return -1e9;
+    const d = Math.hypot(u, v);
+    if (d > far) return -1e9;
     const a = Math.atan2(v, u);
     return (this.rim(a) - d) * this.slant[Math.round((((a / TAU) % 1) + 1) * N) % N];
   }

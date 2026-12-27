@@ -19,9 +19,12 @@ const by = (s: number, at: number, r0: number, r: number) => smooth(r, r0, Math.
 /** What lies where along it (m). */
 export const COAST = { cleft: 1500, beach: 2350, sand: [2900, 3700], isle: [3300, 330], fjord: [4000, 5000], sea: -62 } as const;
 /** How high the way goes over the sea. */
-export const coastWay = (s: number) => line([[0, 62], [900, 70], [1500, 58], [2100, 66], [2350, 60], [2920, 2.4], [3680, 2.4], [4250, 54], [5000, 62]], s);
+/* (such lists are made once: the land is asked at millions of places) */ const COASTWAY: [number, number][] = [[0, 62], [900, 70], [1500, 58], [2100, 66], [2350, 60], [2920, 2.4], [3680, 2.4], [4250, 54], [5000, 62]];
+export const coastWay = (s: number) => line(COASTWAY, s);
 /** How far off the way the edge is, to the right. Bay and headland by turns, some 430 m from one to the next: in the bay the way goes 13 m from the edge, and from there one sees the white wall of the headland, which stands out by 90 to 150 m. */
 export const coastEdge = (s: number) => { const t = s / 430 + 0.35 * (vnoise(s / 600, 1.5, 501) - 0.5), k = Math.floor(t), bay = 0.5 - 0.5 * Math.cos((t - k) * 6.2832), out = 90 + 60 * hash2(k, 1, 502), e = 14 + out * bay ** 1.5 + 9 * (vnoise(s / 47, 2.5, 503) - 0.5) * smooth(0.05, 0.3, bay); return lerp(lerp(e, 165, by(s, COAST.cleft, 90, 260)), 19 + 12 * vnoise(s / 130, 3.5, 502), smooth(COAST.fjord[0], COAST.fjord[0] + 300, s)); };
+/** The cleft's sides, from its bottom up. */
+const CLEFT: [number, number][] = [[0, 1.8], [6.5, 2], [9.5, 10], [16, 10.4], [19, 19], [25, 19.4], [28, 29], [33, 29.5], [38, 62]];
 /** Whether a place is down by the water: under the cliff, or on the flat the tide leaves. */
 export const shoreAt = (s: number, d: number) => d > coastEdge(s) + 5 || (d > 7 && bayAt(s, d) > 0.3 && Math.hypot(s - COAST.isle[0], d - COAST.isle[1]) > 74);
 /** How much of the bay is there where the tide goes out (0 to 1): its two ends swing out to sea in bends, and it narrows. (They depended on `s` alone: a shore as straight as a ruler, with a ridge of land on it, seen in a mark of the owner's, 2026-12-25.) */
@@ -71,9 +74,9 @@ export const coast: NewShape = ({ x, z, base, s, d }) => {
   const shelf = 0.5 - 1.4 * smooth(0.5, 0.75, vnoise(x / 13, z / 19, 510)) - 0.09 * Math.max(0, e - 26 - 34 * vnoise(s / 160, 5.5, 511));
   if (e >= 6 || top <= foot + 3) { const under = lerp(foot, 0.7, smooth(6, 21, e)); h = e < 6 ? h : Math.max(-11, e < 21 ? under : shelf); }
   // needles that the sea has left standing
-  if (e > 20 && low < 0.5 && s < COAST.fjord[0] - 60) { const c = Math.floor(s / 190); for (let k = c - 1; k <= c + 1; k++) { if (hash2(k, 3, 512) > 0.62) continue; const ss = (k + 0.25 + 0.5 * hash2(k, 4, 512)) * 190, dd = coastEdge(ss) + 42 + 150 * hash2(k, 5, 512), r = 6 + 9 * hash2(k, 6, 512), H = W * (0.45 + 0.6 * hash2(k, 7, 512)), q = Math.hypot(s - ss, (d - dd) * 1.15) - r + 0.8 * rough; if (q < 5) h = Math.max(h, q < 0 ? H + 1.5 * (vnoise(x / 5, z / 5, 513) - 0.5) : lerp(H * 0.9, 1, smooth(0, 5, q) ** 0.6)); } }
+  if (e > 20 && low < 0.5 && s < COAST.fjord[0] - 60) { const c = Math.floor(s / 190); for (let k = c - 1; k <= c + 1; k++) { if (hash2(k, 3, 512) > 0.62) continue; const ss = (k + 0.25 + 0.5 * hash2(k, 4, 512)) * 190, r = 6 + 9 * hash2(k, 6, 512); if (Math.abs(s - ss) - r + 0.8 * rough >= 5) continue; const dd = coastEdge(ss) + 42 + 150 * hash2(k, 5, 512), H = W * (0.45 + 0.6 * hash2(k, 7, 512)), q = Math.hypot(s - ss, (d - dd) * 1.15) - r + 0.8 * rough; if (q < 5) h = Math.max(h, q < 0 ? H + 1.5 * (vnoise(x / 5, z / 5, 513) - 0.5) : lerp(H * 0.9, 1, smooth(0, 5, q) ** 0.6)); } }
   // the cleft: the sea comes in; its round head lies some 18 m from the way; both its walls go up in steps on which houses can stand
-  { const a = s - COAST.cleft - 9 * Math.sin(d / 38), w = 12 + 0.05 * Math.max(0, d - 60) + 22 * smooth(140, 215, d), q = (d < 70 ? Math.hypot(a, d - 70) : Math.abs(a)) - w; if (d > 12 && q < 40) { const T: [number, number][] = [[0, 1.8], [6.5, 2], [9.5, 10], [16, 10.4], [19, 19], [25, 19.4], [28, 29], [33, 29.5], [38, 62]], g = q < 0 ? Math.max(-5, 1.8 + 2.2 * q) : line(T, q + 0.55 * rough + 3 * (vnoise(x / 30, z / 30, 520) - 0.5)); h = Math.min(h, g); } }
+  { const a = s - COAST.cleft - 9 * Math.sin(d / 38), w = 12 + 0.05 * Math.max(0, d - 60) + 22 * smooth(140, 215, d), q = (d < 70 ? Math.hypot(a, d - 70) : Math.abs(a)) - w; if (d > 12 && q < 40) { const g = q < 0 ? Math.max(-5, 1.8 + 2.2 * q) : line(CLEFT, q + 0.55 * rough + 3 * (vnoise(x / 30, z / 30, 520) - 0.5)); h = Math.min(h, g); } }
   // the bay where the sea goes out: a floor of wet sand, water in its hollows; an island one can walk to
   { const f = bay; if (f > 0) { const sand = 0.28 + 0.5 * (vnoise(x / 34, z / 15, 514) - 0.5) + 0.12 * (vnoise(x / 6, z / 3, 515) - 0.5), o = Math.hypot(s - COAST.isle[0], d - COAST.isle[1]) + 14 * (vnoise(x / 40, z / 40, 516) - 0.5), isle = 74 * smooth(82, 6, o) ** 0.85 * (1 + 0.12 * (vnoise(x / 9, z / 9, 521) - 0.5)) - 0.5, flat = Math.max(sand - 0.012 * Math.max(0, d - 560 - 300 * (fbm(s / 330, 4.5, 615, 2) - 0.5) - 70 * (vnoise(s / 70, 6.5, 616) - 0.5)), isle); if (d > 7) h = lerp(h, flat, f * smooth(7, 34, d)); else h = lerp(h, W, f * smooth(30, 8, off)); } }
   // the fjord's other wall, some 190 m away
@@ -86,14 +89,16 @@ export const coast: NewShape = ({ x, z, base, s, d }) => {
 // ---- Great canyon ---------------------------------------------------------------------------------------------------------------------------------------------------------
 /** The way starts and ends on the rim; between, it goes down to a broad bench in the wall, along it, and up again. */
 export const CANYON = { bench: -118, river: -330, down: [1330, 2420], up: [3350, 4500], spring: 3240, town: 2950, /** A long narrow piece of the plain left standing beside the rim: metres in to its middle, how thick it is (half), how wide the gap to it is, and how far before and after its middle a rope bridge hangs over that gap: over one, along its top, back over the other. (There was one bridge, out and back: a dead end, which the owner finds dull, 2026-12-25. Both bridges lie where the rim runs close by the way, `rimAt` under 20 m: further out the way's bends move the metres so much that the second one's end was not level.) */ lookout: [1034, 21, 38, 42], /** Where the bones of the great beast lie in the wall: that wall stands upright. */ bones: 2760 } as const;
-export const canyonWay = (s: number) => line([[0, 0], [CANYON.down[0], 0], [CANYON.down[1], CANYON.bench], [CANYON.up[0], CANYON.bench], [CANYON.up[1], 0], [LONG, 0]], s);
+const DOWNUP: [number, number][] = [[0, 0], [CANYON.down[0], 0], [CANYON.down[1], CANYON.bench], [CANYON.up[0], CANYON.bench], [CANYON.up[1], 0], [LONG, 0]];
+export const canyonWay = (s: number) => line(DOWNUP, s);
 /** The wall in steps, from the rim down: [metres out from the rim, height]. Hard beds stand upright, soft ones slope. */
 const STEPS: [number, number][] = [[0, 0], [5, -34], [22, -44], [27, -76], [52, -92], [58, -118], [104, -122], [110, -168], [150, -190], [157, -236], [214, -262], [221, -306], [262, -330]];
 /** How far the rim lies to the right of the way: on the rim close by; on the bench it is behind us, to the left. */
 export const rimAt = (s: number) => { const t = s / 520 + 0.3 * (vnoise(s / 700, 1.5, 531) - 0.5), k = Math.floor(t), bay = 0.5 - 0.5 * Math.cos((t - k) * 6.2832), on = 15 + (60 + 70 * hash2(k, 1, 532)) * bay ** 1.6; return lerp(on, -84, smooth(CANYON.down[0], CANYON.down[0] + 420, s) * smooth(CANYON.up[1], CANYON.up[1] - 420, s)); };
 /** How wide the canyon is there, and where in it (metres to the right of the way) its river runs. */
 const wideAt = (s: number) => 560 + 160 * (vnoise(s / 900, 3.5, 535) - 0.5);
-export const riverAt = (s: number) => rimAt(s) + wideAt(s) / 2 + 58 * Math.sin(s / 190 + 0.6) + 26 * Math.sin(s / 77);
+const riverIn = (s: number, rim: number, wide: number) => rim + wide / 2 + 58 * Math.sin(s / 190 + 0.6) + 26 * Math.sin(s / 77);
+export const riverAt = (s: number) => riverIn(s, rimAt(s), wideAt(s));
 /** Dry beds that come over the plain, cross the way in a shallow dip and go over the edge in a notch: metres in. */
 export const DRY: readonly number[] = [430, 4760];
 // (Standing stones on the plain are models, not land: the land is told every 16 m from some 300 m on, and there a stone 15 m across was a wedge. What is made of land is 60 m across or lies low.)
@@ -186,16 +191,16 @@ export const canyon: NewShape = ({ x, z, base, s, d }) => {
   const notch = smooth(9, 17, d) * bedAt(s, d) * smooth(60, 0, d - rim);
   let h = Math.max(Math.min(e > 0 ? Math.min(prof(e), plain) : plain, notch > 0 ? lerp(plain, -13, notch * smooth(-26, -2, e)) : 1e9), far > 0 ? prof(far) + 14 : plain + 14);
   // pieces of the plain that were left standing, their tops as high as the rim
-  { const c = Math.floor(s / 330); for (let k = c - 1; k <= c + 1; k++) { if (hash2(k, 2, 540) > 0.72) continue; const ss = (k + 0.2 + 0.6 * hash2(k, 3, 540)) * 330, r = 31 + 40 * hash2(k, 4, 540) ** 2, dd0 = rimAt(ss) + 150 + 230 * hash2(k, 5, 540), /* (beside the river, never in its way: where it ran through one, it left a needle) */ run = riverAt(ss), dd = Math.abs(dd0 - run) < r + 78 ? run + (dd0 < run ? -1 : 1) * (r + 78) : dd0, o = Math.hypot(s - ss, d - dd), /* (its head stays flat and 40 m across: the fraying begins outside of that) */ q = o - r + 1.2 * rough * smooth(20, r, o) + 9 * (vnoise(Math.atan2(d - dd, s - ss) * 1.7 + 9, k + 0.5, 541) - 0.5) * smooth(20, r, o), H = -4 - 58 * hash2(k, 6, 540); if (q < 240) h = Math.max(h, q < 0 ? H + 1.6 * (vnoise(x / 13, z / 13, 542) - 0.5) - 3 * smooth(0.45, 0.7, vnoise(x / 24, z / 24, 543)) * smooth(-24, -8, q) : H + line(STEPS, q * 1.25)); } }
+  { const c = Math.floor(s / 330); for (let k = c - 1; k <= c + 1; k++) { if (hash2(k, 2, 540) > 0.72) continue; const ss = (k + 0.2 + 0.6 * hash2(k, 3, 540)) * 330, r = 31 + 40 * hash2(k, 4, 540) ** 2; /* (none reaches further, however it is frayed: most places are far from all of them) */ if (Math.abs(s - ss) - r > 260) continue; const dd0 = rimAt(ss) + 150 + 230 * hash2(k, 5, 540), /* (beside the river, never in its way: where it ran through one, it left a needle) */ run = riverAt(ss), dd = Math.abs(dd0 - run) < r + 78 ? run + (dd0 < run ? -1 : 1) * (r + 78) : dd0, o = Math.hypot(s - ss, d - dd), /* (its head stays flat and 40 m across: the fraying begins outside of that) */ q = o - r + 1.2 * rough * smooth(20, r, o) + 9 * (vnoise(Math.atan2(d - dd, s - ss) * 1.7 + 9, k + 0.5, 541) - 0.5) * smooth(20, r, o), H = -4 - 58 * hash2(k, 6, 540); if (q < 240) h = Math.max(h, q < 0 ? H + 1.6 * (vnoise(x / 13, z / 13, 542) - 0.5) - 3 * smooth(0.45, 0.7, vnoise(x / 24, z / 24, 543)) * smooth(-24, -8, q) : H + line(STEPS, q * 1.25)); } }
   // a long one stands close by the rim and as high as it, both edges of the gap between level and clean where the two rope bridges hang
-  { const [ss, r, gap, by] = CANYON.lookout, on = Math.max(ss - by, Math.min(ss + by, s)), dd = rimAt(on) + gap + r, a = Math.abs(Math.abs(s - ss) - by); if (Math.abs(s - ss) < by + 60 && d > dd - gap - r - 30 && d < dd + 160) { const q = Math.hypot(s - on, d - dd) - r + 0.4 * rough * smooth(6, 16, a), in1 = d - rimAt(ss), level = smooth(15, 9, a);
+  if (Math.abs(s - CANYON.lookout[0]) < CANYON.lookout[3] + 60) { const [ss, r, gap, by] = CANYON.lookout, on = Math.max(ss - by, Math.min(ss + by, s)), dd = rimAt(on) + gap + r, a = Math.abs(Math.abs(s - ss) - by); if (Math.abs(s - ss) < by + 60 && d > dd - gap - r - 30 && d < dd + 160) { const q = Math.hypot(s - on, d - dd) - r + 0.4 * rough * smooth(6, 16, a), in1 = d - rimAt(ss), level = smooth(15, 9, a);
       const top = h; if (q < 190) h = Math.max(in1 > 0 && in1 < gap && Math.abs(s - ss) < by + 26 ? Math.min(h, prof(Math.min(in1, gap - in1) * 3)) : h, q < 0 ? 0 : line(STEPS, q * 1.7)); if (in1 <= 1.2 && in1 > -12) h = lerp(top, 0, level); } }
   // the long overhang in the far wall: a level floor and an upright back, the gullies gone; its roof is a model
   { const ds = s - OVERHANG.s, a = Math.abs(ds) + 1.4 * rough; if (a < 185 && d > 60) { const q = overRim + overBend(ds) - d; if (q > -20 && q < 250) { const lip = q + 0.3 * rough * (smooth(OVERHANG.edge, OVERHANG.edge + 8, q) + smooth(20, 6, q)), o = line(OVERWALL, Math.max(0, lip)) + (q > OVERHANG.back + 1 && q < OVERHANG.edge - 1 ? 0.2 * (vnoise(x / 7, z / 7, 665) - 0.5) : 0);
       // (above and below it the wall stays as it is, gullies and all: only where rock is missing behind the roof it is filled, and only what stands before the floor is taken away)
       h = lerp(h, q < 25 ? Math.max(h, o) : q > OVERHANG.edge ? Math.min(h, o) : o, smooth(172, 142, a)); } } }
   // the river, in a bed of its own that winds
-  const mid = d - riverAt(s), bed = CANYON.river - 6 * smooth(34, 14, Math.abs(mid)); h = Math.max(bed, h); if (Math.abs(mid) < 60) h = Math.min(h, lerp(bed, h, smooth(22, 60, Math.abs(mid))));
+  const mid = d - riverIn(s, rim, wide), bed = CANYON.river - 6 * smooth(34, 14, Math.abs(mid)); h = Math.max(bed, h); if (Math.abs(mid) < 60) h = Math.min(h, lerp(bed, h, smooth(22, 60, Math.abs(mid))));
   // where the way is cut into the wall: a shelf with the wall over it on the left and the drop on the right; never a ditch between it and the wall, and the wall no higher than the plain (where the way begins to go down it stood 38 m over it: a wedge, seen for a kilometre)
   if (s > CANYON.down[0] && s < CANYON.up[1] && d < 0 && d > -70) h = Math.max(h, Math.min(plain, W + 0.75 * Math.max(0, -d - 9)));
   // (where the beast's bones lie: a level floor and an upright wall, both going over into what is beside them; the artist's numbers)
@@ -274,7 +279,7 @@ export const flood: NewShape = ({ x, z, base, s, d }) => {
     h = lerp(lerp(m, Math.min(m, -1.1), pond), h, smooth(700, 960, u));
   }
   // the bank one walks on, three to eight metres wide, its edges eaten away; a channel through it now and then
-  const k = Math.floor(s / FLOOD.channel), m = Math.min(...[k - 1, k, k + 1].map((q) => Math.abs(s - floodPlanks(q) - 5 * Math.sin(d / 21)))), W = 0.5 + 0.16 * (vnoise(x / 4, z / 4, 580) - 0.5);
+  const k = Math.floor(s / FLOOD.channel), sway = 5 * Math.sin(d / 21), m = Math.min(Math.abs(s - floodPlanks(k - 1) - sway), Math.abs(s - floodPlanks(k) - sway), Math.abs(s - floodPlanks(k + 1) - sway)), W = 0.5 + 0.16 * (vnoise(x / 4, z / 4, 580) - 0.5);
   // (it goes down into the water as a flat beach, and only then to the bottom: broken off steeply, its edge was a row of black holes)
   const out = off + 3.4 * (vnoise(x / 9, z / 9, 581) - 0.5) + 1.2 * (vnoise(x / 3, z / 3, 582) - 0.5);
   h = Math.max(h, lerp(-0.85, W, smooth(8.2, 2.2, out)) - 2.4 * smooth(7.2, 14, out)); h = lerp(h, Math.min(h, -1.7), smooth(7.5, 4, m) * smooth(420, 520, u));
@@ -305,7 +310,8 @@ export const BRIDGES: readonly (readonly [number, number, number])[] = [[1290, 1
  * transition to floating islands they're above clouds. Would probably make more sense to show them climbing up for the entrance, then down for the exit.") */
 export const RAISED = 112;
 /** How high the way goes: up along the wall, on the islands, and (as a straight line, without its sag) on the bridges; and down. */
-export const aloftWay = (s: number) => line([[-90, -RAISED], [1240, 62], [1290, 62], ...ISLES.filter((o) => o.way).flatMap((o): [number, number][] => [[o.s - o.r + 2, o.h], [o.s + o.r - 2, o.h]]), [3740, 80], [3790, 80], [5110, -RAISED]], s);
+const HEIGHTS: [number, number][] = [[-90, -RAISED], [1240, 62], [1290, 62], ...ISLES.filter((o) => o.way).flatMap((o): [number, number][] => [[o.s - o.r + 2, o.h], [o.s + o.r - 2, o.h]]), [3740, 80], [3790, 80], [5110, -RAISED]];
+export const aloftWay = (s: number) => line(HEIGHTS, s);
 /** The stones that hang free over the last gap, in the order one leaps them: how far along and to the side their middles are, how high their tops lie (as `aloftWay`), and how large they are (m from the middle). Between two of them 1.2 to 2.3 m of
  * air, now a hop, now a long leap with all one has (the owner, 2026-12-26: "the jump probably needs more effort put into it for a stronger leap, especially to cover longer distances during floating islands ... different jump strengths"); before a long
  * one a longer stone, to run up on; in the middle a large one, to wait for the last. (At 5 m nobody believed the leap.) */
@@ -511,7 +517,8 @@ export function isleTop(k: number, s: number, d: number, x: number, z: number, /
  * straight toward what one has just seen. `lakes`: one beside the way up, dark under the mountain, and a large one to look down on (m in, m to the right, how wide, how far under the way beside it). `top`: where the gap is (m in); `horns`: the two mountains beside it (m on from the gap, m to the right, how high over the gap, how wide at the foot); `snow`: from so high over the gap on. */
 export const PASS = { long: 4500, top: 2700, gap: 215, horns: [[-60, -455, 372, 860], [70, 430, 290, 720]], snow: 128, half: 26, lakes: [[1980, 196, 92, 9], [3290, 330, 150, 46]] } as const;
 /** How high the way lies there over the land it comes from and goes to: one in twelve up, one in eight down, and no corner in it. (It began 128 m under the land before it, and one fell into it as into a hole, 2026-12-26.) */
-const passLine = (s: number) => line([[0, 0], [PASS.top - 70, PASS.gap], [PASS.top + 60, PASS.gap], [PASS.long - 60, 0]], s);
+const OVER: [number, number][] = [[0, 0], [PASS.top - 70, PASS.gap], [PASS.top + 60, PASS.gap], [PASS.long - 60, 0]];
+const passLine = (s: number) => line(OVER, s);
 export const passWay = (s: number) => (passLine(s - 150) + passLine(s - 75) + passLine(s) + passLine(s + 75) + passLine(s + 150)) / 5;
 /** The mountains by themselves, over the gap (m; far below it where there are none). */
 export function passRock(u: number, d: number, x: number, z: number) {
@@ -539,7 +546,10 @@ export const pass: NewShape = ({ x, z, base, s, d }) => {
   { const C = 46, c = Math.floor(x / C), q = Math.floor(z / C), a = hash2(c, q, 701); if (a < 0.3 * smooth(1300, 200, Math.abs(u)) && off > 20) { const R = 3 + 6 * hash2(c, q, 702), o = Math.hypot(x - (c + 0.3 + 0.4 * hash2(c, q, 703)) * C, z - (q + 0.3 + 0.4 * hash2(c, q, 704)) * C) + 2.4 * (vnoise(x / 2.6, z / 2.6, 705) - 0.5); h += 0.8 * R * smooth(R, 0.55 * R, o); } }
   let level = -1e9;
   for (const [ls, ld, R, under] of PASS.lakes) {
-    const a = Math.atan2(d - ld, s - ls), r = R * (1 + 0.5 * (vnoise(Math.cos(a) * 1.5 + 9, Math.sin(a) * 1.5 + ls / 100, 709) - 0.5) + 0.12 * (vnoise(x / 13, z / 13, 710) - 0.5)), o = Math.hypot(s - ls, (d - ld) * 1.25), L = passWay(ls) - under;
+    const o = Math.hypot(s - ls, (d - ld) * 1.25);
+    // (as wide as it can be at most)
+    if (o > 1.32 * R + 130) continue;
+    const a = Math.atan2(d - ld, s - ls), r = R * (1 + 0.5 * (vnoise(Math.cos(a) * 1.5 + 9, Math.sin(a) * 1.5 + ls / 100, 709) - 0.5) + 0.12 * (vnoise(x / 13, z / 13, 710) - 0.5)), L = passWay(ls) - under;
     if (o > r + 130) continue;
     // (its shore comes down to it from all sides, steep toward the mountain; and it lies in the ground, not on it: whatever is lower beside it comes up to its rim)
     h = lerp(lerp(L - 5, L + 0.7, smooth(0.35 * r, r, o)), h > L + 0.7 ? h : L + 0.7 + 0.5 * (h - L - 0.7) * smooth(r + 40, r + 130, o), smooth(r, r + 110, o)); if (o < r + 26) level = L;
