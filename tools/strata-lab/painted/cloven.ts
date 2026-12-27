@@ -25,7 +25,7 @@ const PROFILE = [[-170, 352], [-40, 338], [30, 318], [46, 304], [62, 240], [112,
   BEDS: Bed[] = (() => {
     const out: Bed[] = []; let y = 476, light = true;
     for (let i = 0; y > -176; i++) {
-      const k = h1(i * 2.7 + 1.9), q = h1(i * 5.3 + 0.7), d = y > 190 ? (light ? 6 + 24 * q ** 2 : 14 + 20 * q) : light ? 9 + 34 * q ** 1.8 : 6 + 16 * q ** 1.3, c = mix(light ? LIGHT[Math.floor(k * 5)] : DIM[Math.floor(k * 4)], light ? DIM[1] : LIGHT[4], 0.25 * h1(i * 9.1));
+      const k = h1(i * 2.7 + 1.9), q = h1(i * 5.3 + 0.7), d = y > 190 ? (light ? 6 + 24 * q ** 2 : 14 + 20 * q) : light ? 8 + 25 * q ** 1.8 : 6 + 14 * q ** 1.3, c = mix(light ? LIGHT[Math.floor(k * 5)] : DIM[Math.floor(k * 4)], light ? DIM[1] : LIGHT[4], 0.25 * h1(i * 9.1));
       out.push({ b: y, a: (y -= d), c, hard: light ? 0.55 + 0.45 * k : 0.35 * k, i }); if (h1(i * 7.7 + 4) < 0.86) light = !light;
     }
     return out;
@@ -75,6 +75,8 @@ function reach(p: Piece, k: number, b: Bed, x: number, z: number, a: number): nu
 interface Patch { q: V3[]; /** Which piece. */ k: number; /** How high it was on the whole mountain. */ y: number; up: number; /** How near its outer side is to the edge (0: at it), and how broad the ledge is (m). */ out: number; wide: number }
 const TURF = ["#a3b45c", "#8fa552", "#b9b86a"].map(hex), SNOW = hex("#f4f6fc"), SCREE = hex("#a8988c"), COOL = hex("#a59aa6"), STAIN = hex("#6d5652"), GLOOM = hex("#5a5068"),
   snowy = (p: V3) => smooth(150, 205, p[1] + 60 * (soft3(p[0] / 40, 7.7, p[2] / 40) - 0.5)),
+  /** How much snow holds on a face that looks up so far: on all but the steepest, and there rock comes through in places. */
+  white = (p: V3, up: number) => smooth(0.2, 0.42, up) * smooth(150, 230, p[1]) * smooth(0.18, 0.32, soft3(p[0] / 30, p[1] / 50 + 4, p[2] / 30)),
   /** What lies on a ledge: turf, higher up scree, then snow. */
   lies = (p: V3, up: number): V3 => {
     const w = soft3(p[0] / 13, 3.3, p[2] / 13), s = snowy(p), g = mix(TURF[0], w > 0.5 ? TURF[1] : TURF[2], Math.abs(2 * w - 1)), stony = Math.max(smooth(110, 165, p[1] + 40 * (w - 0.5)), smooth(0.8, 0.6, up));
@@ -82,7 +84,7 @@ const TURF = ["#a3b45c", "#8fa552", "#b9b86a"].map(hex), SNOW = hex("#f4f6fc"), 
   },
   /** The rock's own colour, a little cooler high up; what looks up on it carries what lies there. */
   skin = (p: V3, own: V3, up: number): V3 => {
-    const c = mix(mix(own, COOL, 0.3 * smooth(150, 330, p[1])), STAIN, 0.3 * smooth(0.55, 0.85, soft3(p[0] / 9, p[1] / 80, p[2] / 9)) * (up > 0.4 ? 0 : 1)), k = Math.max(smooth(0.35, 0.7, up), smooth(0.2, 0.42, up) * smooth(150, 230, p[1]) * smooth(0.24, 0.4, soft3(p[0] / 12, p[1] / 60 + 4, p[2] / 12)));
+    const c = mix(mix(own, COOL, 0.3 * smooth(150, 330, p[1])), STAIN, 0.3 * smooth(0.55, 0.85, soft3(p[0] / 9, p[1] / 80, p[2] / 9)) * (up > 0.4 ? 0 : 1)), k = Math.max(smooth(0.35, 0.7, up), white(p, up));
     return tone(mix(mix(c, lies(p, up), k * (p[1] > 0 ? 1 : 0.5)), GLOOM, 0.3 * smooth(-0.15, -0.8, up)), 0.9 + 0.2 * soft3(p[0] / 21, p[1] / 14, p[2] / 21));
   };
 
@@ -103,7 +105,7 @@ export const cloven: Model = (_s, P: Params) => {
       for (let i = 0; i < M; i++) {
         const j = (i + 1) % M, f = face[i], soft = (g: V3): V3 => (f[0] * g[0] + f[1] * g[1] + f[2] * g[2] > 0.5 ? norm([f[0] * 1.4 + g[0], f[1] * 1.4 + g[1], f[2] * 1.4 + g[2]]) : f), l = soft(face[(i + M - 1) % M]), r = soft(face[j]), q = [lo[i], lo[j], hi[j], hi[i]], wide = Math.hypot(q[3][0] - q[0][0], q[3][2] - q[0][2]);
         if (Math.hypot(...sub(q[0], q[1])) < 0.05 && Math.hypot(...sub(q[3], q[2])) < 0.05) continue;
-        const flat = !b && f[1] > 0.62, block = b ? Math.floor(i / 2.2 + b.i * 0.41) : 0, own = b ? 0.88 + 0.24 * h1(block * 3.1 + b.i * 1.9 + k) : 1, split = (e: number) => (b && e % 3 === 0 && Math.floor((i - 1) / 2.2 + b.i * 0.41) !== block ? 0.76 : 1), c = (w: V3) => (b ? tone(skin(w, b.c, f[1]), own) : flat ? tone(lies(w, f[1]), 0.92 + 0.16 * soft3(w[0] / 9, 5.5, w[2] / 9)) : skin(w, DIM[(k + i) % 4], f[1])), v = q.map((w, e) => rock.v(w, tone(c(w), split(e)), e === 0 || e === 3 ? l : r, 0, b ? 0.93 : 0.98));
+        const flat = !b && f[1] > 0.62, snow = b && b.hard < 0.5 && q[0][1] > 180, block = b ? Math.floor(i / 2.2 + b.i * 0.41) : 0, own = b && !snow ? 0.88 + 0.24 * h1(block * 3.1 + b.i * 1.9 + k) : 1, split = (e: number) => (b && !snow && e % 3 === 0 && Math.floor((i - 1) / 2.2 + b.i * 0.41) !== block ? 0.76 : 1), c = (w: V3) => (b ? tone(skin(w, b.c, f[1]), own) : flat ? tone(lies(w, f[1]), 0.92 + 0.16 * soft3(w[0] / 9, 5.5, w[2] / 9)) : skin(w, DIM[(k + i) % 4], f[1])), lit = (w: V3, n: V3): V3 => { const s = b ? white(w, f[1]) : 0; return s > 0.05 ? norm([n[0], n[1] + 1.5 * s, n[2]]) : n; }, v = q.map((w, e) => rock.v(w, tone(c(w), split(e)), lit(w, e === 0 || e === 3 ? l : r), 0, b && !snow ? 0.93 : 1));
         rock.quad(v[0], v[1], v[2], v[3]);
         if (flat || (p.tier === 2 && f[1] > 0.2)) ground.push({ q, k, y: q[0][1], up: f[1], out: 0, wide });
       }
@@ -172,7 +174,7 @@ export const cloven: Model = (_s, P: Params) => {
   }
 
   // ---- who lives there: a village by the river, a few farms, a monastery on a cliff, and bridges from each piece of the foot to the next
-  const H = new Mesh("solid", true), lit = new Mesh("emissive", true), built: { x: number; z: number; r: number }[] = [], R = rng(9), WALL = ["#f3e6d0", "#ead8bc", "#e8dcc8"].map(hex), WOOD = ["#8a5f45", "#77503c", "#94694a"].map(hex), ROOF = ["#a4533a", "#8d4636", "#b0664a", "#7c5a52"].map(hex),
+  const H = new Mesh("solid", true), lit = new Mesh("emissive", true), built: { x: number; z: number; r: number }[] = [], R = rng(9), WALL = ["#f3e6d0", "#ead8bc", "#e8dcc8"].map(hex), WOOD = ["#8a5f45", "#77503c", "#94694a"].map(hex), ROOF = ["#c26a4c", "#ad5a45", "#cc8060", "#94706a"].map(hex),
     /** A house with a gable: `l` along its ridge, `w` across, walls `h` high, its ridge `peak` above them; its lower part plaster, its upper wood. It stands in the slope: its walls go down as far as the ground does. */
     house = (c: V3, az: number, l: number, w: number, h: number, peak: number, wall: V3, wood: V3 | undefined, roof: V3, deep = 7) => {
       const u: V3 = [Math.cos(az), 0, Math.sin(az)], v: V3 = [-u[2], 0, u[0]], pt = (a: number, y: number, b: number): V3 => [c[0] + u[0] * a * l * 0.5 + v[0] * b * w * 0.5, c[1] + y, c[2] + u[2] * a * l * 0.5 + v[2] * b * w * 0.5], mid = wood ? 0.45 * h : h;
@@ -200,13 +202,13 @@ export const cloven: Model = (_s, P: Params) => {
       }
       return got;
     },
-    farm = (k: number, x: number, z: number, far: number, big = 1) => { const l = (13 + 6 * R()) * big, w = (9.5 + 2 * R()) * big, g = room(k, x, z, 0.64 * l + 1, far, -1.5); if (g) house(g.p, g.az + (R() < 0.7 ? Math.PI / 2 : 0) + 0.3 * (R() - 0.5), l, w, (6 + 2.5 * R()) * big, (4.6 + 1.6 * R()) * big, WALL[Math.floor(R() * 3)], R() < 0.75 ? WOOD[Math.floor(R() * 3)] : undefined, ROOF[Math.floor(R() * 4)]); return g; };
+    farm = (k: number, x: number, z: number, far: number, big = 1) => { const l = (13 + 6 * R()) * big, w = (9.5 + 2 * R()) * big, g = room(k, x, z, 0.64 * l + 1, far, 0.5); if (g) house(g.p, g.az + (R() < 0.7 ? Math.PI / 2 : 0) + 0.3 * (R() - 0.5), l, w, (6 + 2.5 * R()) * big, (4.6 + 1.6 * R()) * big, WALL[Math.floor(R() * 3)], R() < 0.75 ? WOOD[Math.floor(R() * 3)] : undefined, ROOF[Math.floor(R() * 4)]); return g; };
   const say = (what: string, o: unknown) => P.say && console.log(what, o);
   {
     // (the middle of the village: where the river has come down on the meadow, on its right bank as one sees it)
     const m: [number, number] = [PIECES[2].x + PIECES[2].to[0] + 34, PIECES[2].z + PIECES[2].to[2] + 62], c = room(2, m[0], m[1], 11, 60);
-    if (c) { house(c.p, 0.12, 24, 12, 11, 9, WALL[0], undefined, ROOF[1]); const t = c.p[0] - 16, y = at(2, t, c.p[2])?.y ?? c.p[1]; tower([t, y, c.p[2]], Math.PI / 4 + 0.12, 8, 25, 15, WALL[0], ROOF[1]); for (let i = 0; i < 19; i++) farm(2, c.p[0], c.p[2], 105); }
-    for (let i = 0; i < 6; i++) farm(1, PIECES[1].x + PIECES[1].to[0] + 20, PIECES[1].z + PIECES[1].to[2] + 50, 80);
+    if (c) { house(c.p, 0.12, 24, 12, 11, 9, WALL[0], undefined, ROOF[1]); const t = c.p[0] - 16, y = at(2, t, c.p[2])?.y ?? c.p[1]; tower([t, y, c.p[2]], Math.PI / 4 + 0.12, 8, 25, 15, WALL[0], ROOF[1]); for (let i = 0; i < 16; i++) farm(2, c.p[0], c.p[2], 105); }
+    for (const [x, z, n] of [[42, 62, 3], [-46, 52, 1], [10, -30, 2]]) for (let i = 0; i < n; i++) farm(1, PIECES[1].x + PIECES[1].to[0] + x, PIECES[1].z + PIECES[1].to[2] + z, 50);
     for (let i = 0; i < 4; i++) farm(3, PIECES[3].x + PIECES[3].to[0] - 10, PIECES[3].z + PIECES[3].to[2] + 40, 90);
     for (let i = 0; i < 3; i++) farm(0, PIECES[0].x + PIECES[0].to[0] + 10, PIECES[0].z + PIECES[0].to[2] + 40, 90);
     // (the monastery: on the front edge of the right shoulder, against the sky)
@@ -229,11 +231,11 @@ export const cloven: Model = (_s, P: Params) => {
   const T = new Mesh("solid", true), Q = rng(21), DARK = ["#4a6c42", "#3f6040", "#587848", "#44664c"].map(hex); let trees = 0;
   for (const g of ground) {
     if (g.y > 172 || g.up < 0.8 || g.wide < 6) continue;
-    const [a, b, c, d] = g.q, area = 0.5 * Math.hypot(...cross(sub(c, a), sub(d, b))), x0 = (a[0] + c[0]) / 2, z0 = (a[2] + c[2]) / 2, wood = smooth(0.44, 0.6, soft3(x0 / 46 + 3, g.k * 3.3, z0 / 46)), thick = (0.0011 + 0.021 * wood) * smooth(172, 118, g.y) * (fine ? 1 : 0.3), n = Math.floor(area * thick + Q());
+    const [a, b, c, d] = g.q, area = 0.5 * Math.hypot(...cross(sub(c, a), sub(d, b))), x0 = (a[0] + c[0]) / 2, z0 = (a[2] + c[2]) / 2, narrow = g.wide < 26, wood = narrow ? smooth(0.5, 0.62, soft3(x0 / 24 + 3, g.k * 3.3 + g.y / 9, z0 / 24)) : smooth(0.44, 0.6, soft3(x0 / 46 + 3, g.k * 3.3, z0 / 46)), thick = ((narrow ? 0.0004 : 0.001) + (narrow ? 0.034 : 0.021) * wood) * smooth(172, 118, g.y) * (fine ? 1 : 0.3), n = Math.floor(area * thick + Q());
     for (let i = 0; i < n; i++) {
       const v = lerp(Math.min(0.45, 4 / g.wide), 0.94, Q()), u = Q(), p = u > v ? mix(a, mix(b, c, v / u), u) : mix(a, mix(d, c, u / v), v), y = p[1];
       if (built.some((q) => Math.hypot(q.x - p[0], q.z - p[2]) < q.r + 4) || wet.some(([s, t]) => Math.hypot(s - p[0], t - p[2]) < 9)) continue;
-      const h = (10 + 9 * Q()) * (0.75 + 0.25 * wood) * smooth(230, 100, g.y), r = h * (0.17 + 0.05 * Q()); if ([[r, 0], [-r, 0], [0, r], [0, -r]].some(([X, Z]) => (at(g.k, p[0] + X, p[2] + Z)?.y ?? -1e9) < y - 3)) continue;
+      const h = (8 + 12 * Q() ** 1.4) * (0.75 + 0.25 * wood) * smooth(230, 100, g.y), r = h * (0.17 + 0.05 * Q()); if ([[r, 0], [-r, 0], [0, r], [0, -r]].some(([X, Z]) => (at(g.k, p[0] + X, p[2] + Z)?.y ?? -1e9) < y - 3)) continue;
       const t = tone(DARK[Math.floor(Q() * 4)], 0.85 + 0.35 * Q()), w = Q() * TAU, sides = fine ? 5 : 4; trees++;
       // (two skirts and a tip, one over the other: from here a spruce is no more; the lower one's hem goes into the ground)
       for (const [y0, y1, q, k] of fine ? [[-0.05, 0.62, 1, 0.82], [0.36, 1, 0.7, 1.12]] : [[-0.05, 1, 0.95, 1]]) for (let e = 0; e < sides; e++) { const s0 = w + (e / sides) * TAU, s1 = w + ((e + 1) / sides) * TAU, m = (s0 + s1) / 2, P0: V3 = [p[0] + Math.cos(s0) * r * q, y + h * y0, p[2] + Math.sin(s0) * r * q], P1: V3 = [p[0] + Math.cos(s1) * r * q, y + h * y0, p[2] + Math.sin(s1) * r * q], o: V3 = norm([Math.cos(m), 0.45, Math.sin(m)]), v0 = T.v(P0, tone(t, 0.72 * k), o), v1 = T.v(P1, tone(t, 0.72 * k), o), v2 = T.v([p[0], y + h * y1, p[2]], tone(t, 1.15 * k), o); T.tri(v0, v2, v1); }
@@ -243,12 +245,19 @@ export const cloven: Model = (_s, P: Params) => {
 
   // ---- the small pieces that came off with the great ones and hang in the cracks between them
   const S = new Mesh("solid", true);
-  for (const [i, [x, y, z, r]] of ([[-8, 22, 300, 9], [2, -34, 330, 14], [-22, 66, 322, 5], [-14, 268, 120, 10], [6, 330, 120, 6], [-2, 372, 100, 8], [-176, 330, 90, 11], [-150, 392, 60, 6], [168, 372, 90, 9], [214, 330, 60, 5], [118, 452, 40, 7], [-262, 118, 150, 12], [-316, 92, 130, 6], [330, 118, 130, 10], [372, 60, 150, 6], [-392, -30, 120, 12], [432, -60, 130, 9]] as const).entries()) {
-    // (a broken block: some beds thick, seven corners, no two sides alike, lying askew)
-    const h = (q: number) => h1(i * 7.7 + q * 3.1), n = fine ? 7 : 5, slope = 0.5 * (h(6) - 0.5), ring = (e: number, up: number, wide: number): V3[] => Array.from({ length: n }, (_, k) => { const a = ((k + 0.5 * h(k + 20)) / n) * TAU + h(1) * 6, q = r * wide * (0.72 + 0.5 * h(k + 40)) * (0.88 + 0.24 * h(k * 3 + e * 11 + 60)), X = Math.cos(a) * q * (1.25 - 0.4 * h(2)), Z = Math.sin(a) * q; return [x + X, y + r * up + slope * X, z + Z]; }),
-      rows = [ring(0, 0.5, 0.62), ring(1, 0.34, 0.95), ring(2, -0.12, 1), ring(3, -0.2, 0.86), ring(4, -0.62, 0.9), ring(5, -1.05 - 0.3 * h(3), 0.42)], b0 = Math.floor(40 * h(4)), mid = (l: V3[]): V3 => [l.reduce((t, q) => t + q[0], 0) / n, l.reduce((t, q) => t + q[1], 0) / n, l.reduce((t, q) => t + q[2], 0) / n];
-    rows.slice(1).forEach((l, e) => l.forEach((p, k) => { const q = (k + 1) % n, u = rows[e], m = mid(l); facet(S, [u[k], u[q], l[q], p], [p[0] - m[0], e ? -0.1 * e : 1, p[2] - m[2]], (w) => (e ? skin([w[0], w[1] * 0.72, w[2]], BEDS[(b0 + e) % BEDS.length].c, 0) : lies([w[0], w[1] * 0.72, w[2]], 0.9))); }));
-    const t = mid(rows[0]), d = mid(rows[5]); rows[0].forEach((p, k) => facet(S, [p, rows[0][(k + 1) % n], [t[0], t[1] + 0.08 * r, t[2]]], [0, 1, 0], (w) => lies([w[0], w[1] * 0.72, w[2]], 1))); rows[5].forEach((p, k) => facet(S, [p, rows[5][(k + 1) % n], d], [0, -1, 0], tone(DIM[1], 0.7)));
+  /** A broken block: some beds of rock, longer one way, fallen askew; a few splinters by it. */
+  const shard = (i: number, x: number, y: number, z: number, r: number) => {
+    const h = (q: number) => h1(i * 7.7 + q * 3.1 + 0.3), n = fine && r > 4 ? 7 : 5, az = TAU * h(1), over = (0.25 + 0.65 * h(2)) * (h(3) < 0.5 ? -1 : 1), long = 1.15 + 0.5 * h(4), tall = 0.55 + 0.5 * h(5), foot = 0.45 + 0.35 * h(6),
+      turn = (a: number, u: number, c: number): V3 => { const X = a * Math.cos(over) - u * Math.sin(over), Y = a * Math.sin(over) + u * Math.cos(over); return [x + r * (X * Math.cos(az) - c * Math.sin(az)), y + r * Y, z + r * (X * Math.sin(az) + c * Math.cos(az))]; },
+      ring = (e: number, u: number, w: number): V3[] => Array.from({ length: n }, (_, k) => { const a = ((k + 0.6 * h(k + 20)) / n) * TAU, q = w * (0.7 + 0.45 * h(k + 40)) * (0.86 + 0.28 * h(k * 3 + e * 11 + 60)); return turn(Math.cos(a) * q * long, tall * (u + 0.22 * (h(k * 5 + 90) - 0.5)), Math.sin(a) * q / long); }),
+      rows = [ring(0, 1, 0.8), ring(1, 0.35, 1), ring(2, 0.3, 0.9), ring(3, -0.35, lerp(0.95, foot, 0.35)), ring(4, -0.4, lerp(0.85, foot, 0.4)), ring(5, -1, foot)], b0 = Math.floor(40 * h(7)), mid = (l: V3[]): V3 => [0, 1, 2].map((q) => l.reduce((t, p) => t + p[q], 0) / n) as V3, was = (w: V3): V3 => [w[0], w[1] * 0.72, w[2]], c = mid(rows[2]), t = mid(rows[0]), d = mid(rows[5]),
+      side = (q: V3[], own: V3) => { const m = mix(mix(q[0], q[1], 0.5), q[2], 0.4), o = sub(m, c), f = norm(cross(sub(q[1], q[0]), sub(q[2], q[0]))), up = f[1] * (f[0] * o[0] + f[1] * o[1] + f[2] * o[2] < 0 ? -1 : 1); facet(S, q, o, (w) => (up > 0.6 ? lies(was(w), up) : skin(was(w), own, Math.min(up, 0.2)))); };
+    rows.slice(1).forEach((l, e) => l.forEach((p, k) => { const q = (k + 1) % n; side([rows[e][k], rows[e][q], l[q], p], BEDS[(b0 + (e >> 1)) % BEDS.length].c); }));
+    for (let k = 0; k < n; k++) side([rows[0][k], rows[0][(k + 1) % n], t], BEDS[b0 % BEDS.length].c), side([rows[5][k], rows[5][(k + 1) % n], d], DIM[1]);
+  };
+  // (where the cracks are, a great one and what broke off it)
+  for (const [i, [x, y, z, r, more]] of ([[4, -30, 322, 13, 2], [-14, 262, 112, 11, 3], [22, 372, 96, 8, 2], [-168, 322, 92, 10, 2], [176, 372, 86, 9, 1], [-272, 116, 146, 14, 2], [338, 112, 128, 12, 3], [-398, -34, 118, 10, 1], [430, -58, 128, 11, 2]] as const).entries()) {
+    shard(i, x, y, z, r); for (let q = 0; q < more; q++) { const h = (e: number) => h1(i * 5.3 + q * 13.7 + e * 2.9), a = TAU * h(1), d = r * (1.7 + 1.2 * h(2)); shard(i * 9 + q + 20, x + Math.cos(a) * d, y + (h(3) - 0.6) * 2.4 * r, z + Math.sin(a) * d * 0.6, r * (0.2 + 0.3 * h(4))); }
   }
   return [rock.done(), S.done(), T.done(), H.done(), lit.done(), running(runs)] satisfies MeshData[];
 };
