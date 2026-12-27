@@ -1,0 +1,3 @@
+// Whoever is steered (steer/mover.ts), as a bare figure: --part=0 walk, 1 run, 2 set off, walk, run, stop, 3 leaps.
+const PART = Number(window.PART ?? 0), m = new Mover(), me = new Bare(S, 1, "#c4603d", "#a04c30"), D = 1 / 60, WISH = [() => ({ v: 1.35, yaw: 0 }), () => ({ v: 3.4, yaw: 0 }), (t) => ({ v: t < 1 ? 0 : t < 4 ? 1.35 : t < 7 ? 3.4 : 0, yaw: 0 }), (t) => ({ v: 3.2, yaw: 0 })][PART]; let t = 0, z = 0; S.remove(grid); S.add(new THREE.GridHelper(200, 200, "#8a9a7a", "#a9b59a"));
+return (t0) => { while (t < t0 - 1e-6) { if (PART === 3 && Math.abs(t - 2) < D / 2) m.leap(); m.step(D, WISH(t)); t += D; } const o = m.pose(); me.show(o); z = -m.z; look([8, 1.15, z], [0, 0.95, z], 17); };

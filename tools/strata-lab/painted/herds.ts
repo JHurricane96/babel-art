@@ -8,9 +8,10 @@ import { Band, Cast, type Seen } from "./beasts";
 import { Herd } from "./herd";
 import type { Moment } from "./herd";
 import { PEOPLE, type Poses } from "./poses";
+import { DEEP, lies, stands } from "./shallows";
 
 /** How much larger than life each is drawn (the owner: small animals must be seen; trees here are smaller than life, too). */
-const LARGE: Record<string, number> = { bison: 1.2, pronghorn: 1.55, gazelle: 1.6, wildebeest: 1.35, zebra: 1.35, stag: 1.45, hind: 1.4, caribou: 1.4, ibex: 1.6, camel: 1.2, "camel-rider": 1.2, "camel-rider-2": 1.2, "camel-pack": 1.2, "camel-pack-pale": 1.2, "camel-pack-dark": 1.2, "folk-leader": 1.2, dogteam: 1.15, "folk-hauler": 1.2, oryx: 1.4, muskox: 1.3, fox: 1.8, hare: 2.1, boar: 1.35, piglet: 1.6, heron: 1.6, seal: 1.3, "seal-pale": 1.3, flamingo: 1.6, sheep: 1.35, "sheep-brown": 1.35, goat: 1.35, "goat-tawny": 1.35, cow: 1.15, "cow-pied": 1.15, donkey: 1.2, "donkey-pack": 1.2, hen: 1.9, "hen-pale": 1.9, cock: 1.9, elephant: 1.1, giraffe: 1.05, bear: 1.45, "bear-white": 1.45, "bear-white-cub": 1.45, wolf: 1.7, "horse-bay": 1.35, "horse-dun": 1.35, "horse-grey": 1.35, "horse-black": 1.35, walker: 1.12 };
+const LARGE: Record<string, number> = { buffalo: 1.3, "buffalo-egret": 1.3, egret: 1.5, bison: 1.2, pronghorn: 1.55, gazelle: 1.6, wildebeest: 1.35, zebra: 1.35, stag: 1.45, hind: 1.4, caribou: 1.4, ibex: 1.6, camel: 1.2, "camel-rider": 1.2, "camel-rider-2": 1.2, "camel-pack": 1.2, "camel-pack-pale": 1.2, "camel-pack-dark": 1.2, "folk-leader": 1.2, dogteam: 1.15, "folk-hauler": 1.2, oryx: 1.4, muskox: 1.3, fox: 1.8, hare: 2.1, boar: 1.35, piglet: 1.6, heron: 1.6, seal: 1.3, "seal-pale": 1.3, flamingo: 1.6, sheep: 1.35, "sheep-brown": 1.35, goat: 1.35, "goat-tawny": 1.35, cow: 1.15, "cow-pied": 1.15, donkey: 1.2, "donkey-pack": 1.2, hen: 1.9, "hen-pale": 1.9, cock: 1.9, elephant: 1.1, giraffe: 1.05, bear: 1.45, "bear-white": 1.45, "bear-white-cub": 1.45, wolf: 1.7, "horse-bay": 1.35, "horse-dun": 1.35, "horse-grey": 1.35, "horse-black": 1.35, walker: 1.12 };
 const large = (kind0: string, kind = kind0.replace("-lying", "")) => LARGE[kind] ?? LARGE[kind.replace(/\d+$/, "")] ?? 1.3;
 /** A herd: kinds and how many of each, and how close they keep (m, for the first). */
 /** Where the waders by the water are flamingos as often as herons. */
@@ -20,6 +21,10 @@ export const HOT = new Set<number>([ZONE.SAVANNA, ZONE.DESERT, ZONE.MEDITERRANEA
 export type Group = [string, number, number][];
 const HERONS: Group = [["heron", 1, 3]],
   FLAMINGOS: Group = [["flamingo", 9, 26]],
+  /** In the flooded forest: white egrets in the shallows, and buffalo to their bellies in the water, now and then with an egret on its back. */
+  EGRETS: Group = [["egret", 2, 6]],
+  BUFFALO: Group = [["buffalo", 2, 4], ["buffalo-egret", 1, 1]],
+  BATHING: Group = [["buffalo-lying", 2, 4], ["buffalo", 1, 2]],
   ELEPHANTS: Group = [["elephant", 4, 10]],
   GIRAFFES: Group = [["giraffe", 2, 6]],
   // (each coat a kind of its own, so that no two stand together the same)
@@ -32,6 +37,9 @@ const HERONS: Group = [["heron", 1, 3]],
   HAULER: Group = [["folk-hauler", 1, 1]],
   /** Laden camels in single file over a crest, somebody on foot before them, a rider first and one last (`caravan`). How many of each is for that to say. */
   CARAVAN: Group = [["camel-rider", 1, 1], ["folk-leader", 1, 1], ["camel-pack", 1, 1], ["camel-pack-pale", 1, 1], ["camel-pack-dark", 1, 1], ["camel-rider-2", 1, 1]],
+  /** Somebody who poles a flat boat over the water of the flooded forest, each by itself (`rowing`). */
+  BOAT: Group = [["folk-poler", 1, 1]],
+  BOAT2: Group = [["folk-poler-2", 1, 1]],
   BY: Record<string, Group[]> = {
     caribou: [[["caribou", 14, 30]], [["caribou", 14, 30]], [["fox", 1, 1]], [["hare", 2, 5]], WOLVES, BEAR],
     ice: [[["seal", 3, 6], ["seal-pale", 2, 4]], [["caribou", 14, 30]], [["seal", 2, 4], ["seal-pale", 2, 5]], [["hare", 2, 5]], WOLVES, [["bear-white", 1, 1], ["bear-white-cub", 1, 2]], [["muskox", 5, 12]], DOGTEAM, HAULER],
@@ -53,6 +61,13 @@ const HERONS: Group = [["heron", 1, 3]],
     paddy: [[["cow", 2, 4], ["cow-pied", 1, 2]], [["heron", 3, 7]], [["cow-pied", 2, 5]]],
     ash: [[["ibex", 4, 9]], [["wolf", 3, 6]], [["ibex", 5, 11]]],
     white: [[["camel", 5, 11]], [["gazelle", 6, 14]], [["horse-grey", 4, 9]]],
+    coast: [[["sheep", 6, 14]], [["hare", 2, 5]], [["sheep", 4, 9]]],
+    tide: [[["seal", 3, 6], ["seal-pale", 2, 4]], HERONS],
+    fjord: [[["goat", 4, 9]], [["goat-tawny", 3, 7]], [["stag", 1, 1], ["hind", 3, 6]]],
+    canyon: [[["ibex", 5, 12]], ...HORSES],
+    moor: [[["stag", 1, 1], ["hind", 3, 7]], [["cow", 3, 6]], HERONS, [["hare", 2, 4]], [["stag", 1, 2]]],
+    // (herons come wherever a bank is, whatever else there is)
+    flood: [BOAT, BOAT2, BOAT, BOAT2, HERONS],
     mustangs: [...HORSES, ...HORSES, [["ibex", 5, 12]]],
   },
   /** By biome, or by its climate; "": none. */
@@ -60,12 +75,13 @@ const HERONS: Group = [["heron", 1, 3]],
     "Bog": "caribou", "Pine and lichen woodland": "caribou", "Fen and reedbed": "deer", "River meadow": "meadow", "Heath and moor": "meadow", "Limestone grassland": "meadow", "Bracken and bluebell glades": "meadow", "Sea cliffs and coastal grass": "ibex", "Prairie": "prairie", "Dense scrub": "ibex", "Bare limestone and herbs": "ibex", "Oleander gully": "ibex", "Steppe in flower": "sage",
     "Grass steppe": "bison", "Sagebrush": "sage", "Salt steppe": "gazelle", "Silt bluffs and ravines": "sage", "Riverside poplars": "bison", "Dune sea": "camel", "Rocky desert": "ibex", "Gravel plain": "dry", "Slickrock canyons": "ibex", "Badlands": "ibex", "Salt pan": "",
     "Dry wash with acacias": "dry", "Oasis": "camel",
-    "Sand dunes": "dunes", "Red rock towers": "mustangs", "Mirror flats": "white", "Golden plains": "savanna", "Jungle towers": "monsoon", "Rice terraces": "paddy", "Fire land": "ash", "Blue ice": "ice", "Poppy hills": "meadow", "Lavender hills": "meadow", "Mustard hills": "meadow", "Green hills": "meadow", "Giant forest": "boreal", "Red maple lakes": "deer", "High peaks": "alpine", "Gallery forest": "", "Ice sheet": "", "Frozen coast": "",
+    "Sand dunes": "dunes", "Red rock towers": "mustangs", "Mirror flats": "white", "Golden plains": "savanna", "Jungle towers": "monsoon", "Rice terraces": "paddy", "Fire land": "ash", "Blue ice": "ice", "Poppy hills": "meadow", "Lavender hills": "meadow", "Mustard hills": "meadow", "Green hills": "meadow", "Giant forest": "boreal", "Red maple lakes": "deer", "High peaks": "alpine", "High meadows": "alpine", "Cavern woods": "deer", "Glowing caves": "", "Sea cliffs": "coast", "Tidal sand": "tide", "Fjord": "fjord", "Great canyon": "canyon", "Canyon gardens": "", "Misty moor": "moor", "Flooded forest": "flood", "Water meadows": "flood", "Floating islands": "coast", "Cloud valley": "", "Gallery forest": "", "Ice sheet": "", "Frozen coast": "",
   },
   ZONES: Partial<Record<number, string>> = { [ZONE.TUNDRA]: "caribou", [ZONE.BOREAL]: "boreal", [ZONE.ALPINE]: "alpine", [ZONE.OCEANIC]: "deer", [ZONE.CONTINENTAL]: "deer", [ZONE.MEDITERRANEAN]: "deer", [ZONE.SAVANNA]: "savanna", [ZONE.MONSOON]: "monsoon", [ZONE.RAINFOREST]: "jungle", [ZONE.ICE]: "" };
 /** Those that go by, and do not stand about; and who comes in their place where one of them was met but now, or finds no way. */
-const GOERS = new Set<Group>([CARAVAN, DOGTEAM, HAULER]),
-  INSTEAD = (g: Group): Group => (g === CARAVAN ? [["oryx", 5, 11]] : [["seal", 3, 6], ["seal-pale", 2, 4]]);
+const GOERS = new Set<Group>([CARAVAN, DOGTEAM, HAULER, BOAT, BOAT2]),
+  BOATS = new Set<Group>([BOAT, BOAT2]),
+  INSTEAD = (g: Group): Group => (BOATS.has(g) ? HERONS : g === CARAVAN ? [["oryx", 5, 11]] : [["seal", 3, 6], ["seal-pale", 2, 4]]);
 export const groupsOf = (biome: number): Group[] => BY[WHO[BIOMES[biome]?.name ?? ""] ?? ZONES[BIOMES[biome]?.zone ?? -1] ?? ""] ?? [];
 
 /** The herds a kind of animal comes in, and the countries they live in. */
@@ -77,10 +93,14 @@ export function herdsOf(kind: string): { group?: Group; biomes: number[] } {
 export interface Ground {
   origin: { x: number; z: number };
   height: (x: number, z: number) => number;
+  /** How deep the water is there (m; `height` tells its surface). */
+  deep: (x: number, z: number) => number;
   /** The biome there (255: water, or too far off to say). */
   kind: (x: number, z: number) => number;
   /** Whether there is only a film of water, that one walks through. */
   film: (x: number, z: number) => boolean;
+  /** Whether that is in a rice field's water. */
+  field: (x: number, z: number) => boolean;
   /** The level (m) of the film that somebody at a place is mirrored in, for us: where they stand, or on the way from there to us. */
   pool: (x: number, z: number) => number | undefined;
   /** Whether there is any round about. */
@@ -90,7 +110,11 @@ export interface Ground {
   crowns: (x: number, z: number, r: number) => number;
   /** How high one treads there, which on a bridge is not the ground; and how far to the side of the way people may go at a place along it (0: not at all). */
   tread: (x: number, z: number) => number;
-  narrow: (s: number) => number;
+  narrow: (s: number, side: number) => number;
+  /** Whether there are only stones to leap on at a place along the way: nobody but the party goes there. */
+  leaps: (s: number) => boolean;
+  /** Whether a place lies beyond the edge of a floating island, where the land still tells its height for some metres (../vista/aloft.ts, LEDGE): nobody stands there. */
+  ledge: (x: number, z: number) => boolean;
   /** What is built here just now, and who is about there. */
   homes: () => { x: number; z: number; folk: { kind: string; x: number; z: number; fx: number; fz: number }[]; flocks: { group: Group; x: number; z: number; ux: number; uz: number; along: number; across: number }[] }[];
 }
@@ -114,35 +138,72 @@ interface Company {
   live(now: number): void;
   run?(dx: number, dz: number, now: number): boolean;
 }
-/** Someone who goes along the way, toward us or on before us, at the edge of the path. */
+const smooth = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** Someone who goes along the way, toward us or on before us, at the edge of the path. Before a bridge, or wherever else there is no room for two beside each other, they wait at the side until the three who walk before us are over it (`tight`, `stop`): they went right
+ * through each other there. (The owner, 2026-12-27.) */
 class Wayfarer implements Company {
   animals: Company["animals"];
   home = { x: 0, z: 0 };
-  s = 0;
-  constructor(private at: (s: number) => [number, number], private s0: number, private t0: number, private v: number, private stride: number, side0: number, size: number, phase: number, narrow: (s: number) => number) {
-    const end = this.home,
-      place = (s: number): [number, number, number, number] => {
-        // (the way's corners are cut: nobody turns on the spot)
-        const [ax, az] = at(s - 2.5),
-          [bx, bz] = at(s + 2.5),
-          [cx, cz] = at(s),
-          l = Math.hypot(bx - ax, bz - az) || 1,
-          dx = (bx - ax) / l,
-          dz = (bz - az) / l,
-          // (one behind the other over a bridge)
-          side = side0 * narrow(s);
-        return [(ax + bx + 2 * cx) / 4 + dz * side, (az + bz + 2 * cz) / 4 - dx * side, dx * Math.sign(v), dz * Math.sign(v)];
-      };
-    this.animals = [{ size, end, at: (t) => {
-      const [x, z, dx, dz] = place(s0 + v * (t - t0));
-      return { x, z, dx, dz, v: Math.abs(v), clip: 0, u: phase + (Math.abs(v) * (t - t0)) / (stride * size) };
+  /** How much of their speed they have now (0: they stand); how far through the walk; until when it is reckoned. */
+  private k = 1;
+  private u: number;
+  /** Where they are to stand (m of the way), if they are to; and when that is asked again. */
+  stop?: number;
+  asked = -1e9;
+  constructor(private at: (s: number) => [number, number], public s: number, private now: number, readonly v: number, private stride: number, readonly side: number, private size: number, phase: number, private narrow: (s: number, side: number) => number, /** How far behind the first of them (m). */ readonly back = 0) {
+    const place = (s: number): [number, number, number, number] => {
+      // (the way's corners are cut: nobody turns on the spot)
+      const [ax, az] = at(s - 2.5),
+        [bx, bz] = at(s + 2.5),
+        [cx, cz] = at(s),
+        l = Math.hypot(bx - ax, bz - az) || 1,
+        dx = (bx - ax) / l,
+        dz = (bz - az) / l,
+        // (one behind the other over a bridge)
+        off = side * narrow(s, Math.sign(side));
+      return [(ax + bx + 2 * cx) / 4 + dz * off, (az + bz + 2 * cz) / 4 - dx * off, dx * Math.sign(v), dz * Math.sign(v)];
+    };
+    this.u = phase;
+    this.animals = [{ size, end: this.home, at: (t) => {
+      const on = v * this.k * (t - this.now), [x, z, dx, dz] = place(this.s + on), k = this.k;
+      // (they stand as people do who look out, and go over into the walk and out of it)
+      return { x, z, dx, dz, v: Math.abs(v) * k, clip: 0, u: this.u + Math.abs(on) / (stride * size), to: k < 1 ? [2, t / 6 + phase, 1 - smooth(0, 0.7, k)] : undefined };
     } }];
-    this.live(t0);
+    this.live(now);
   }
   live(now: number) {
-    this.s = this.s0 + this.v * (now - this.t0);
+    const dt = now - this.now, V = Math.abs(this.v), left = this.stop === undefined ? 1e9 : (this.stop - this.s) * Math.sign(this.v),
+      // (as fast as one may go who comes to a stand there without a jerk)
+      most = left <= 0 ? 0 : Math.min(1, Math.sqrt(1.2 * left) / V);
+    this.k = dt > 0 ? Math.max(this.k - 1.6 * dt, Math.min(most, this.k + 0.7 * dt)) : this.k;
+    this.s += this.v * this.k * dt; this.u += (V * this.k * dt) / (this.stride * this.size); this.now = now;
     [this.home.x, this.home.z] = this.at(this.s);
   }
+  /** Is there no room for two at a place of the way? */
+  private tight(s: number) { return this.narrow(s, Math.sign(this.side)) < 0.55; }
+  /** Whether to wait, and where. `from`, `to`: where the three are on the way, the last and the first of them. Whoever steps onto a bridge is off it before the three can be there, however fast these go from now on. */
+  heed(from: number, to: number) {
+    const d = Math.sign(this.v), V = Math.abs(this.v), FAST = 8.5;
+    this.stop = undefined;
+    if (this.tight(this.s) || (d < 0 ? from > this.s : from > this.s + 6)) return;
+    let a = 2; while (a <= 44 && !this.tight(this.s + d * a)) a += 2;
+    if (a > 44) return;
+    let b = a; for (let free = 0; b < a + 260 && free < 6; b += 2) free = this.tight(this.s + d * b) ? 0 : free + 2;
+    const near = this.s + d * a, far = this.s + d * b, over = b / V + 2;
+    if ((far - to) / FAST > over) return;
+    // (at the side, where there is room: the nearest such place before it)
+    let best = near - d * 2, most = -1;
+    for (let q = 2; q <= 32; q += 2) { const k = this.narrow(near - d * q, Math.sign(this.side)); if (k > most + 0.02) (most = k), (best = near - d * q); if (k > 0.95) break; }
+    this.stop = best - d * this.back;
+  }
+}
+/** One of the party that walks before us (party.ts), who go where the walk itself has them. */
+export interface Mate { kind: string; size: number; at(t: number): Moment }
+class Member implements Company {
+  animals: Company["animals"];
+  home = { x: 0, z: 0 };
+  constructor(o: Mate, size: number, now: number) { (this.animals = [{ size, end: this.home, at: o.at }]), this.live(now); }
+  live(now: number) { const m = this.animals[0].at(now); (this.home.x = m.x), (this.home.z = m.z); }
 }
 /** A line over the land, and how far along it each point lies (m). */
 interface Track {
@@ -186,7 +247,7 @@ class File implements Company {
   }
 }
 /** Beasts that lie at rest, two or three steps apart, chewing, each at its own time; they stay when somebody comes by. */
-class Resting implements Company {
+export class Resting implements Company {
   animals: Company["animals"];
   constructor(public home: { x: number; z: number }, seed: number, n: number, size: number, apart: number, free: (x: number, z: number) => boolean) {
     const R = (i: number) => hash2(seed, i, 829),
@@ -270,12 +331,25 @@ export class Herds {
   /** Whether an animal can stand there: dry, not steep, no tree. */
   free = (x: number, z: number) => {
     const { height, kind, crowns } = this.g;
-    if (kind(x, z) === 255 && !this.g.film(x, z)) return false;
+    if ((kind(x, z) === 255 && !this.g.film(x, z)) || this.g.ledge(x, z)) return false;
     const h = height(x, z),
       sx = height(x + 2, z) - height(x - 2, z),
       sz = height(x, z + 2) - height(x, z - 2);
     return sx * sx + sz * sz < 3.4 && h > 0.5 && !crowns(x, z, 2.2);
   };
+  /** Whether a place is a rock that stands by itself, with a drop on every side: no herd gets there. (Sixteen horses grazed on the one in the canyon that a rope bridge leads to, 2026-12-25.) */
+  private aloft = (x: number, z: number) => {
+    const h = this.g.height(x, z);
+    return Array.from({ length: 12 }, (_, k) => k * 0.5236).every((a) => [30, 45, 60, 75, 95, 120].some((r) => this.g.height(x + r * Math.cos(a), z + r * Math.sin(a)) < h - 20));
+  };
+  /** Whether somebody can stand there and all about it within `r` metres is ground, no more than a step lower or higher: not at the edge of a cliff, nor over it. (Three stood on a cliff path and looked out, the third over the edge and
+   * laid flat along the rock, 2026-12-25; and four over the sea of cloud.) */
+  private firm = (x: number, z: number, r: number) => {
+    const h = this.g.height(x, z);
+    return !this.g.ledge(x, z) && [r / 2, r].every((d) => Array.from({ length: 8 }, (_, k) => k * 0.785).every((a) => Math.abs(this.g.height(x + d * Math.cos(a), z + d * Math.sin(a)) - h) < 0.35 + 0.75 * d));
+  };
+  /** Whether there is no rice field's water within `r` metres: whoever looks out over the fields stands on a bank. (Four stood in the middle of one beside the road's new dry bank, 2026-12-25.) */
+  private dry = (x: number, z: number, r: number) => !this.g.field(x, z) && [0.5 * r, r].every((d) => Array.from({ length: 8 }, (_, k) => k * 0.785).every((a) => !this.g.field(x + d * Math.cos(a), z + d * Math.sin(a))));
   /** Where a wader stands: dry, with water within a few steps. */
   private shore = (x: number, z: number) => {
     const { kind, height } = this.g;
@@ -287,6 +361,8 @@ export class Herds {
     }
     return false;
   };
+  /** Egrets: on the bank or in the shallows. */
+  private wades = (x: number, z: number) => this.shore(x, z) || (this.shoal(x, z) && this.g.deep(x, z) < 0.6);
   /** Where flamingos stand: in the shallows, a few steps from the bank. */
   private shoal = (x: number, z: number) => {
     const { kind, height } = this.g;
@@ -298,6 +374,13 @@ export class Herds {
     }
     return false;
   };
+  private water = { wet: (x: number, z: number) => this.g.kind(x, z) === 255, deep: (x: number, z: number) => this.g.deep(x, z) };
+  /** Where a buffalo stands, and where it lies (shallows.ts). */
+  private ford = (x: number, z: number) => stands(this.water, x, z) && !this.g.crowns(x, z, 3);
+  private bath = (x: number, z: number) => lies(this.water, x, z) && !this.g.crowns(x, z, 3);
+  /** (Its feet are on the bed; where that lies a little deeper it stands higher than its feet.) */
+  private belly = (x: number, z: number) => this.g.height(x, z) - (this.g.kind(x, z) === 255 ? Math.min(DEEP.stands, this.g.deep(x, z)) : 0);
+  private couch = (x: number, z: number) => this.g.height(x, z) - (this.g.kind(x, z) === 255 ? Math.min(DEEP.lies, this.g.deep(x, z)) : 0);
   /** (In the water they stand a little under it.) */
   private sunk = (x: number, z: number) => this.g.height(x, z) - (this.g.kind(x, z) === 255 ? 0.16 : 0);
   /** Have a kind made ready. */
@@ -308,7 +391,7 @@ export class Herds {
       this.casts.set(
         kind,
         this.get(kind).then((p) => {
-          const cast = new Cast(p);
+          const cast = new Cast(p, /^(walker|party|folk-(?!hauler|poler))/.test(kind));
           this.waiting.push({ cast, left: [...cast.tex] });
           return cast;
         }),
@@ -329,7 +412,7 @@ export class Herds {
     const kinds = new Set(this.on ? biomes.flatMap(groupsOf).flatMap((g) => g.map((k) => k[0])) : []);
     if (!kinds.size) kinds.add("gazelle"); // (one there must be: its shaders are made before anything is shown)
     // (and the people, who stand there when we arrive, not a second later)
-    if (this.on) for (const k of PEOPLE) kinds.add(k);
+    if (this.on) for (const k of [...PEOPLE, ...this.first]) kinds.add(k);
     await Promise.all([...kinds].map((k) => (this.want(k), this.casts.get(k))));
     this.load(true);
     return [...kinds];
@@ -379,6 +462,7 @@ export class Herds {
     return see < 0.5 ? 0 : (ok / 9) * (0.4 + 0.6 * see);
   }
   private put(groups: Group, x: number, z: number, s: number, site: number, now: number, soft: boolean, seed: number, free = this.free) {
+    if (this.aloft(x, z)) return false;
     let k = 0;
     for (const [kind, least, most] of groups) {
       const cast = this.want(kind),
@@ -387,12 +471,12 @@ export class Herds {
       const R = (i: number) => hash2(seed, i + 40 * k, 733),
         size = large(kind),
         n = least + Math.floor((most - least + 0.99) * R(1)),
-        apart = ({ bison: 3.3, camel: 4.2, oryx: 2.8, muskox: 2.6, ibex: 2.5, gazelle: 2.5, hare: 1.8, piglet: 0.75, fox: 3, heron: 4, flamingo: 0.85, elephant: 5.4, giraffe: 6.5, bear: 3.4, "bear-white": 3.4, "bear-white-cub": 1.4, wolf: 2.4, sheep: 1.25, "sheep-brown": 1.25, goat: 1.6, "goat-tawny": 1.6, cow: 2.8, "cow-pied": 2.8, hen: 0.55, "hen-pale": 0.55, cock: 0.55 }[kind.replace(/(-pale|-pack)*-lying$/, "")] ?? 3) * size,
+        apart = ({ buffalo: 4.4, "buffalo-egret": 4.4, "buffalo-lying": 4.2, egret: 3.4, bison: 3.3, camel: 4.2, oryx: 2.8, muskox: 2.6, ibex: 2.5, gazelle: 2.5, hare: 1.8, piglet: 0.75, fox: 3, heron: 4, flamingo: 0.85, elephant: 5.4, giraffe: 6.5, bear: 3.4, "bear-white": 3.4, "bear-white-cub": 1.4, wolf: 2.4, sheep: 1.25, "sheep-brown": 1.25, goat: 1.6, "goat-tawny": 1.6, cow: 2.8, "cow-pied": 2.8, hen: 0.55, "hen-pale": 0.55, cock: 0.55 }[kind.replace(/(-pale|-pack)*-lying$/, "")] ?? 3) * size,
         a = R(2) * 6.283,
         // (the second kind stands beside the first, some among them)
         off = k ? apart * 3.2 : 0,
         home = { x: x + Math.cos(a) * off, z: z + Math.sin(a) * off },
-        herd = kind.endsWith("-lying") ? new Resting(home, seed * 7 + k, n, size, apart, free) : new Herd(seed * 7 + k, n, cast.of.gaits, size, home.x, home.z, { free }, now, apart);
+        herd = kind.endsWith("-lying") ? new Resting(home, seed * 7 + k, n, size, apart, kind === "buffalo-lying" ? this.bath : free) : new Herd(seed * 7 + k, n, cast.of.gaits, size, home.x, home.z, { free }, now, apart);
       if (herd.animals.length < Math.min(3, least) || !herd.animals.length) continue;
       band.take(cast);
       this.all.push({ site, s, herd, band, kind, who: herd.animals.map((_, i) => hash2(seed, i, 919)), since: now, next: now + 20 + 50 * R(3), soft });
@@ -490,8 +574,63 @@ export class Herds {
     this.train = s;
     return true;
   }
+  /** The way we go, by its metres (for `rowing`: no boat comes over it, or under its planks). */
+  private way?: Walker;
+  /** A boat on open water beside the way, coming toward us or going where we go, in a long bend: nowhere near a bank, a tree's roots or a hut. */
+  private rowing(kind: string, eyes: [number, number][], yaw: number, s: number, site: number, now: number, soft: boolean, seed: number) {
+    const cast = this.want(kind),
+      band = this.free1();
+    if (!cast || !band) return false;
+    const R = (i: number) => hash2(seed, i, 853),
+      STEP = 4,
+      [ex, ez] = eyes[0],
+      built = this.g.homes(),
+      road = this.way ? Array.from({ length: 60 }, (_, i) => this.way!.at(Math.min(this.way!.long, Math.max(0, s - 240 + 8 * i)))) : [],
+      open = (x: number, z: number) => {
+        const wet = (a: number, b: number) => this.g.kind(a, b) === 255 && !this.g.film(a, b);
+        if (!wet(x, z) || this.g.crowns(x, z, 8.5)) return false;
+        for (let k = 0; k < 8; k++) if (!wet(x + Math.cos(k * 0.785) * 5, z + Math.sin(k * 0.785) * 5)) return false;
+        return !built.some((o) => Math.hypot(o.x - x, o.z - z) < 12) && !road.some(([a, b]) => Math.hypot(a - x, b - z) < 10) && !this.all.some((q) => q.kind.startsWith("folk-poler") && Math.hypot(q.herd.home.x - x, q.herd.home.z - z) < 14);
+      };
+    let best: Track | undefined,
+      most = 0;
+    for (let k = 0; k < 60; k++) {
+      const on = 30 + 110 * R(k),
+        side = (R(k + 60) < 0.5 ? -1 : 1) * (13 + 45 * R(k + 120) ** 1.3),
+        x0 = ex + Math.sin(yaw) * on + Math.cos(yaw) * side,
+        z0 = ez + Math.cos(yaw) * on - Math.sin(yaw) * side;
+      if (!open(x0, z0)) continue;
+      const go = yaw + (R(k + 180) < 0.65 ? Math.PI : 0) + (R(k + 240) - 0.5) * 1.1,
+        bend = (R(k + 300) - 0.5) * 0.03,
+        half = (h: number, by: number, n: number) => {
+          const l: [number, number][] = [];
+          for (let [i, x, z] = [0, x0, z0]; i < n; i++, h += by) {
+            (x += Math.sin(h) * STEP), (z += Math.cos(h) * STEP);
+            if (!open(x, z)) break;
+            l.push([x, z]);
+          }
+          return l;
+        },
+        back = half(go + Math.PI, -bend, 9),
+        fore = half(go, bend, 40);
+      if (fore.length < 14) continue;
+      const v = Math.min(30, fore.length) * (1.3 - Math.abs(side) / 90) * (eyes.some(([a, b]) => this.seen(a, b, x0, z0)) ? 1 : 0.2);
+      if (v <= most) continue;
+      most = v;
+      const pts = [...back.slice().reverse(), [x0, z0] as [number, number], ...fore],
+        cum = pts.map((_, i) => i * STEP);
+      best = { pts, cum, mid: cum[back.length] };
+    }
+    if (!best) return false;
+    const { stride, seconds } = cast.of.gaits.walk,
+      size = large(kind);
+    band.take(cast);
+    this.all.push({ site, s, herd: new File(best, now, (stride / seconds) * size, Math.max(4, best.mid), stride, [{ back: 0, size, phase: R(700) }]), band, kind, who: [R(701)], since: now, next: Infinity, soft });
+    return true;
+  }
   /** Those that go their way by themselves: whether this is such a group, and they found one. */
   private goers(g: Group, eyes: [number, number][], yaw: number, s: number, site: number, now: number, soft: boolean, seed: number) {
+    if (BOATS.has(g)) return this.rowing(g[0][0], eyes, yaw, s, site, now, soft, seed);
     return g === CARAVAN ? this.caravan(eyes, yaw, s, site, now, soft, seed) : this.crossing(g[0][0], eyes, yaw, s, site, now, soft, seed);
   }
   /** A caravan over a crest: someone on foot, a rider, five to eight laden camels, a rider last, no two gaps alike. */
@@ -536,11 +675,14 @@ export class Herds {
       if (!band) return;
       band.take(cast);
       const at = s - Math.sign(v) * i * (1.5 + 1.1 * R(10 + i)),
-        herd = new Wayfarer(w.at, at, w.now, v, cast.of.gaits.walk.stride, (2.8 + 1.3 * R(20 + i)) * (ahead ? 1 : -1), large(kind) * (0.94 + 0.12 * R(30 + i)), R(40 + i), this.g.narrow);
+        herd = new Wayfarer(w.at, at, w.now, v, cast.of.gaits.walk.stride, (2.8 + 1.3 * R(20 + i)) * (ahead ? 1 : -1), large(kind) * (0.94 + 0.12 * R(30 + i)), R(40 + i), this.g.narrow, Math.abs(at - s));
       this.all.push({ site: -2, s: at, herd, band, kind, who: [R(50 + i)], since: w.now, next: Infinity, soft });
     });
     return true;
   }
+  /** Who walks before us now (party.ts); nobody: `undefined`. And whose poses the page waits for as it loads, so that they are there from the first step. */
+  party?: Mate[];
+  first: string[] = [];
   /** How far along the way the next people are met. */
   private met = 60;
   step(w: Walker, dt: number) {
@@ -549,6 +691,7 @@ export class Herds {
       return;
     }
     const { now } = w;
+    this.way = w;
     this.load();
     // -- who comes
     const pick = (biome: number, r: number) => {
@@ -589,7 +732,8 @@ export class Herds {
       const n = 3 + (hash2(Math.floor(w.x), 9, 73) < 0.5 ? 1 : 0),
         first = Math.floor(6 * hash2(Math.floor(w.x), 8, 73)),
         who = Array.from({ length: n }, (_, i) => PEOPLE[(first + i) % PEOPLE.length]);
-      if (hash2(Math.floor(w.x), Math.floor(w.z), 73) > 0.62) this.done.add(-2);
+      // (not where the party stands already)
+      if (this.party || hash2(Math.floor(w.x), Math.floor(w.z), 73) > 0.62) this.done.add(-2);
       else if (who.map((k) => this.want(k)).every(Boolean)) {
         this.done.add(-2);
         const here = this.g.height(w.x, w.z);
@@ -604,7 +748,7 @@ export class Herds {
             // (on ground that stands up from what lies behind it, so that they are seen against the view)
             up = this.g.height(x, z),
             // (and all of them in the picture: not under its lower edge, where the land falls away before us)
-            v = !this.free(x, z) || !this.free(x + 2, z + 1) || this.g.crowns(x, z, 5) > 0 || (here + 4.6 - up) / d > 0.3 || !this.seen(w.x, w.z, x, z, 0.8) ? 0 : 1 + 0.09 * Math.max(-6, Math.min(3, up - here)) + 0.05 * Math.min(8, up - this.g.height(w.x + Math.sin(a) * (d + 30), w.z + Math.cos(a) * (d + 30))) - this.all.filter((h) => Math.hypot(h.herd.home.x - x, h.herd.home.z - z) < 14).length;
+            v = !this.free(x, z) || !this.free(x + 2, z + 1) || !this.firm(x, z, 3.2) || !this.dry(x, z, 3.2) || this.g.crowns(x, z, 5) > 0 || (here + 4.6 - up) / d > 0.3 || !this.seen(w.x, w.z, x, z, 0.8) ? 0 : 1 + 0.09 * Math.max(-6, Math.min(3, up - here)) + 0.05 * Math.min(8, up - this.g.height(w.x + Math.sin(a) * (d + 30), w.z + Math.cos(a) * (d + 30))) - this.all.filter((h) => Math.hypot(h.herd.home.x - x, h.herd.home.z - z) < 14).length;
           if (v > most) (most = v), (best = [x, z, side]);
         }
         if (best)
@@ -634,7 +778,7 @@ export class Herds {
         const [px, pz] = w.at(s0),
           biome = this.g.film(px, pz) ? this.g.here() : this.g.kind(px, pz),
           g0 = R(1) < 0.94 ? pick(biome, R(2)) : undefined,
-          g: Group | undefined = g0 && GOERS.has(g0) && s0 - this.train < 700 ? INSTEAD(g0) : g0;
+          g: Group | undefined = g0 && GOERS.has(g0) && !BOATS.has(g0) && s0 - this.train < 700 ? INSTEAD(g0) : g0;
         // (is there water beside the way? Then herons, whatever else there is)
         let bank: [number, number, number] | undefined;
         for (let k = 0; k < 26 && !bank; k++) {
@@ -654,9 +798,22 @@ export class Herds {
             if (this.shoal(x, z)) (waders = FLAMINGOS), (bank = [x, z, bs]);
           }
         }
+        // (the flooded forest has its own)
+        if (BIOMES[biome]?.name === "Flooded forest") {
+          let at: [number, number, number] | undefined;
+          // (buffalo stand where the way's own bank goes down into the water as a flat beach, a few steps to the side)
+          const down = R(222) < 0.35, ok = down ? this.bath : this.ford;
+          if (R(221) < 0.6)
+            for (let k = 0; k < 80 && !at; k++) {
+              const s = Math.max(w.along + 40, s0 + (R(230 + k) - 0.5) * EVERY), [x0, z0] = w.at(s), [x1, z1] = w.at(s + 4), l = Math.hypot(x1 - x0, z1 - z0) || 1, d = (k % 2 ? 1 : -1) * (6 + (k < 40 ? 6 : 11) * R(320 + k)), x = x0 + ((z1 - z0) / l) * d, z = z0 - ((x1 - x0) / l) * d;
+              if (ok(x, z)) at = [x, z, s];
+            }
+          if (at) (bank = at), (waders = down ? BATHING : BUFFALO);
+          else if (bank) waders = EGRETS;
+        }
         if ((g && !ready(g)) || (bank && !ready(waders))) break; // (its kinds are being made)
         this.done.add(i);
-        if (bank) this.put(waders, bank[0], bank[1], bank[2], i, now, this.met1 || Math.hypot(bank[0] - w.x, bank[1] - w.z) > 90 || !this.inView(w, bank[0], bank[1]), i * 37 + 5, waders === FLAMINGOS ? this.shoal : this.shore);
+        if (bank) this.put(waders, bank[0], bank[1], bank[2], i, now, this.met1 || Math.hypot(bank[0] - w.x, bank[1] - w.z) > 90 || !this.inView(w, bank[0], bank[1]), i * 37 + 5, waders === FLAMINGOS ? this.shoal : waders === BUFFALO || waders === BATHING ? this.ford : waders === EGRETS ? this.wades : this.shore);
         if (!g) continue;
         if (GOERS.has(g)) {
           const from = [110, 75, 40].map((b) => w.at(Math.max(w.along, s0 - b))),
@@ -686,7 +843,9 @@ export class Herds {
     // -- people, every half kilometre or so
     if (w.long > 200 && w.going > 0.3 && w.along > this.met && w.along + 190 < w.long && w.going < 14) {
       const n = Math.floor(this.met);
-      if (this.travellers(w, w.along + 150, n, true)) this.met = w.along + 150 + 190 * hash2(n, 9, 643);
+      // (nobody comes to be on a bridge, or right before one: the three might be there before they are off it)
+      if ([-6, 0, 6, 14].some((q) => this.g.narrow(w.along + 150 + q, 1) < 0.55)) this.met = w.along + 12;
+      else if (this.g.leaps(w.along + 150) || this.travellers(w, w.along + 150, n, true)) this.met = w.along + 150 + 190 * hash2(n, 9, 643);
     }
     // -- what they do
     // who lives in what is built near by
@@ -713,9 +872,20 @@ export class Herds {
           for (const h of this.all.slice(n0)) (h.of = o), (h.next = Infinity);
         }
       }
+    if (this.party && !this.all.some((h) => h.herd instanceof Member) && this.party.every((o) => this.want(o.kind)) && this.bands.filter((b) => !this.all.some((q) => q.band === b)).length >= this.party.length)
+      for (const o of this.party) {
+        const band = this.free1()!;
+        band.take(this.want(o.kind)!);
+        this.all.push({ site: -9, s: w.along, herd: new Member(o, o.size, now), band, kind: o.kind, who: [hash2(this.all.length, 5, 727)], since: now, next: Infinity, soft: this.met1 });
+      }
     const kept: Stand[] = [];
     for (const h of this.all) {
-      if (h.herd instanceof Wayfarer) h.s = h.herd.s;
+      if (h.herd instanceof Wayfarer) {
+        if ((h.s = h.herd.s), this.g.leaps(h.s)) h.until ??= now;
+        // (the three go some 9 m before us, the first of them up to 20)
+        if (now - h.herd.asked > 0.25) (h.herd.asked = now), this.party ? h.herd.heed(w.along - 3, w.along + 20) : (h.herd.stop = undefined);
+      }
+      if (h.herd instanceof Member && ((h.s = w.along), !this.party)) h.until ??= now;
       const d = Math.hypot(h.herd.home.x - w.x, h.herd.home.z - w.z),
         behind = h.s < w.along - 90 && !this.inView(w, h.herd.home.x, h.herd.home.z);
       if (h.until === undefined && (d > 620 || (behind && d > 90))) h.until = now;
@@ -741,9 +911,19 @@ export class Herds {
     this.n++;
     void dt;
   }
+  /** Where a storm that is coming goes to (radians, from north toward east): nobody then runs toward it, whatever made them run. (The first film of it: horses shied from us, straight at the dark.) */
+  storm?: number;
+  private before(h: Stand, w: Walker, to: number) {
+    for (let k = 0; k < 9; k++) {
+      const a = to + (k % 2 ? 1 : -1) * 0.17 * Math.ceil(k / 2), l = 84 + 24 * hash2(k, h.site, 73);
+      if (h.herd.run!(Math.sin(a) * l, Math.cos(a) * l, w.now)) return (h.next = w.now + 90), true;
+    }
+    return false;
+  }
   /** Away with them, some sixty metres or more: across before us, or away from us. */
   off(h: Stand, w: Walker, across: boolean) {
     if (!h.herd.run) return false;
+    if (this.storm !== undefined) return this.before(h, w, this.storm);
     const from = Math.atan2(h.herd.home.x - w.x, h.herd.home.z - w.z),
       side = Math.sin(from - w.yaw) > 0 ? -1 : 1;
     for (let k = 0; k < 9; k++) {
@@ -753,6 +933,15 @@ export class Herds {
     }
     return false;
   }
+  /** A storm goes `to` there (radians, from north toward east): all that run free run before it, away from it, herd after herd and as often as it takes until the rain is there. */
+  flee(w: Walker, to: number) {
+    for (const h of this.all) {
+      if (!h.herd.run || h.of || h.until !== undefined || w.now < (this.fled.get(h) ?? 0)) continue;
+      if (!this.fled.has(h)) { this.fled.set(h, w.now + 4 * hash2(h.site, 3, 71)); continue; }
+      this.fled.set(h, w.now + (this.before(h, w, to) ? 8 : 2)), (h.next = w.now + 90);
+    }
+  }
+  private fled = new WeakMap<Stand, number>();
   private inView(w: Walker, x: number, z: number) {
     const a = Math.atan2(x - w.x, z - w.z) - w.yaw;
     return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < w.half + 0.12;
@@ -763,7 +952,7 @@ export class Herds {
       const come = h.soft ? 1 - Math.min(1, (now - h.since) / 3) : 0,
         go = h.until === undefined ? 0 : Math.min(1, (now - h.until) / 1.5),
         fade = Math.max(come, go);
-      h.band.tell(h.herd.animals.map((a, i): Seen => ({ at: (t) => a.at(t), size: a.size, who: h.who[i], fade })), now, this.g.origin, h.herd instanceof Wayfarer ? this.g.tread : h.kind === "flamingo" ? this.sunk : this.g.height);
+      h.band.tell(h.herd.animals.map((a, i): Seen => ({ at: (t) => a.at(t), size: a.size, who: h.who[i], fade })), now, this.g.origin, h.herd instanceof Wayfarer || h.herd instanceof Member ? this.g.tread : h.kind === "flamingo" || h.kind === "egret" ? this.sunk : h.kind === "buffalo-lying" ? this.couch : h.kind.startsWith("buffalo") ? this.belly : this.g.height);
     }
   }
 }

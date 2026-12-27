@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Walker test</title>
+<meta name="claude:search" content="A small 3D page where a bare figure is steered with the keyboard: it walks, runs, turns, stops and jumps on an open field. The person looks for anything in the movement that is not smooth, can slow it down, look at the feet from close by, and mark a moment that looks wrong. Also: walk cycle tester, character movement playground.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--ink:light-dark(#26301f,#eef0e2);--soft:light-dark(#4d5940,#c2c9b2);--card:light-dark(#fbfaf0,#22291f);--line:light-dark(#b9bf9f,#4c5744);--hot:light-dark(#a8431f,#f0946a);--onhot:light-dark(#fff,#241209);--bg:light-dark(#dfe3c4,#1f2a28)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;overflow:hidden}
+canvas#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
+canvas#view:active{cursor:grabbing}
+header{position:absolute;top:max(14px,env(safe-area-inset-top));left:max(18px,env(safe-area-inset-left));right:18px;pointer-events:none}
+h1{margin:0;font-size:clamp(24px,4vw,34px);line-height:1.05;font-weight:700}
+header p{margin:6px 0 0;color:var(--soft);max-width:44ch}
+#does{font-weight:600;color:var(--ink)}
+#bar{position:absolute;left:max(18px,env(safe-area-inset-left));right:18px;bottom:max(14px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+#keys{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--soft);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 12px;min-height:44px;align-items:center}
+kbd{font:600 13px/1 Figtree,system-ui,sans-serif;display:inline-block;padding:6px 8px;border-radius:6px;background:var(--bg);border:1px solid var(--line);color:var(--ink);margin-right:3px}
+kbd.on{background:var(--hot);border-color:var(--hot);color:var(--onhot)}
+button{font:600 15px/1 Figtree,system-ui,sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+button.go{background:var(--hot);border-color:var(--hot);color:var(--onhot)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.set{display:flex}.set button{border-radius:0;margin-left:-1px}.set button:first-child{border-radius:10px 0 0 10px}.set button:last-child{border-radius:0 10px 10px 0}
+#touch{display:none}
+#marked{position:absolute;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));width:min(620px,calc(100% - 32px));background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:12px}
+#marked[hidden],#bar[hidden]{display:none}
+#marked label{display:grid;gap:4px;font-weight:600}
+#marked input[type=range]{width:100%;accent-color:var(--hot);height:32px;margin:0}
+#marked input[type=text]{font:16px/1.3 Figtree,system-ui,sans-serif;padding:11px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+#marked .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#said{color:var(--soft)}
+@media(pointer:coarse){#keys{display:none}#touch{display:block}#stick{position:absolute;left:24px;bottom:136px;width:128px;height:128px;border-radius:50%;border:2px solid var(--line);background:color-mix(in srgb,var(--card) 55%,transparent);touch-action:none}#knob{position:absolute;left:39px;top:39px;width:50px;height:50px;border-radius:50%;background:var(--hot)}#leap{position:absolute;right:24px;bottom:152px;width:96px;height:96px;border-radius:50%;font-size:17px;touch-action:none}}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="A bare figure on an open field. Arrow keys steer it, Shift runs, Space jumps, and the longer it is held the stronger."></canvas>
+<header><h1>Walker test</h1><p id="hint">It walks by itself until you take over. Click the picture, then use the keys.</p></header>
+<div id="touch"><div id="stick"><div id="knob"></div></div><button id="leap" class="go">Jump</button></div>
+<div id="bar">
+<div id="keys"><span><kbd data-k="ArrowUp">↑</kbd><kbd data-k="ArrowLeft">←</kbd><kbd data-k="ArrowDown">↓</kbd><kbd data-k="ArrowRight">→</kbd>walk</span><span><kbd data-k="Shift">Shift</kbd>run</span><span><kbd data-k="Space">Space</kbd>jump, hold for a strong one</span><span>drag to look round</span></div>
+<div class="set" role="group" aria-label="How fast time goes"><button id="t1" aria-pressed="true">Real time</button><button id="t2" aria-pressed="false">½</button><button id="t4" aria-pressed="false">¼</button></div>
+<button id="feet" aria-pressed="false">Look at the feet</button>
+<button id="mark">Mark a problem</button>
+</div>
+<form id="marked" hidden>
+<label for="when">Slide to the moment that looks wrong<input id="when" type="range" min="0" max="1" step="1"></label>
+<label for="what">What is wrong there? (you can leave this empty)<input id="what" type="text" maxlength="400" autocomplete="off"></label>
+<div class="row"><button class="go" id="send" type="submit">Save it for Claude</button><button id="back" type="button">Go on</button><span id="said" role="status"></span></div>
+</form>
+<script>/*PAGE*/</script>
+</body>
+</html>

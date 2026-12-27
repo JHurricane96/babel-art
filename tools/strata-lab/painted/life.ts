@@ -25,7 +25,7 @@ const BIRDS: Record<string, Bird> = {
   goose: { size: 2, beat: 7.5, glide: 0.08, neck: 0.9, chord: 1.15, span: 1.05, back: "#5c554c", belly: "#d8cfbe" },
   crane: { size: 2.4, beat: 5.5, glide: 0.2, neck: 1.1, chord: 1.2, span: 1.2, back: "#a9b0b6", belly: "#e6e6e2" },
   eagle: { size: 2, beat: 4, glide: 0.93, neck: 0.1, chord: 2, span: 1.3, back: "#453a30", belly: "#8f8270" },
-  gull: { size: 1.15, beat: 6.5, glide: 0.7, neck: 0.08, chord: 1.05, span: 1.2, back: "#93a0ae", belly: "#f6f4ee", tips: 1 },
+  gull: { size: 1.15, beat: 6.5, glide: 0.7, neck: 0.08, chord: 1.05, span: 1.2, back: "#74818f", belly: "#f6f4ee", tips: 1 },
   kite: { size: 1.8, beat: 5, glide: 0.88, neck: 0.05, chord: 1.6, span: 1.25, back: "#7a4d38", belly: "#b8a590" },
 };
 
@@ -46,6 +46,12 @@ const LIVES: Record<string, Partial<Record<Habit, [bird: string, every: number, 
   "Red maple lakes": { skein: ["goose", 60, 7, 17] },
   // (gulls.ts: some hang in the wind at the edge; and now and then a few more go by)
   "Sea cliffs": { hang: ["gull", 45, 3, 6], stream: ["gull", 150, 8, 12] },
+  "Great canyon": { circle: ["eagle", 55, 1, 3] },
+  "Misty moor": { skein: ["crane", 80, 3, 9] },
+  "Flooded forest": { skein: ["egret", 55, 4, 10], stream: ["parakeet", 60, 6, 14] },
+  "Floating islands": { circle: ["eagle", 60, 1, 2] },
+  "Glowing caves": { stream: ["swallow", 70, 10, 20] },
+  "High pass": { circle: ["eagle", 50, 1, 3] },
 };
 for (const r of REGIONS) if (!LIVES[r.name]) throw new Error(`which birds has ${r.name}?`);
 /** The birds of a biome (none where it is no country of the walk). */
@@ -110,7 +116,7 @@ class Flock {
           vec3 l = vec3(q.x - 0.12 * a2 * (1.0 - cos(hand)), q.y + a1 * sin(up) + a2 * sin(hand), q.z + wing.y * (a1 * cos(up) + a2 * cos(hand)));
           float k = max(bird.x, (bird.x > 1.0 ? 0.013 : 0.0095) * distance(c, eyeAt)) * (0.88 + 0.24 * who.w) * live; p = c + (f * l.x + u2 * l.y + r2 * l.z) * k; n = wing.x > 0.0 ? u2 : normalize(f * 0.1 + u2 * q.y + r2 * q.z); }`,
       pose: `if (float(gl_InstanceID) >= more.w) { p = vec3(0.0, -1e5, 0.0); return; } float k = deform > 0.0 ? clamp(0.45 - position.x + 0.55 * wing.x * wing.x, 0.0, 1.4) : 0.0; whole(T - 0.05 * deform * sqrt(pace) * k, position, p, n); wetK = deform > 0.0 ? smoothstep(0.35, 1.0, k) : 1.0; a = position + who.w * 31.0;`,
-      tint: `{ float under = position.y < -0.03 ? 1.0 : 0.0; if (wing.x > 0.0) { vec3 P, M; whole(windT, position, P, M); under = smoothstep(0.2, -0.2, dot(M, normalize(eyeAt - P))); } /* (seen edge on it is half of each, or a stream changes colour between two frames) */ vColor.rgb = mix(backC * (0.8 + 0.45 * who.w), bellyC, under) * (wing.x > 0.8 && bird.x > 1.0 ? mix(0.35, 0.09, tips) : 1.0); }`,
+      tint: `{ float under = position.y < -0.03 ? 1.0 : 0.0; if (wing.x > 0.0) { vec3 P, M; whole(windT, position, P, M); under = smoothstep(0.2, -0.2, dot(M, normalize(eyeAt - P))); } /* (seen edge on it is half of each, or a stream changes colour between two frames) */ vColor.rgb = mix(backC * (0.8 + 0.45 * who.w), bellyC, under) * (wing.x > 0.8 && bird.x > 1.0 ? mix(0.35, 0.2, tips) : 1.0); }`,
     });
     this.mesh.visible = false;
   }
@@ -178,6 +184,10 @@ export interface Here {
   hop?: () => { x: number; z: number } | null;
   /** While we walk: where we shall be in so many metres. */
   on?: (d: number) => [number, number];
+  /** A storm comes from there (radians, from north toward east): who flies now flies before it, away from it. */
+  from?: number;
+  /** It pours: nobody flies. */
+  hush?: boolean;
 }
 export class Life {
   flocks: Flock[];
@@ -285,7 +295,12 @@ export class Life {
     }
     this.graze(kept);
     for (const f of this.flocks) if (f.mesh.visible && h.now > f.until) (f.mesh.visible = false), (f.g.instanceCount = 0);
-    for (const habit of ["circle", "skein", "stream", "feed"] as Habit[]) if (h.now >= this.next[habit]) return void this.come(habit, h);
+    if (!h.hush) for (const habit of ["circle", "skein", "stream", "feed"] as Habit[]) if (h.now >= this.next[habit]) return void this.come(habit, h);
+  }
+  /** Birds before a storm that comes from `h.from`: a stream of those that live here, or a skein. */
+  before(h: Here) {
+    const own = birdsOf(h.biome), habit = own.stream && h.going <= 16 ? "stream" : "skein";
+    if (own[habit]) this.come(habit, h, own[habit]![0]);
   }
   come(habit: Habit, h: Here, which?: string) {
     const R = (k: number) => hash2(Math.floor(h.x) % 9973, this.n * 37 + k, 511),
@@ -303,7 +318,7 @@ export class Life {
       b = BIRDS[bird],
       [least, most] = own?.[0] === bird ? [own[2], own[3]] : { stream: [24, 54], skein: [7, 17], circle: [1, 2], feed: [10, 18], hang: [3, 6] }[habit],
       n = Math.min(MOST, least + Math.floor((most - least + 1) * R(habit === "circle" ? 8 : 9))),
-      side = R(2) < 0.5 ? -1 : 1,
+      side = h.from !== undefined ? (Math.sin(h.from - h.yaw) < 0 ? -1 : 1) : R(2) < 0.5 ? -1 : 1,
       // (a stream of finches goes between the trunks, under the crowns: over a forest nobody would see it)
       amid = bird === "finch" && habit === "stream";
     const speed = { stream: 12.5, skein: 13, circle: 9, feed: 9, hang: 9 }[habit],

@@ -28,7 +28,8 @@
 //   behind  walking on, or going up: does a tree or a bush come late from behind a hill, or for want of its shape? What is in plain sight and in no list (--at=km,... --ways=1,6,30,up7,up30 --s=8 --patient; --wrong=30: does it see a fault)
 //   dome    does the ground's shading grow finer in a ring round us as we walk? (--at=km,...; the land alone)
 //   look    walks without drawing and draws a picture every so often, to look at (--out=PATH, --every=1000 m, --n=9)
-//   film    a film of the page (--out=FILE.mp4 --s=8 --from=METRES --pace=1 or --still, --rise to go up soon, --up=METRES to go that high and stay, or --day: the whole day from one place; --skip=SECONDS --lead=20 --crf=17: a stretch of a longer one; --call=lapwing: a flock comes down near by at once, --call=feed: as on the walk, 60 to 90 s on, by the way we go: 11.2 km of 20261225, --pace=2 --skip=81); on the card, or small
+//   acts    films that are played (acts/*.js), one after the other: --names= --out=PREFIX
+//   film    a film of the page (--out=FILE.mp4 --s=8 --from=METRES --pace=1 or --still, --rise to go up soon, --up=METRES to go that high and stay, or --day: the whole day from one place; --skip=SECONDS --lead=20 --crf=17: a stretch of a longer one); on the card, or small
 //   test    the page's own speed test, as its button does it
 //   versions  do trees and shrubs change over from one version to the next unseen? (--of=wood|low; --w=960; --still: without one becoming the next, to see that it can fail; --own: at this screen's own size and distances, as with --lite --w=288 --h=324, and not as large as with 1080 lines; --flat=1,0: there, far ones as pictures and as shapes; --pair=1: only that change; --round: they keep their distance, and we go round them by a degree at a time: does a picture turn at once?)
 //   storm   the storm at places along the way (--at=km,...), looked at to the left, straight and to the right, on one sheet
@@ -62,11 +63,21 @@
 //   jumps   how long a jump is waited for, and is anything missing after its first picture, or changes, wherever one turns? (--places=4,1,5 --look; on a real card for the times)
 //   legs    the same for several stretches in one go, each frame a thirtieth of a second on (--legs=27.7x6,31.8x30 --s=20): one version against another, on a real card; 20.72x1-sand: without the sand on the wind, 14.2x1-birds: without the birds; --call=lapwing: these feed near by where they are to be compared
 //   welcome does whoever lives at a place stand there in its first picture? At every place of the day: who is there at first, who joins later, and does anybody join at once and in full view (--patient --with=&sketch, as on the page)
+//   decks   what the road goes over that is not the land, a trunk or a bridge: does the eye keep to it, at its height, slowly and without a jolt, at every pace and set down on it, and do people walk on it? By
+//           arithmetic, without a page (--days=3 --paces=1,6,30; --blind: as if nobody asked for it, which has to fail)
+//   looks   does the view turn to what one goes by and to where the land opens, or does it go straight ahead for minutes? By arithmetic (--days=1 --paces=1,6,30 --km=20 --ahead=150: the longest straight ahead, s; --blind)
+//   leaps   the party over the stones in the air: do they stand and leap as they should, at every pace, and when we stop or change it? By arithmetic (--days=1)
+//   party   the camera that goes with the four who walk before us (?party): is it ever thrown about, or near the land, and are they in the picture? By arithmetic (--days=1 --paces=1,3,6 --from=KM --to=KM of the way)
+//   backs   does one walk into dead ends? How many metres of each day one goes back beside one's own way, by arithmetic, in seconds and without a page (--days=7 --most=300)
+//   jolts   is the camera ever thrown up or down on the walk, and does the view ever turn by jerks? The whole road of so many days, frame by frame, by arithmetic with the page's own code, in seconds and without a page (--days=3 --paces=1,6,30 --starts=4: from so many places some metres apart)
 //   stalls  does the page hold still for a moment while it lays the land after coming to a place? Its own work a frame, without the drawing, for so many seconds of a walk; what took long is named (--place=1 or --at=km --pace=6 --s=30; --most=100 ms). And is anything built made more than once?
+//   ends    does the walk end where the bar does, and does "Walk" begin the day anew from there? Without drawing, some 20 s for each pace (--paces=1,6,30; LANDS=new for a trial day)
+//   steep   does the road go up or down a wall anywhere? On the road itself and where people walk beside it, by arithmetic, some 15 s a day (--days=1 --most=0.7 --high=4; LANDS=new for a trial day)
+//   roofs   does the view, however high it has risen, stay under the rock that hangs over the way: the tunnel of the glowing caves, the canyon's town? Walks and jumps on the page, held against the rock's own mesh (LANDS=new --seed=20261227 --with=&alone, and once more with --with=&party; --only=N: one of the walks)
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
-//   node walk.mjs way|seams|pops|first|lacks|blanks|hidden|clouds|versions|storm|book|herds|sites|birds|skies|find|light|land|grass|look|film|parts|same|echo|triangles|passes|late|test|welcome|stalls|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
+//   node walk.mjs way|seams|pops|first|lacks|blanks|hidden|clouds|versions|storm|book|herds|sites|birds|skies|find|light|land|grass|look|film|parts|same|echo|triangles|passes|late|test|welcome|jolts|backs|looks|party|leaps|decks|stalls|ends|steep|roofs|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync, readFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -75,6 +86,7 @@ import { LAUNCH } from "../vista/harness/lib.mjs";
 import { ASTRAY, journeys } from "./astray.mjs";
 import { FLOOR } from "./floor.mjs";
 import { PAINTED, STILL } from "./still.mjs";
+import { REMEMBER } from "./whole.mjs";
 import { ASK, HELP } from "./help.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url)),
   args = process.argv.slice(2),
@@ -83,6 +95,21 @@ const HERE = dirname(fileURLToPath(import.meta.url)),
   dir = mkdtempSync(join(tmpdir(), "painted-")),
   t0 = Date.now(),
   since = () => `${((Date.now() - t0) / 1000).toFixed(0)} s`;
+/** (--lands=new: as LANDS=new before the line, for where one can only say options: tools/render-machine/github) */
+if (opt("lands", "")) process.env.LANDS = opt("lands");
+/** (a name nobody knows opened the page, looked at nothing and ended well: "through" stood in the lists for hours like that, 2026-12-25) */
+{
+  const known = new Set([...readFileSync(fileURLToPath(import.meta.url), "utf8").matchAll(/what\.includes\("([a-z0-9-]+)"\)/g)].map((m) => m[1])), odd = what.filter((w) => !known.has(w));
+  if (odd.length) {
+    console.log(`BAD  no check is called ${odd.join(", ")}`);
+    process.exit(2);
+  }
+}
+/** (`film --path`; read before the first page opens, so that it is packed with a job for the laptop) */
+const PATH = opt("path", "") ? JSON.parse(readFileSync(opt("path"), "utf8")) : null;
+// (what is played, acts/*.js: read before the page is opened, or the owner's laptop does not have it)
+const ACT = opt("act", "") ? opt("act").split(",").map((f) => readFileSync(resolve(f), "utf8")).join("\n") : null,
+  ACTS = what.includes("acts") ? opt("names", "walk,bridge,stones,cliff,rest,herd,fast").split(",").map((name) => { const read = (n) => readFileSync(join(HERE, "acts", `${n}.js`), "utf8"), text = read(name), [, km, secs] = text.match(/^\/\/ ([\d.]+) ([\d.]+) /); return { name, km: Number(km), secs: Number(secs), text: `${read("rig")}\n${text}` }; }) : [];
 let from = HERE, REC;
 // (a recording drawn again: the day, the version and the page's options are the recording's)
 if (what.includes("replay")) {
@@ -116,6 +143,8 @@ if (opt("as", "")) {
   execFileSync("tar", ["-x", "-C", old], { input: execFileSync("git", ["-C", root, "archive", opt("as"), "tools/strata-lab", "engine"], { maxBuffer: 2 ** 30 }) });
   symlinkSync(join(root, "node_modules"), join(old, "node_modules"));
   from = join(old, "tools/strata-lab/painted");
+  // (what a check reckons with and that version did not have yet goes along, to be used on that version's own land)
+  for (const f of readdirSync(join(HERE, "sums"))) if (!existsSync(join(from, "sums", f))) copyFileSync(join(HERE, "sums", f), join(from, "sums", f));
 }
 execFileSync("node", [join(from, "build.mjs"), join(dir, "p.html"), "--standalone", ...(what.includes("show") || what.includes("astray") || opt("show") ? ["--test", ...(opt("diagnose") ? ["--diagnose"] : [])] : [])]);
 // (the day's world is made once, and kept for the next check: it takes 12 s. --make: by the page itself)
@@ -123,6 +152,128 @@ let day = "";
 if (existsSync(join(from, "worlds.mjs")) && !args.includes("--make") && !/make|land=old/.test(opt("with", ""))) {
   const seed = opt("seed", "20261223"), said = execFileSync("node", [join(from, "worlds.mjs"), join(tmpdir(), "painted-worlds"), `--from=${seed}`, "--days=1"], { encoding: "utf8" });
   day = readFileSync(join(said.trim().split("\n").pop().replace(/: \d+ days?,.*/, ""), `${seed}.bin`)).toString("base64");
+}
+// (on GitHub's machines the packages lie by the version that is looked at, not by these checks: fan.mjs --of)
+const esbuild = () => createRequire(join(from, "build.mjs"))("esbuild");
+if (what.includes("decks")) {
+  // (what the road goes over that is not the land, by arithmetic with the page's own code: --days=3 --paces=1,6,30)
+  const { build } = esbuild(), out = join(dir, "decks.mjs"), seed = opt("seed", "20261223"), days = Number(opt("days", 1)); let bad = 0, n = 0;
+  await build({ stdin: { contents: 'export { decks } from "./sums/decks";', resolveDir: from, loader: "ts" }, bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "error" });
+  const { decks } = await import(out), said = execFileSync("node", [join(from, "worlds.mjs"), join(tmpdir(), "painted-worlds"), `--from=${seed}`, `--days=${days}`], { encoding: "utf8" }), at = said.trim().split("\n").pop().replace(/: \d+ days?,.*/, ""), first = new Date(`${seed.slice(0, 4)}-${seed.slice(4, 6)}-${seed.slice(6)}T12:00:00Z`);
+  for (let k = 0; k < days; k++) {
+    const d = new Date(first.getTime() + k * 864e5), name = `${d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate()}`, all = decks(join(at, `${name}.bin`), opt("paces", "1,6,30").split(",").map(Number), args.includes("--blind"));
+    if (!all.length) console.log(`     ${name}: no deck`);
+    for (const q of all) { n++; console.log(`     ${name}: ${q.kind.split(":")[0]}, ${q.long.toFixed(0)} m long, at ${q.km.toFixed(2)} km of the day`); for (const [ok, text] of q.said) { if (!ok) bad++; console.log(`${ok ? "ok  " : "BAD "} ${text}`); } }
+  }
+  if (!n) bad++, console.log("BAD  no deck on any of these days");
+  rmSync(dir, { recursive: true, force: true });
+  process.exit(bad ? 1 : 0);
+}
+if (what.includes("touch")) {
+  // (does the way, or the eye over it, go through anything that is built? By arithmetic, on the meshes themselves: --days=1)
+  const { build } = esbuild(), out = join(dir, "touch.mjs"), seed = opt("seed", "20261223"), days = Number(opt("days", 1)); let bad = 0;
+  await build({ stdin: { contents: 'export { touch } from "./sums/touch";', resolveDir: from, loader: "ts" }, bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "error" });
+  // (three side by side: 77 s became 50, half of it the making of the day)
+  const { execFile } = await import("node:child_process"), one = (file, i) => new Promise((yes, no) => execFile("node", ["-e", `import(${JSON.stringify("file://" + out)}).then((m) => console.log("=" + JSON.stringify(m.touch(${JSON.stringify(file)}, [${i}, 3]))))`], { maxBuffer: 1 << 26 }, (e, o) => (e ? no(e) : yes(JSON.parse(o.slice(o.lastIndexOf("\n=") + 1).replace(/^=/, "")))))), touch = async (file) => { const l = await Promise.all([0, 1, 2].map((i) => one(file, i))); return { n: l.reduce((a, q) => a + q.n, 0), found: l.flatMap((q) => q.found).sort((a, b) => a.km - b.km) }; }, said = execFileSync("node", [join(from, "worlds.mjs"), join(tmpdir(), "painted-worlds"), `--from=${seed}`, `--days=${days}`], { encoding: "utf8" }), at = said.trim().split("\n").pop().replace(/: \d+ days?,.*/, ""), first = new Date(`${seed.slice(0, 4)}-${seed.slice(4, 6)}-${seed.slice(6)}T12:00:00Z`);
+  for (let k = 0; k < days; k++) {
+    const d = new Date(first.getTime() + k * 864e5), name = `${d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate()}`, { n, found } = await touch(join(at, `${name}.bin`));
+    for (const f of found) bad++, console.log(`BAD  ${name}, ${f.km.toFixed(3)} km: ${f.what} (${f.of}), ${f.off.toFixed(2)} m off, ${f.up.toFixed(1)} m up`);
+    if (n && !found.length) console.log(`ok   ${name}: nobody goes through any of the ${n} things built beside the way`);
+    if (!n) bad++, console.log(`BAD  ${name}: nothing built was found, so nothing was looked at`);
+  }
+  rmSync(dir, { recursive: true, force: true });
+  process.exit(bad ? 1 : 0);
+}
+if (what.includes("steep")) {
+  // (does the road go up or down a wall anywhere? By arithmetic, on the road itself and where people walk beside it: --days=1 --most=0.7: metres up for each metre on; --high=4: a step no higher than so many metres is told, and does not fail)
+  const { build } = esbuild(), out = join(dir, "steep.mjs"), seed = opt("seed", "20261223"), days = Number(opt("days", 1)), most = Number(opt("most", 0.7)), high = Number(opt("high", 4)); let bad = 0;
+  await build({ stdin: { contents: 'export { steep } from "./sums/steep";', resolveDir: from, loader: "ts" }, bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "error" });
+  const { steep } = await import(`file://${out}`), said = execFileSync("node", [join(from, "worlds.mjs"), join(tmpdir(), "painted-worlds"), `--from=${seed}`, `--days=${days}`], { encoding: "utf8" }), at = said.trim().split("\n").pop().replace(/: \d+ days?,.*/, ""), first = new Date(`${seed.slice(0, 4)}-${seed.slice(4, 6)}-${seed.slice(6)}T12:00:00Z`);
+  for (let k = 0; k < days; k++) {
+    const d = new Date(first.getTime() + k * 864e5), name = `${d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate()}`, r = steep(join(at, `${name}.bin`), most), walls = r.found.filter((f) => f.high > high); if (walls.length) bad++;
+    console.log(`${walls.length ? "BAD " : "ok  "} ${name}, ${r.km.toFixed(1)} km: ${walls.length ? `the road goes over ${walls.length} wall${walls.length > 1 ? "s" : ""}` : "no wall on the road"}; the steepest is ${r.worst.toFixed(2)} m up or down for each metre, at ${r.where.toFixed(3)} km`);
+    for (const f of r.found) console.log(`       at ${f.km.toFixed(3)} km: ${f.high.toFixed(1)} m high, ${f.long.toFixed(0)} m long, ${f.most.toFixed(2)} at the steepest`);
+  }
+  rmSync(dir, { recursive: true, force: true });
+  process.exit(bad ? 1 : 0);
+}
+if (what.includes("looks")) {
+  // (does the view turn to what one goes by, and to where the land opens? By arithmetic: --days=1 --paces=1,6,30 --km=20 --ahead=150: longer than so many seconds straight ahead without a break fail (between walls there is nothing to the side); --blind: ahead only, which has to fail)
+  const { build } = esbuild(), out = join(dir, "looks.mjs"), seed = opt("seed", "20261223"), days = Number(opt("days", 1)), most = Number(opt("ahead", 150)); let bad = 0;
+  await build({ stdin: { contents: 'export { looks } from "./sums/looks";', resolveDir: from, loader: "ts" }, bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "error" });
+  const { looks } = await import(out), said = execFileSync("node", [join(from, "worlds.mjs"), join(tmpdir(), "painted-worlds"), `--from=${seed}`, `--days=${days}`], { encoding: "utf8" }), at = said.trim().split("\n").pop().replace(/: \d+ days?,.*/, ""), first = new Date(`${seed.slice(0, 4)}-${seed.slice(4, 6)}-${seed.slice(6)}T12:00:00Z`);
+  for (let k = 0; k < days; k++) {
+    const d = new Date(first.getTime() + k * 864e5), name = `${d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate()}`;
+    for (const r of looks(join(at, `${name}.bin`), opt("paces", "1,6,30").split(",").map(Number), args.includes("--blind"), Number(opt("km", 1e6)) * 1000)) {
+      const ok = r.longest < most && r.hard < 2.5; if (!ok) bad++;
+      console.log(`${ok ? "ok  " : "BAD "} ${name}, ${r.pace}x, ${r.km.toFixed(1)} km: turned to the side ${(100 * r.share).toFixed(0)}% of the time, straight ahead without a break ${r.longest.toFixed(0)} s at most (at ${r.where.toFixed(2)} km), by ${r.hard.toFixed(1)} degrees a second more or less from one frame to the next at most`);
+    }
+  }
+  rmSync(dir, { recursive: true, force: true });
+  process.exit(bad ? 1 : 0);
+}
+if (what.includes("party")) {
+  // (the camera that goes with the four who walk before us, by arithmetic: is it ever thrown about, or near the land, and are they in the picture? --days=1 --paces=1,3,6 --from=KM --to=KM of the way; --blind: a camera that asks nobody for room, which has to fail)
+  const { build } = esbuild(), out = join(dir, "party.mjs"), seed = opt("seed", "20261223"), days = Number(opt("days", 1)); let bad = 0;
+  await build({ stdin: { contents: 'export { party } from "./sums/party";', resolveDir: from, loader: "ts" }, bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "error" });
+  const { party } = await import(out), said = execFileSync("node", [join(from, "worlds.mjs"), join(tmpdir(), "painted-worlds"), `--from=${seed}`, `--days=${days}`], { encoding: "utf8" }), at = said.trim().split("\n").pop().replace(/: \d+ days?,.*/, ""), first = new Date(`${seed.slice(0, 4)}-${seed.slice(4, 6)}-${seed.slice(6)}T12:00:00Z`);
+  for (let k = 0; k < days; k++) {
+    const d = new Date(first.getTime() + k * 864e5), name = `${d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate()}`;
+    for (const r of party(join(at, `${name}.bin`), opt("paces", "1,3,6").split(",").map(Number), Number(opt("from", 0)) * 1000, Number(opt("to", 1e6)) * 1000, args.includes("--blind"))) {
+      const hits = r.touches.filter((q) => q.near < 0.9), ok = !r.jolts.length && r.seen > 0.97 && r.low > 1.95 && !hits.length && !r.turns.back && r.turns.side < 0.08 && r.stops.every((q) => q.held > 3); if (!ok) bad++;
+      const pc = (v) => `${(100 * v).toFixed(1)}%`; console.log(`${ok ? "ok  " : "BAD "} ${name}, ${r.pace}x, ${r.km.toFixed(1)} km: the four are in the picture ${(100 * r.seen).toFixed(1)}% of the time${r.lost.length ? ` (not at ${r.lost.slice(0, 6).map((v) => v.toFixed(2)).join(", ")} km)` : ""}, hidden by land ${(100 * r.hid).toFixed(1)}%${r.hidden.length ? ` (${r.hidden.sort((a, b) => b.long - a.long).slice(0, 5).map((q) => `${q.day.toFixed(2)} km for ${q.long.toFixed(0)} m`).join(", ")})` : ""}; the camera is beside them for ${r.beside.toFixed(0)} s${r.low < 1e8 ? `, never nearer the land there than ${r.low.toFixed(1)} m (${r.lowAt.toFixed(2)} km)` : ""}, and goes ${r.fast.toFixed(1)} m/s at most; ${r.jolts.length} jolts${r.jolts.slice(0, 6).map((q) => `, at ${q.day.toFixed(3)} km by ${q.by.toFixed(1)} m/s in a frame`).join("")}; ${r.touches.length ? `nearest to what is built or hangs there: ${r.touches.slice(0, 3).map((q) => `${q.near.toFixed(1)} m from ${q.of.split(/[:,]/).slice(0, 2).join(" ").slice(0, 26)} at ${q.day.toFixed(2)} km`).join(", ")}` : "nothing built within 4 m"}`);
+      console.log(`     as it goes it looks ahead ${pc(r.turns.ahead)} of the time (within 25 degrees), a little to the side ${pc(r.turns.some)}, to the side ${pc(r.turns.side)} (more than 50; ${r.long.toFixed(0)} s in one go at most, ${r.longAt.toFixed(2)} km), back ${pc(r.turns.back)}; ${r.stops.length} viewpoints${r.stops.map((q) => `, ${q.day.toFixed(2)} ${q.side > 0 ? "right" : "left"} ${q.off.toFixed(0)} degrees, ${q.miss.toFixed(0)} off the view at the best, held ${q.held.toFixed(0)} s, they are in it ${(100 * q.seen).toFixed(0)}%`).join("")}`);
+      if (r.taken.length) console.log(`     ${r.taken.length} shots: ${r.taken.map((q) => `${q.day.toFixed(2)} ${q.kind} ${q.side > 0 ? "right" : "left"}, ${(q.long / (1.35 * r.pace)).toFixed(0)} s`).join("; ")}`);
+    }
+  }
+  rmSync(dir, { recursive: true, force: true });
+  process.exit(bad ? 1 : 0);
+}
+if (what.includes("leaps")) {
+  // (the party over the stones that hang in the air, by arithmetic: over all of them at each pace, and stopping and changing pace wherever they are: --days=1; --blind: as before they were told of the stones, which has to fail)
+  const { build } = esbuild(), out = join(dir, "leaps.mjs"), seed = opt("seed", "20261223"), days = Number(opt("days", 1)); let bad = 0;
+  await build({ stdin: { contents: 'export { leaps } from "./sums/leaps";', resolveDir: from, loader: "ts" }, bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "error" });
+  const { leaps } = await import(out), said = execFileSync("node", [join(from, "worlds.mjs"), join(tmpdir(), "painted-worlds"), `--from=${seed}`, `--days=${days}`], { encoding: "utf8" }), at = said.trim().split("\n").pop().replace(/: \d+ days?,.*/, ""), first = new Date(`${seed.slice(0, 4)}-${seed.slice(4, 6)}-${seed.slice(6)}T12:00:00Z`);
+  for (let k = 0; k < days; k++) {
+    const d = new Date(first.getTime() + k * 864e5), name = `${d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate()}`;
+    const all = leaps(join(at, `${name}.bin`), { blind: args.includes("--blind") });
+    if (!all.length) console.log(`ok   ${name}: no stones to leap over`);
+    for (const r of all) { if (r.bad) bad++; console.log(`${r.bad ? "BAD " : "ok  "} ${name}, ${r.km} km, ${r.what}: ${`feet ${r.off.toFixed(2)} m off a stone at most${r.where ? ` (${r.where})` : ""}, ` + (r.places ? `${r.places} places${r.going ? `, ${r.going} STILL GOING (${r.goes})` : ""}` : `never nearer to each other than ${r.near.toFixed(2)} m, ${r.back} frames backward, turning by ${r.turn.toFixed(0)} degrees a second at most, up to ${r.behind.toFixed(1)} m from where they belong, one or the other stood for ${r.stood.toFixed(0)} s`)}; ${r.fast.toFixed(1)} m/s at most`); }
+  }
+  rmSync(dir, { recursive: true, force: true });
+  process.exit(bad ? 1 : 0);
+}
+if (what.includes("backs")) {
+  // (how much of a day one walks back beside one's own way, by arithmetic: --days=7 --most=300: more metres a day than that fail)
+  const { build } = esbuild(), out = join(dir, "backs.mjs"), seed = opt("seed", "20261223"), days = Number(opt("days", 1)), most = Number(opt("most", 300)); let bad = 0, sum = 0;
+  await build({ stdin: { contents: 'export { backs } from "./sums/backs";', resolveDir: from, loader: "ts" }, bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "error" });
+  const { backs } = await import(out), said = execFileSync("node", [join(from, "worlds.mjs"), join(tmpdir(), "painted-worlds"), `--from=${seed}`, `--days=${days}`], { encoding: "utf8" }), at = said.trim().split("\n").pop().replace(/: \d+ days?,.*/, ""), first = new Date(`${seed.slice(0, 4)}-${seed.slice(4, 6)}-${seed.slice(6)}T12:00:00Z`);
+  for (let k = 0; k < days; k++) {
+    const d = new Date(first.getTime() + k * 864e5), name = `${d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate()}`, r = backs(join(at, `${name}.bin`)), own = r.found.filter((q) => !q.meant), m = own.reduce((a, q) => a + q.back, 0);
+    sum += m; if (m > most) bad++;
+    console.log(`${m > most ? "BAD " : "ok  "} ${name}: of ${r.km.toFixed(1)} km one walks ${m} m back beside one's own way, in ${own.length} places${own.map((q) => `\n        ${q.day.toFixed(2)} km of the day, ${q.land}: ${q.back} m, ${q.deep.toFixed(0)} m deep`).join("")}`);
+  }
+  console.log(`${(sum / days).toFixed(0)} m a day`);
+  // (with `jolts` after it, in one line of the fixed list)
+  if (!what.includes("jolts")) { rmSync(dir, { recursive: true, force: true }); process.exit(bad ? 1 : 0); }
+  globalThis.worse = bad;
+}
+if (what.includes("jolts")) {
+  // (the whole road of so many days, by arithmetic, with the page's own code: no page is opened. --days=3 --paces=1,6,30; --blind: with the look ahead and the turning as they were, which has to fail)
+  const { build } = esbuild(), out = join(dir, "jolts.mjs"), seed = opt("seed", "20261223"), days = Number(opt("days", 1)), t0 = Date.now(); let bad = 0;
+  await build({ stdin: { contents: 'export { jolts } from "./sums/jolts";', resolveDir: from, loader: "ts" }, bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "error" });
+  const { jolts } = await import(out), said = execFileSync("node", [join(from, "worlds.mjs"), join(tmpdir(), "painted-worlds"), `--from=${seed}`, `--days=${days}`], { encoding: "utf8" }), at = said.trim().split("\n").pop().replace(/: \d+ days?,.*/, ""), first = new Date(`${seed.slice(0, 4)}-${seed.slice(4, 6)}-${seed.slice(6)}T12:00:00Z`);
+  for (let k = 0; k < days; k++) {
+    const d = new Date(first.getTime() + k * 864e5), name = `${d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate()}`;
+    for (const r of jolts(join(at, `${name}.bin`), opt("paces", "1,6,30").split(",").map(Number), args.includes("--blind"), Number(opt("starts", 1)))) {
+      if (r.found.length || r.jerks.length) bad++;
+      console.log(`${r.found.length || r.jerks.length ? "BAD " : "ok  "} ${name}, ${r.pace}x, ${r.km.toFixed(1)} km${r.from ? `, begun ${r.from.toFixed(1)} m on` : ""}: ${r.found.length} jolts over 5 cm; it climbs or sinks ${(100 * r.step).toFixed(0)} cm a frame at most and is never nearer than ${r.over.toFixed(1)} m to the land${r.found.map((q) => `\n        ${q.day.toFixed(3)} km of the day (${q.way.toFixed(3)} of the way): ${q.cm.toFixed(0)} cm`).join("")}
+      the view: ${r.jerks.length} jerks; it turns by ${r.turned.toFixed(1)} and tips by ${r.tipped.toFixed(1)} degrees a second at most, and by ${r.hard.toFixed(1)} more or less from one frame to the next${r.against.length ? `; it goes round the other way than the road at ${r.against.map((k) => k.toFixed(3)).join(", ")} km` : ""}${r.jerks.slice(0, 12).map((q) => `\n        ${q.day.toFixed(3)} km of the day (${q.way.toFixed(3)} of the way): by ${q.by.toFixed(1)}`).join("")}`);
+    }
+  }
+  console.log(`${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  rmSync(dir, { recursive: true, force: true });
+  process.exit(bad || globalThis.worse ? 1 : 0);
 }
 const browser = await createRequire(import.meta.url)("playwright").chromium.launch(LAUNCH);
 let bad = 0;
@@ -163,7 +314,7 @@ try {
   // little otherwise each time; nor with --glide, --quick or a --still)
   const own = what.includes("film") && !args.some((w) => /^--(skip|glide|quick|still)/.test(w));
   if (what.includes("film") && !own && !args.includes("--patient")) console.log("(drawn the check's way: far shadows change at once. For the page's own: --patient \"--with=&sketch\")");
-  await page.goto(`file://${join(dir, "p.html")}?hold${(what.includes("first") && !args.includes("--whole")) || what.includes("hops") || what.includes("jumps") || what.includes("mended") || what.includes("record") || what.includes("lacks") || what.includes("astray") || own ? "&sketch" : ""}${opt("with", "")}${args.includes("--lite") ? "" : ["further=2.4", "fine=1"].map((o) => (new RegExp(`&${o.split("=")[0]}=`).test(opt("with", "")) ? "" : `&${o}`)).join("")}${(what.includes("first") || what.includes("hops") || what.includes("onward") || what.includes("own") || what.includes("kinds") || what.includes("nearing")) && !/without=/.test(opt("with", "")) ? "&without=motes" : ""}&w=${opt("w", what.includes("time") || what.includes("film") ? 1920 : 480)}&h=${opt("h", what.includes("time") || what.includes("film") ? 1080 : 270)}&seed=${opt("seed", "20261223")}&place=${opt("place", 1)}${args.includes("--lite") ? "&lite" : ""}${args.includes("--patient") || what.includes("astray") || own ? "&patient" : ""}`);
+  await page.goto(`file://${join(dir, "p.html")}?hold${(what.includes("first") && !args.includes("--whole")) || what.includes("hops") || what.includes("jumps") || what.includes("mended") || what.includes("record") || what.includes("lacks") || what.includes("astray") || what.includes("acts") || own ? "&sketch" : ""}${opt("with", "")}${args.includes("--lite") ? "" : ["further=2.4", "fine=1"].map((o) => (new RegExp(`&${o.split("=")[0]}=`).test(opt("with", "")) ? "" : `&${o}`)).join("")}${(what.includes("first") || what.includes("hops") || what.includes("onward") || what.includes("own") || what.includes("kinds") || what.includes("nearing")) && !/without=/.test(opt("with", "")) ? "&without=motes" : ""}&w=${opt("w", what.includes("time") || what.includes("film") ? 1920 : 480)}&h=${opt("h", what.includes("time") || what.includes("film") ? 1080 : 270)}&seed=${opt("seed", "20261223")}&place=${opt("place", 1)}${args.includes("--lite") ? "&lite" : ""}${args.includes("--patient") || what.includes("astray") || own ? "&patient" : ""}`);
   await page.waitForFunction(() => window.painted?.ready() || /wrong/.test(document.getElementById("loading").textContent), null, { timeout: 240000, polling: 250 });
   console.log(await page.evaluate(() => document.getElementById("loading").textContent || JSON.stringify(painted.marks)), "on", await page.evaluate(() => painted.info()), since());
   const pace = Number(opt("pace", 6));
@@ -218,7 +369,7 @@ try {
   }
   if (what.includes("sameland")) {
     // (a map and three figures were once worked out on land without the countries' shapes, and nothing said so: sums/opened.ts)
-    const { build } = await import("esbuild"), out = join(dir, "sums.mjs"), file = join(dir, "day.bin");
+    const { build } = esbuild(), out = join(dir, "sums.mjs"), file = join(dir, "day.bin");
     await build({ stdin: { contents: 'export * from "./sums/opened"; export { G, ground } from "../vista/land"; export { firstTo, plots, road } from "./road"; export { shaped } from "../vista/land";', resolveDir: from, loader: "ts" }, bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "error" });
     writeFileSync(file, Buffer.from(day, "base64"));
     const sums = await import(out), d = sums.openDay(file), seed = Number(opt("seed", "20261223")), R = sums.road(d.journey, sums.firstTo(d.spots, d.end), d.spots.map(({ x, z, at }) => ({ x, z, at }))), Q = sums.plots(R, d.spots, seed);
@@ -235,7 +386,16 @@ try {
     if (args.includes("--wrong")) { sums.shaped(); const w = sums.road(d.journey, sums.firstTo(d.spots, d.end), d.spots); tell(JSON.stringify(w.way) !== JSON.stringify(R.way), "left without the countries' shapes on purpose: the road comes out as another"); }
     console.log(since());
   }
+  // Every check but the first of a run gets the page as a visitor has it, and only a page that draws (whole.mjs).
+  await page.evaluate(REMEMBER);
+  let first = true;
+  const whole = async (name) => {
+    if (first) return void (first = false);
+    const other = await page.evaluate((mend) => window.whole(mend), !args.includes("--as-left"));
+    if (other < 0.02) tell(false, `${name}: the page does not draw any more after the checks before it (another in ${(100 * other).toFixed(1)}% of the picture, looking aside): what follows here says nothing`);
+  };
   if (what.includes("seams")) {
+    await whole("seams");
     const r = await page.evaluate(async () => {
       const P = painted, c = document.getElementById("view"), t = document.createElement("canvas"), rest = () => new Promise((f) => setTimeout(f, 4));
       t.width = c.width; t.height = c.height;
@@ -439,6 +599,7 @@ try {
     console.log(since());
   }
   if (what.includes("versions")) {
+    await whole("versions");
     // A row of the kinds that grow here, as large as on a screen of 1080 lines, and nothing else. They stand still and so do we; only the distances at which the versions change are moved, as if
     // we came from far off to near by. How much does each step change of what is seen of the trees? (A step is 4% of the way there.)
     for (const way of (opt("flat", "")).split(",")) for (const of of opt("of", "wood,low").split(",")) {
@@ -786,6 +947,7 @@ try {
     console.log(since());
   }
   if (what.includes("light")) {
+    await whole("light");
     // standing still while the day goes by, four times as fast as at the fastest pace: no frame may change the picture much more than the others do
     const r = await page.evaluate(async ([from, to, n]) => {
       const P = painted, c = document.getElementById("view"), t = document.createElement("canvas"), all = [];
@@ -812,6 +974,7 @@ try {
     console.log(since());
   }
   if (what.includes("land")) {
+    await whole("land");
     const r = await page.evaluate(async ([every, n]) => {
       const P = painted, L = P.parts.land.tell, c = document.getElementById("view"), rest = () => new Promise((f) => setTimeout(f, 4)), out = [], t = document.createElement("canvas"), px = L.px;
       t.width = c.width; t.height = c.height;
@@ -854,6 +1017,7 @@ try {
     console.log(since());
   }
   if (what.includes("ask")) {
+    await whole("ask");
     // any question: --js=FILE, code as warm.mjs takes it; pictures it keeps go to --out=PREFIX-name.png
     await page.evaluate(HELP);
     const cdp = args.includes("--profile") && (await profiler(page)), o = await page.evaluate(ASK, QUESTION);
@@ -862,6 +1026,7 @@ try {
     console.log(typeof o.said === "string" ? o.said : JSON.stringify(o.said), since());
   }
   if (what.includes("astray")) {
+    await whole("astray");
     // is any shadow on the ground that nothing throws, or is one missing (astray.mjs)? --go="Red maple lakes;Red maple lakes;10.7km;+160" [--pace=30] [--up=30], or journeys at random: --draw=K [--n=4], and
     // with --part=I --of=N the I-th N-th of them. --s=3 seconds each, a look every --look=10 frames; --out=NAME.jpg: the worst ones, beside the same moment with all shadows afresh
     const n = Number(opt("n", 4)), part = Math.floor(Number(opt("part", 0))), of = Number(opt("of", 1)),
@@ -880,6 +1045,7 @@ try {
     console.log(since());
   }
   if (what.includes("still")) {
+    await whole("still");
     // what changes in a picture held still while the walker goes on (still.mjs)? --at=10.8,11.9 [--pace=30] [--up=35] [--pitch=-0.62] [--n=16: looks, 15 a second] [--out=X: X-0.jpg ...]
     // --painted: after the brushes, four times a third of a second [--most=1.5: so much of the picture may change in each, %, by more than 45 of 765]
     const o = { pace: Number(opt("pace", 30)), up: Number(opt("up", 35)), n: Number(opt("n", 16)), png: !!opt("out", ""), most: Number(opt("most", 1.5)) },
@@ -889,6 +1055,7 @@ try {
     console.log(since());
   }
   if (what.includes("plots")) {
+    await whole("plots");
     // a village clears its plots just as new land has come in (forced, for it is a matter of some tenths of a second): does every tree drawn go on standing where one of its kind grows, and do the plots stay clear?
     // The wood's lists were told to the card again by the numbers of the old trees, looked up among the new: 490 of 3820 stood in the wrong place until all was chosen anew (2026-12-24)
     await page.evaluate(HELP);
@@ -912,6 +1079,7 @@ try {
     console.log(since());
   }
   if (what.includes("onward")) {
+    await whole("onward");
     // does anything come, go or change its shape at once (the owner, 2026-12-24: "We cannot tolerate any of this popping as this is supposed to be art, it needs to be seamless")? We go straight on,
     // and look all the while from where we began: nothing moves in that picture, so whatever changes in it from one frame to the next is a seam. The wind, the clouds and the beasts stand still
     await page.evaluate(HELP);
@@ -926,15 +1094,18 @@ try {
         if (without.includes("far")) L.noWood = true; if (without.includes("sharp")) L.sun.castShadow = false; for (const [n, o] of [["trees", P.wood().group], ["low", P.low().group], ["grass", P.parts.grass.group], ["built", P.works.group]]) o.visible = !without.includes(n);
         const yaw = P.eye.yaw, pitch = up > 5 ? -0.4 : 0, frame = (dt) => { P.step(dt); P.eye.yaw = yaw; P.eye.pitch = pitch; P.draw(dt); };
         P.eye.up = up; for (let k = 0; k < 60; k++) frame(1 / 30), k % 4 || (await rest()); while (P.busy()) frame(0), await rest(4); for (let k = 0; k < 40; k++) frame(1 / 30), await rest();
-        P.watch(true); frame(0); let was = grab(), shot = show && full(); const seams = [], dt = 1 / 30, v = 1.4 * pace, total = new Float32Array(X * Y); let use = L.woodAt.map((o) => o.use).join(), lists = [...[P.wood().was, P.low().was].map((o) => `${o.x} ${o.z}`), JSON.stringify(P.life.grazed ?? [])], n = 0, begun = 0;
+        // (to look on from behind, all that stands about is chosen anew, spread over some frames: until that is done nothing is held against the picture. A bush's shadow came one frame late at 9.14 km of the trial day, in the first frame only, and is not there with this)
+        P.watch(true); for (let k = 0; k < 8; k++) frame(0), await rest(); while (P.busy()) frame(0), await rest(4); frame(0); let was = grab(), shot = show && full(); const seams = [], dt = 1 / 30, v = 1.4 * pace, total = new Float32Array(X * Y); let use = L.woodAt.map((o) => o.use).join(), lists = [...[P.wood().was, P.low().was].map((o) => `${o.x} ${o.z}`), JSON.stringify(P.life.grazed ?? [])], n = 0, begun = 0, bolt = L.flash.intensity, bolts = 0;
         for (let m = 0; m < far; m += v * dt) {
           // (looked at from no further behind than that: what is seen is then what the walker sees, but for what lies beside us)
           if (back && m - begun > back) { begun = m; P.watch(false); P.watch(true); for (let k = 0; k < 3; k++) frame(0); was = grab().slice(); if (show) shot = full(); lists = [...[P.wood().was, P.low().was].map((o) => `${o.x} ${o.z}`), JSON.stringify(P.life.grazed ?? [])]; use = L.woodAt.map((o) => o.use).join(); }
           P.eye.x += Math.sin(yaw) * v * dt; P.eye.z += Math.cos(yaw) * v * dt; frame(dt); n++;
+          // (lightning is meant to come at once)
+          const lit = Math.abs(L.flash.intensity - bolt) > 0.004; bolt = L.flash.intensity; bolts += lit;
           const now = grab(), hit = []; let all = 0;
-          for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) { let s = 0; for (let j = 0; j < B; j++) for (let i = 0; i < B; i++) { const k = ((y * B + j) * W + x * B + i) * 4; s += Math.abs(now[k] - was[k]) + Math.abs(now[k + 1] - was[k + 1]) + Math.abs(now[k + 2] - was[k + 2]); } s /= 3 * B * B; all += s; total[y * X + x] += s; if (s > 5) hit.push([x, y, s]); }
+          for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) { let s = 0; for (let j = 0; j < B; j++) for (let i = 0; i < B; i++) { const k = ((y * B + j) * W + x * B + i) * 4; s += Math.abs(now[k] - was[k]) + Math.abs(now[k + 1] - was[k + 1]) + Math.abs(now[k + 2] - was[k + 2]); } s /= 3 * B * B; all += s; total[y * X + x] += lit ? 0 : s; if (s > 5) hit.push([x, y, s]); }
           const use1 = L.woodAt.map((o) => o.use).join(), lists1 = [...[P.wood().was, P.low().was].map((o) => `${o.x} ${o.z}`), JSON.stringify(P.life.grazed ?? [])];
-          if (hit.length) {
+          if (hit.length && !lit) {
             // (neighbours belong together)
             const left = new Map(hit.map((h) => [h[1] * X + h[0], h])), what = [use1 !== use && "far shadows anew", lists1[0] !== lists[0] && "trees chosen anew", lists1[1] !== lists[1] && "low things chosen anew", lists1[2] !== lists[2] && "grass laid short for the birds"].filter(Boolean).join(", ");
             while (left.size) { const [[k0, h0]] = left, q = [h0], part = []; left.delete(k0); while (q.length) { const h = q.pop(); part.push(h); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const k = (h[1] + j) * X + h[0] + i, e = left.get(k); if (e) left.delete(k), q.push(e); } }
@@ -947,19 +1118,20 @@ try {
           await rest();
         }
         P.watch(false); P.calm(false); P.eye.up = 1.7; L.noWood = false; L.sun.castShadow = true;
-        out.push({ km, name: document.getElementById("place").textContent, n, seams, moved: [...total].filter((v) => v > 12).length / total.length });
+        out.push({ km, name: document.getElementById("place").textContent, n, bolts, seams, moved: [...total].filter((v) => v > 12).length / total.length });
       }
       return out;
     }, [opt("at", "31.8,27.7,20.8,15.4").split(",").map(Number), Number(opt("pace", 2)), Number(opt("far", 40)), Number(opt("up", 1.7)), !!opt("out", ""), opt("less", "").split(","), Number(opt("back", 0)), Number(opt("least", 24))]);
     let pic = 0;
     for (const o of r) {
       const by = {}; for (const q of o.seams) { const e = (by[q.what || "by itself"] ??= [0, 0, 0]); e[0]++; e[1] = Math.max(e[1], q.n); e[2] = Math.max(e[2], q.s); }
-      tell(!o.seams.length, `${o.name}: ${o.seams.length} seams, ${o.seams.reduce((a, q) => a + q.n, 0)} squares in all, in ${o.n} frames, ${opt("far", 40)} m on${o.seams.length ? `: ${Object.entries(by).sort((a, b) => b[1][0] - a[1][0]).map(([k, [n, w, s]]) => `${n} ${k} (the largest ${w} squares, by ${s.toFixed(0)} of 255)`).join("; ")}` : ""}; ${(100 * o.moved).toFixed(1)}% of the picture changed in all`);
+      tell(!o.seams.length, `${o.name}: ${o.seams.length} seams, ${o.seams.reduce((a, q) => a + q.n, 0)} squares in all, in ${o.n} frames${o.bolts ? ` (${o.bolts} with lightning, left out)` : ""}, ${opt("far", 40)} m on${o.seams.length ? `: ${Object.entries(by).sort((a, b) => b[1][0] - a[1][0]).map(([k, [n, w, s]]) => `${n} ${k} (the largest ${w} squares, by ${s.toFixed(0)} of 255)`).join("; ")}` : ""}; ${(100 * o.moved).toFixed(1)}% of the picture changed in all`);
       for (const q of o.seams.sort((a, b) => b.n * b.s - a.n * a.s).slice(0, 8)) { console.log(`     at ${q.m.toFixed(1)} m: ${q.n} squares, by ${q.s.toFixed(0)}, ${q.w}x${q.h} at ${q.x},${q.y} of 640; ${q.what || "by itself"}`); if (q.url) writeFileSync(`${opt("out")}-seam${pic++}-${o.km}-${q.m.toFixed(1)}m.png`, Buffer.from(q.url.split(",")[1], "base64")); }
     }
     console.log(since());
   }
   if (what.includes("shadows")) {
+    await whole("shadows");
     // do shadows end some way round us, or change there (the owner, 2026-12-24: "very obvious when taking an overhead shot and moving, the shadows are only rendered for objects within some
     // certain radius")? From 60 m up, what lies in shadow at each distance, as drawn, held against the same with sharp ones as far as 300 m, and against none
     await page.evaluate(HELP);
@@ -991,6 +1163,7 @@ try {
     console.log(since());
   }
   if (what.includes("kinds")) {
+    await whole("kinds");
     // (three kinds of shadow follow on each other as one comes near: those of the further picture, of the nearer one, and the sharp ones. The same ground is drawn with each, from high up, where they lie open:
     // squares of 1/160 of the width that are another by over 10 of 255 will be seen to change when one gives way to the next. Birches threw whole ovals as far as 340 m, and thin ones
     // nearer. `shadows` holds only against each other how dark the ground is all in all, and found nothing. --up=45; --count: how many triangles each picture takes)
@@ -1026,6 +1199,7 @@ try {
     console.log(since());
   }
   if (what.includes("nearing")) {
+    await whole("nearing");
     // (does anything change its look or its shadow at once as one comes nearer, whatever is behind it: a version of itself, a kind of shadow, an edge of something that goes with us? One thing after another is
     // looked at from one and the same spot, 60 m off and up, so that its picture stands still, while the walker comes from 900 m to 15 m in steps of 5%, and all is as it is for them there. What changes from
     // one step to the next is a handover, and how much of the thing and its shadow it takes says how rough. After the owner's two films of shadows that dissolve into others, 2026-12-24.
@@ -1084,6 +1258,7 @@ try {
     console.log(since());
   }
   if (what.includes("company")) {
+    await whole("company");
     // (the owner, 2026-12-24: "You can see the shadow popping here it's very obvious with the animals on the left." They had none until they came into the square of the sharp ones, and no reflection where the film
     // rises toward us.) The herd stands still, and so do the wind and the light; we stand at several distances, and look at it through a glass, so that it is always as large
     await page.evaluate(HELP);
@@ -1128,6 +1303,7 @@ try {
     console.log(since());
   }
   if (what.includes("dome")) {
+    await whole("dome");
     // does the ground's shading grow finer in a ring round us as we walk (the owner, 2026-12-24: "like shading grows in detail in a dome around where I'm standing")? The same picture, drawn as
     // if all lay 15% further off to whatever goes by distance, and as it is: by how much each patch of 12 points gains in contrast, of what a picture can show
     const r = await page.evaluate(async ([at, weather, show]) => {
@@ -1152,6 +1328,7 @@ try {
     console.log(since());
   }
   if (what.includes("grass")) {
+    await whole("grass");
     // (--at=4.3,17.7: at those places; else --n of them, --every metres from the last)
     const r = await page.evaluate(async ([every, n, show, at]) => {
       const P = painted, G = P.parts.grass, c = document.getElementById("view"), rest = () => new Promise((f) => setTimeout(f, 4)), out = [], t = document.createElement("canvas");
@@ -1200,14 +1377,41 @@ try {
     }
     console.log(since());
   }
+  if (what.includes("acts")) {
+    await whole("acts");
+    // films that are played (acts/*.js; their first line says where each is and how long), one after the other on one page: --names=walk,bridge,... (none: all) --out=PREFIX (PREFIX-walk.mp4 ...) --crf=17 --fps=30 (60: to judge how somebody moves)
+    const F = Number(opt("fps", 30));
+    for (const { name, km, secs, text } of ACTS) {
+      const count = Math.round(secs * F), ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(F), "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-crf", opt("crf", "17"), "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", `${opt("out", "act")}-${name}.mp4`], { stdio: ["pipe", "inherit", "inherit"] }), ended = new Promise((f) => ff.on("close", f));
+      await page.evaluate(async ([km, code]) => {
+        const P = painted, rest = () => new Promise((f) => setTimeout(f, 3)); P.acted?.();
+        await P.stand(km * 1000); while (P.busy()) P.step(0), await rest(); P.walk(true, 1);
+        const own = P.step, play = await new (Object.getPrototypeOf(async () => {}).constructor)("P", code)(P), dev = P.parts.dev(), style = P.style(); let t = -5, us;
+        P.step = (dt) => { if (us) Object.assign(P.eye, us); own(dt); t += dt; const e = P.eye, c = dt ? (P.cam1 = play(t, dt)) : P.cam1; us = { x: e.x, z: e.z, yaw: e.yaw, pitch: e.pitch }; c ? P.be({ further: 2.4, going: 1.35, ...c }) : P.be(); };
+        P.acted = () => { P.step = own; P.be(); delete P.party.step; P.party.staged = false; P.party.look = undefined; };
+        for (let i = 0; i < 150; i++) { P.step(1 / 30); if (i < 130) (dev.run = style.draw = () => {}), P.draw(1 / 30), delete dev.run, delete style.draw; else P.draw(1 / 30); while (P.busy()) { P.step(0); await rest(); } if (i % 5 === 0) await rest(); }
+      }, [km, text]);
+      // (and, to look at without fetching the films: sixteen moments of each on a sheet, PREFIX-NAME.png, and which frames differ from the one before by far more than their neighbours do)
+      const steps = [];
+      for (let i = 0; i < count; i += 10) {
+        const part = await page.evaluate(async ([n, i, all, F]) => { const P = painted, c = document.getElementById("view"), out = [], S = (window.sheet1 = i ? window.sheet1 : Object.assign(document.createElement("canvas"), { width: 1920, height: 1080 })), T = (window.tiny1 = i ? window.tiny1 : Object.assign(document.createElement("canvas"), { width: 96, height: 54 })), tg = T.getContext("2d", { willReadFrequently: true }); for (let k = 0; k < n; k++) { P.step(1 / F); P.draw(1 / F); while (P.busy()) { P.step(0); await new Promise((f) => setTimeout(f, 3)); } tg.drawImage(c, 0, 0, 96, 54); const d = tg.getImageData(0, 0, 96, 54).data, was = i + k ? window.was1 : d; let m = 0; for (let j = 0; j < d.length; j++) m += Math.abs(d[j] - was[j]); window.was1 = d; (window.steps1 ??= []).push(m / (96 * 54 * 3)); const at = [...Array(16).keys()].findIndex((q) => Math.round((q * (all - 1)) / 15) === i + k); if (at >= 0) S.getContext("2d").drawImage(c, (at % 4) * 480, Math.floor(at / 4) * 270, 480, 270); out.push(c.toDataURL("image/jpeg", 0.95).split(",")[1]); await new Promise((f) => setTimeout(f, 0)); } const steps = window.steps1; window.steps1 = []; return { out, steps, sheet: i + n >= all ? S.toDataURL("image/png").split(",")[1] : undefined }; }, [Math.min(10, count - i), i, count, F]);
+        steps.push(...part.steps); if (part.sheet) writeFileSync(`${opt("out", "act")}-${name}.png`, Buffer.from(part.sheet, "base64"));
+        for (const j of part.out) ff.stdin.write(Buffer.from(j, "base64")) || (await new Promise((f) => ff.stdin.once("drain", f)));
+      }
+      ff.stdin.end(); await ended;
+      const odd = steps.map((v, i) => { const l = steps.slice(Math.max(1, i - 12), i + 13).sort((a, b) => a - b), mid = l[l.length >> 1]; return v > 2.5 * mid + 0.5 ? `${(i / F).toFixed(1)} s (${v.toFixed(1)} among ${mid.toFixed(1)})` : ""; }).filter(Boolean);
+      console.log(`${odd.length ? "look" : "ok  "} ${name}: ${odd.length ? `frames that stand out at ${odd.slice(0, 8).join(", ")}` : "no frame stands out"}`, since());
+    }
+  }
   if (what.includes("film")) {
+    await whole("film");
     // in pieces of a few frames, each a JPEG, straight into the film.
     // --skip=SECONDS: only a stretch of a longer film, that many seconds into it (for films shared out over many machines, tools/render-machine/github): all is
     // done up to there but the painting. Then, as before any film, --lead frames (20) are painted and thrown away, for what remembers the frames before (the steadying, the wet paint)
     const fps = 30, count = Math.round(Number(opt("s", 8)) * fps), skip = Math.round(Number(opt("skip", 0)) * fps), lead = Number(opt("lead", 20)), file = opt("out", "walk.mp4"), ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(fps), "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-crf", opt("crf", "17"), "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", file], { stdio: ["pipe", "inherit", "inherit"] }), ended = new Promise((f) => ff.on("close", f));
     if (skip && args.includes("--day")) throw new Error("--day goes by the whole film: no --skip with it");
     mkdirSync(dirname(resolve(file)), { recursive: true });
-    await page.evaluate(async ([from, pace, still, up, at, weather, show, before, lead, high, glide, all, call]) => {
+    await page.evaluate(async ([from, pace, still, up, at, weather, show, before, lead, high, glide, all, path, act, skipped]) => {
       const P = painted, rest = () => new Promise((f) => setTimeout(f, 4));
       if (at >= 0) { await P.stand(at * 1000); for (let k = 0; P.busy() && k < 4000; k++) P.step(0), await rest(); }
       if (show) { let done; P.show(show).then(() => (done = true)); while (!done) P.step(0), await rest(); }
@@ -1216,6 +1420,9 @@ try {
       from += at >= 0 ? P.where().along : 0;
       while (!show && P.where().along < from) { P.step(1 / 30); P.pose(1 / 30); while (P.busy()) { P.step(0); await rest(); } }
       P.walk(!still, pace);
+      // (--act=FILE.js[,FILE.js...]: a film that is played: their text, one after the other, gets P and says what happens at `t` seconds into the film (less than 0 in the run-up): `return (t, dt) => ({ x, y, z, yaw, pitch } or nothing)`, where the camera then is, in the world's metres; the walk itself goes on
+      // underneath as if it knew nothing of it. tools/strata-lab/painted/acts/)
+      if (act) { const own = P.step, play = await new (Object.getPrototypeOf(async () => {}).constructor)("P", act)(P); let t = (skipped - before) / 30, us; P.step = (dt) => { if (us) Object.assign(P.eye, us); own(dt); t += dt; const e = P.eye, c = dt ? (P.cam1 = play(t, dt)) : P.cam1; us = { x: e.x, z: e.z, yaw: e.yaw, pitch: e.pitch }; c ? P.be({ further: 2.4, going: P.where().going ?? 1.15, ...c }) : P.be(); }; }
       // (--glide=11.7,12.33,-0.2: straight from one place of the day to another, so high (--up) and tilted so, in the time of the whole film with its run-up: two versions then have the very same camera. At 30x
       // the page's own turns part by a little from run to run, and one film laid against another shows that and nothing else)
       if (glide) {
@@ -1224,18 +1431,22 @@ try {
         P.walk(true, pace); const [A, B] = spots, yaw = Math.atan2(B.x - A.x, B.z - A.z), own = P.step; let t = 0;
         P.step = (dt) => { own(dt); t += dt; const o = P.origin(), k = t / far, e = P.eye; e.x = A.x + (B.x - A.x) * k - o.x; e.z = A.z + (B.z - A.z) * k - o.z; e.yaw = yaw; e.pitch = tilt; e.up = high || 40; };
       }
+      // (--path=FILE.json: the camera from point to point, evenly in time: [[x, y, z, yaw, pitch], ...] in the world's metres, so high above the sea. The very same in two versions, whatever the land does)
+      if (path) { const own = P.step, day = at * 1000; let t = 0; P.step = (dt) => { own(dt); t += dt; const k = Math.min(0.99999, Math.max(0, (t - before / 30) / all)) * (path.length - 1), i = Math.floor(k), m = path[i].map((v, j) => v + (path[i + 1][j] - v) * (k - i)); P.be({ x: m[0], y: m[1], z: m[2], yaw: m[3], pitch: m[4], day, going: 1.35 * pace, further: 2.4 }); }; }
       if (up) (P.rise.t = 0), (P.rise.stay = 2);
       if (high) (P.rise.to = high), (P.rise.t = 0), (P.rise.stay = 1e9);
       if (call) P.life.clear(P.about().now), call === "feed" ? (P.life.next.feed = P.about().now) : P.life.come("feed", P.about(), call);
       // (a frame with nothing painted: the time, what drifts and what is chosen to be drawn go on as in any other)
       const dev = P.parts.dev(), style = P.style(), unpainted = () => { dev.run = style.draw = () => {}; P.draw(1 / 30); delete dev.run; delete style.draw; };
+      // (a storm's sky takes a third of a second a frame without a card: while nothing is painted, only its clock goes on)
       for (let i = 0; i < before; i++) {
         P.step(1 / 30);
-        i < before - lead ? unpainted() : P.draw(1 / 30);
+        const q = P.squall, skip = i < before - lead; /* (it comes up when we are under way and look along it: at the start the view turns, and it came from behind us) */ if (q?.running && weather === "storm" && i === 110) q.begin(P.eye.yaw, P.parts.light.dir, q.t); if (q && q.idle !== skip) { q.idle = skip; if (!skip) { const c = P.parts.cam.position; q.whole(c, P.under(), P.eye.yaw); } }
+        skip ? unpainted() : P.draw(1 / 30);
         while (P.busy()) { P.step(0); await rest(); }
         if (i % 5 === 0) await rest();
       }
-    }, [Number(opt("from", 0)), pace, args.includes("--still"), args.includes("--rise"), Number(opt("at", -1)), opt("weather", ""), opt("show", ""), 150 + skip, lead, Number(opt("up", 0)), opt("glide", "") ? opt("glide").split(",").map(Number) : null, count / fps, opt("call", "")]);
+    }, [Number(opt("from", 0)), pace, args.includes("--still"), args.includes("--rise"), Number(opt("at", -1)), opt("weather", ""), opt("show", ""), 150 + skip, lead, Number(opt("up", 0)), opt("glide", "") ? opt("glide").split(",").map(Number) : null, count / fps, PATH, ACT, skip]);
     const whole = args.includes("--day") ? await page.evaluate(() => { const d = painted.round(118, 242); painted.say(0); painted.settle(); for (let k = 0; k < 12; k++) painted.draw(1 / 30); return d; }) : 0;
     for (let i = 0; i < count; i += 10) {
       const part = await page.evaluate(async ([n, i, all, whole]) => {
@@ -1260,6 +1471,7 @@ try {
     console.log(await page.evaluate(async () => { await painted.test(); return document.getElementById("speed").textContent + "\n" + JSON.stringify(painted.tested); }), since());
   }
   if (what.includes("parts")) {
+    await whole("parts");
     // what each part of a frame costs: the frame without it, against the whole (ms, and how many triangles are drawn in all passes)
     const r = await page.evaluate(async ([share]) => {
       const P = painted, gl = P.renderer.getContext(), px = new Uint8Array(4), L = P.parts.light, out = [], done = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
@@ -1288,6 +1500,7 @@ try {
     console.log(since());
   }
   if (what.includes("same")) {
+    await whole("same");
     const ways = opt("ways", "over=2 over=1").split(" "), out = opt("out", "");
     if (out) mkdirSync(dirname(resolve(out)), { recursive: true });
     for (const place of opt("at", opt("places", opt("place", "1"))).split(",")) {
@@ -1327,6 +1540,7 @@ try {
     }
   }
   if (what.includes("hops")) {
+    await whole("hops");
     // (on and back by the buttons beside the day's bar: is one where one asked to be, and is anything to be seen of what is laid after that?)
     for (const place of opt("places", "2,4").split(",").map(Number)) {
       const rows = await page.evaluate(async ([place, steps]) => {
@@ -1366,6 +1580,7 @@ try {
     console.log(since());
   }
   if (what.includes("mended")) {
+    await whole("mended");
     // (what was only sketched for the first picture is laid in full where it lies, the nearest first: how soon, and is it then to the last bit what a laying of all of it gives, the picture behind us too?
     // --next: at the next place, that was laid beforehand)
     for (const place of opt("places", "2").split(",").map(Number)) {
@@ -1413,6 +1628,7 @@ try {
     console.log(since());
   }
   if (what.includes("own")) {
+    await whole("own");
     // (pops in the walker's own view, on the page as it is, walking its own way: at each step the new view is drawn with everything as it was a frame ago, and again as the page has it now. Whatever differs is
     // not the view: something came, went, or took another shape at once. `onward` looks on from behind, and has to switch off for that much of what can pop: the owner saw it, and that did not, 2026-12-24.
     // Whose it is: the same two pictures without sharp shadows, trees, low things, grass. The wind, the beasts, birds and what drifts in the air are still. --patient, as on the page; --pace= --s=seconds)
@@ -1429,13 +1645,15 @@ try {
         for (let k = 0; (P.busy() || k < 60) && k < 6000; k++) P.step(0), await rest(1);
         P.calm(true); for (let k = 0; k < 6; k++) P.draw(1 / 30); st.was ??= st.draw; const paint = st.draw; st.draw = () => ""; P.walk(true, pace);
         for (let k = 0; k < 45; k++) { P.step(1 / 30); P.draw(1 / 30); await rest(4); }
-        const o = { km, name: document.getElementById("place").textContent, frames: 0, skipped: 0, by: Object.fromEntries(ways.map(([n]) => [n, 0])), hit: 0, worst: [], each: [] }, from = P.where().day; let took = 0;
+        const o = { km, name: document.getElementById("place").textContent, frames: 0, skipped: 0, lit: 0, by: Object.fromEntries(ways.map(([n]) => [n, 0])), hit: 0, worst: [], each: [] }, from = P.where().day; let took = 0;
         for (let n = 0; n < secs * 30; n++) {
           const t = performance.now(), was = { ...P.origin() }, lists = [P.wood().was, P.low().was].map((q) => `${q.x} ${q.z}`).join(), use = L.woodAt.map((q) => q.use).join(), notes = P.notes.length;
           P.step(1 / 30); const now = P.origin();
           if (now.x !== was.x || now.z !== was.z) { P.draw(1 / 30); o.skipped++; continue; }
-          P.pose(1 / 30); const p = cam.position.clone(), q = cam.quaternion.clone(), a = take();
+          const lit = L.flash.intensity; P.pose(1 / 30); const p = cam.position.clone(), q = cam.quaternion.clone(), a = take();
           P.draw(1 / 30); const p1 = cam.position.clone(), q1 = cam.quaternion.clone(); cam.position.copy(p); cam.quaternion.copy(q); cam.updateMatrixWorld(); const b = take(); cam.position.copy(p1); cam.quaternion.copy(q1); cam.updateMatrixWorld();
+          // (lightning is meant to come at once)
+          if (Math.abs(L.flash.intensity - lit) > 0.004) { o.lit++; continue; }
           const hits = ways.map(([n], i) => { const h = jumps(a[i], b[i]); o.by[n] += h.length; return h; }), h = hits[0]; o.frames++; o.each.push(h.length); if (h.length) o.hit++;
           if (h.length) { const why = [[P.wood().was, P.low().was].map((q) => `${q.x} ${q.z}`).join() !== lists && "chosen anew", L.woodAt.map((q) => q.use).join() !== use && "far shadows anew", ...P.notes.slice(notes).map((q) => q.what)].filter(Boolean).join("+");
             const e = { n: h.length, s: Math.max(...h.map((q) => q[2])), at: P.where().day, why, x: Math.min(...h.map((q) => q[0])), y: Math.min(...h.map((q) => q[1])), x1: Math.max(...h.map((q) => q[0])), y1: Math.max(...h.map((q) => q[1])), without: hits.slice(1).map((q) => q.length) };
@@ -1448,16 +1666,17 @@ try {
     }, [opt("at", "11.3").split(",").map(Number), pace, Number(opt("s", 6)), !!opt("out", ""), args.includes("--long")]);
     for (const o of r) {
       const all = o.by.all;
-      tell(!all, `${o.name}, ${o.gone.toFixed(0)} m on at ${pace}x: ${all} squares of 1/80 of the width jump, in ${o.hit} of ${o.frames} frames${o.skipped ? ` (${o.skipped} not looked at)` : ""}; ${o.took.toFixed(0)} ms a frame${all && o.by.sharp !== undefined ? `; without sharp shadows ${o.by.sharp}, without trees ${o.by.trees}, without low things ${o.by.low}, without grass ${o.by.grass}` : ""}`);
+      if (!(o.gone > 1)) tell(false, `${o.name}: it did not walk on (the day ends there?), so this says nothing: choose another place`); else tell(!all, `${o.name}, ${o.gone.toFixed(0)} m on at ${pace}x: ${all} squares of 1/80 of the width jump, in ${o.hit} of ${o.frames} frames${o.skipped ? ` (${o.skipped} not looked at)` : ""}${o.lit ? ` (and ${o.lit} with lightning, left out)` : ""}; ${o.took.toFixed(0)} ms a frame${all && o.by.sharp !== undefined ? `; without sharp shadows ${o.by.sharp}, without trees ${o.by.trees}, without low things ${o.by.low}, without grass ${o.by.grass}` : ""}`);
       for (const [i, e] of o.worst.entries()) { console.log(`     ${e.n} squares, by ${e.s.toFixed(0)} at most, at ${(e.at / 1000).toFixed(3)} km, x ${e.x}-${e.x1}, up ${e.y}-${e.y1}; ${e.without.length ? `without sharp, trees, low, grass: ${e.without.join(", ")}; ` : ""}${e.why || "by itself"}`); if (e.url) writeFileSync(`${opt("out")}-${o.km}-${i}.jpg`, Buffer.from(e.url.split(",")[1], "base64")); }
     }
     console.log(since());
   }
   if (what.includes("behind")) {
+    await whole("behind");
     // (walking on, or going up as by the E key, does anything come late from behind a hill, or for want of its shape? What the eye has a clear line to and is in no list, frame by frame, and what should be
     // seen in full in a version that is not made yet. By count, nothing drawn, in time as it passes: --patient, as on the page. `--ways=1,6,30,up7,up30`: paces, and metres a second straight up. `--lay`: new land comes in
     // meanwhile; give it `--s=35` in software)
-    for (const km of opt("at", "34.4,14.2,27.7").split(",").map(Number)) {
+    for (const km of opt("at", "31.9,14.2,27.7").split(",").map(Number)) {
       const cdp = args.includes("--profile") && (await profiler(page));
       const r = await page.evaluate(async ([km, ways, secs, wrong, lay]) => {
         const P = painted, cam = P.parts.cam, e = P.eye, G = P.parts.grids, two = [["tree", P.wood()], ["low", P.low()]], out = [], rest = (ms) => new Promise((f) => setTimeout(f, ms)), TOLD = 9, tan = Math.tan(Math.atan(Math.tan((cam.fov * Math.PI) / 360) * cam.aspect)), PT = 1303.7 * P.fine();
@@ -1512,11 +1731,12 @@ try {
         return { out, where: document.getElementById("place").textContent };
       }, [km, opt("ways", "1,6,30,up7,up30").split(","), Number(opt("s", 8)), Number(opt("wrong", 0)), args.includes("--lay")]);
       if (cdp) await functions(cdp);
-      for (const o of r.out) tell(!o.late && !o.lack, `${r.where}, ${o.way.startsWith("up") ? `up by ${o.way.slice(2)} m a second` : `on at ${o.way}x, ${o.gone.toFixed(0)} m`}: in ${o.late} of ${o.frames} frames something in plain sight is in no list${o.late ? `, ${o.most} at most (the most to be seen ${o.tall.toFixed(0)} points: ${o.what})` : ""}; in ${o.lack} a shape was not made yet${o.lack ? `, ${o.lacks} at most (${o.missing})` : ""};${o.handed ? ` handed over to new land in ${o.handed} of them;` : ""}${o.laid === 0 ? " (the new land was not ready in this time: --s=30)" : ""} the longest frame took the processor ${o.longest.toFixed(1)} ms`);
+      for (const o of r.out) if (!o.way.startsWith("up") && !(o.gone > 1)) tell(false, `${r.where}, ${km} km, on at ${o.way}x: it did not walk on (the day ends there?), so this says nothing: choose another place`); else tell(!o.late && !o.lack, `${r.where}, ${o.way.startsWith("up") ? `up by ${o.way.slice(2)} m a second` : `on at ${o.way}x, ${o.gone.toFixed(0)} m`}: in ${o.late} of ${o.frames} frames something in plain sight is in no list${o.late ? `, ${o.most} at most (the most to be seen ${o.tall.toFixed(0)} points: ${o.what})` : ""}; in ${o.lack} a shape was not made yet${o.lack ? `, ${o.lacks} at most (${o.missing})` : ""};${o.handed ? ` handed over to new land in ${o.handed} of them;` : ""}${o.laid === 0 ? " (the new land was not ready in this time: --s=30)" : ""} the longest frame took the processor ${o.longest.toFixed(1)} ms`);
     }
     console.log(since());
   }
   if (what.includes("turns")) {
+    await whole("turns");
     // (the view turned quickly, as a drag of the mouse does it, on the spot: what should be in the picture, or throw a sharp shadow and stands in it, and is in no list, frame by frame? By count, nothing drawn.
     // It comes a frame or more late then, and pops in. Run with --patient, as on the page: without it all is chosen at once)
     if (!args.includes("--patient")) console.log("(without --patient nothing can come late)");
@@ -1566,6 +1786,7 @@ try {
     console.log(since());
   }
   if (what.includes("costs")) {
+    await whole("costs");
     // (does what is always kept for "Mark a problem" cost anything? The walk with it and without, by turns, each frame waited for)
     const r = await page.evaluate(async ([at, n, turns]) => {
       const P = painted, gl = P.renderer.getContext(), px = new Uint8Array(4), done = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), rest = () => new Promise((f) => setTimeout(f, 0)), on = [], off = [], own = [[], []];
@@ -1644,6 +1865,7 @@ try {
     console.log(since());
   }
   if (what.includes("casters")) {
+    await whole("casters");
     // (what throws a sharp shadow is only what can throw one into view. Against all that stands in the square and round it: as chosen, then 7 m on and turned by 0.1 with the same lists, which is as long as they serve)
     for (const km of opt("at", "27.7,13.6,31.8").split(",").map(Number)) {
       const r = await page.evaluate(async ([km, turns]) => {
@@ -1726,6 +1948,7 @@ try {
     console.log(since());
   }
   if (what.includes("lacks")) {
+    await whole("lacks");
     for (const [place, pace] of opt("places", "2,5").split(",").flatMap((p) => opt("paces", "6,30").split(",").map((q) => [Number(p), Number(q)]))) {
       const r = await page.evaluate(async ([place, pace, secs]) => {
         const P = painted, rest = (ms) => new Promise((f) => setTimeout(f, ms)), said = [];
@@ -1748,6 +1971,7 @@ try {
     console.log(since());
   }
   if (what.includes("blanks")) {
+    await whole("blanks");
     const r = await page.evaluate(async ([frames, pace]) => {
       const P = painted, rest = () => new Promise((f) => setTimeout(f, 0)), said = [], ways = [["tree", P.wood()], ["low thing", P.low()]], had = new Map();
       let kinds = 0, most = 0, taken = 0;
@@ -1762,7 +1986,7 @@ try {
         for (const [name, w] of ways) for (const [id, k] of w.kinds) {
           const m = k.meshes[2], now = !!m && (w.asPictures.has(k) || (m.mesh.visible && m.g.instanceCount > 0)), key = name + id;
           // (it was there a frame ago, and still is on the list: then it has to be seen, one way or the other, and not both)
-          if (had.get(key) && m.list.length && !now) said.push(`${(P.where().day / 1000).toFixed(2)} km: ${name} ${id}, ${m.list.length} of them, not drawn at all`);
+          if (had.get(key) && (m.shown ?? m.list).length && !now) said.push(`${(P.where().day / 1000).toFixed(2)} km: ${name} ${id}, ${m.list.length} of them, not drawn at all`);
           if (m && w.asPictures.has(k) && m.mesh.visible && m.g.instanceCount) said.push(`${(P.where().day / 1000).toFixed(2)} km: ${name} ${id} drawn twice`);
           had.set(key, now);
         }
@@ -1774,6 +1998,7 @@ try {
     tell(!r.said.length && (!args.includes("--lite") || r.kinds > 0), `${r.km.toFixed(1)} km walked, every frame: no kind of tree or low thing is gone, or there twice, while the wood is chosen anew; up to ${r.kinds} kinds as pictures, ${r.taken} had theirs taken on the way, at most ${r.most} in a frame${r.said.length ? `: BAD ${r.said.length} times, ${r.said.slice(0, 5).join("; ")}` : ""} (${since()})`);
   }
   if (what.includes("nearing")) {
+    await whole("nearing");
     // walk up to single bushes and stones and draw each at every distance, as large as it is there: a row for each (--at=km,km --many=5 --out=PATH)
     const r = await page.evaluate(async ([ats, many, low]) => {
       const P = painted, c = document.getElementById("view"), rest = () => new Promise((f) => setTimeout(f, 0)), D = [150, 110, 80, 62, 50, 42, 34, 28, 22, 17, 13], S = 150, s = document.createElement("canvas"), g = s.getContext("2d"), said = [];
@@ -1815,11 +2040,14 @@ try {
     console.log("nearing", since());
   }
   if (what.includes("stays")) {
-    // every tree, bush and stone in the picture, followed frame by frame: none may go while we come nearer, or be there all at once (--fps=17 --paces=1,6,30 --s=20 --at=km,km)
+    await whole("stays");
+    // every tree, bush and stone in the picture, followed frame by frame: none may go while we come nearer, or be there all at once (--fps=17 --paces=1,6,30 --s=20 --at=km,km; --blind: every hundredth frame counts as if nothing were drawn, which has to fail)
     let bad = 0;
     for (const p of opt("paces", "1,6,30").split(",").map(Number)) {
-      const r = await page.evaluate(async ([pace, fps, secs, at]) => {
-        const P = painted, rest = () => new Promise((f) => setTimeout(f, 0)), ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a || 1e-9))); return t * t * (3 - 2 * t); }, out = { frames: 0, followed: 0, gone: {}, came: {}, ways: [], km: 0 };
+      const r = await page.evaluate(async ([pace, fps, secs, at, blind]) => {
+        const P = painted, rest = () => new Promise((f) => setTimeout(f, 0)), ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a || 1e-9))); return t * t * (3 - 2 * t); }, out = { frames: 0, followed: 0, gone: {}, came: {}, ways: [], km: 0, hidden: 0 },
+          // (by how much the land stands over the line from the eye to a thing's top, at the most (m): more than 0 and it is behind a hill. The page leaves out what is, a tile of 64 m at a time, and that may come and go as it likes)
+          over = (x, top, z) => { const e = P.parts.cam.position, o = P.origin(), ex = e.x + o.x, ez = e.z + o.z, n = Math.ceil(Math.hypot(x - ex, z - ez) / 1.5); let most = -1e9; for (let i = 2; i < n - 1; i++) { const k = i / n; most = Math.max(most, P.parts.grids.land(ex + (x - ex) * k, ez + (z - ez) * k) - (e.y + (top - e.y) * k)); } return most; };
         for (const km of at.length ? at : [undefined]) {
           if (km !== undefined) await P.stand(km * 1000);
           for (let k = 0; P.busy() && k < 4000; k++) P.step(0), await rest();
@@ -1830,7 +2058,10 @@ try {
             const w = P.where(), half = P.half ? P.half() : 0.6, fx = Math.sin(w.yaw), fz = Math.cos(w.yaw), tan = Math.tan(Math.min(1.3, half * 0.97));
             [P.wood(), P.low()].forEach((W, wi) => {
               const lists = new Map(), T = W.T, told = W.told, n = told.length / (T.length / 6);
-              for (const k of W.kinds.values()) k.meshes.forEach((m, lod) => { if (m) { const b = m.band; for (const q of m.list) { let l = lists.get(q); if (!l) lists.set(q, (l = [])); l.push(b); } } });
+              // (by place: a list's numbers go into the table it was chosen from, `of`. In the frame in which new land brings a new table the low plants are still drawn from the old one, for the trees were chosen in that frame; looked up in the new
+              // table, up to 226 plants seemed to go and come at 30x, on machines slow enough at drawing)
+              const placed = (A, q) => `${Math.round(A[q * 6] * 4)} ${Math.round(A[q * 6 + 2] * 4)} ${A[q * 6 + 4]}`;
+              if (!(blind && i % 100 === 99)) for (const k of W.kinds.values()) k.meshes.forEach((m, lod) => { if (m) { const b = m.band, A = m.of ?? T; for (const q of m.list) { const at = placed(A, q); let l = lists.get(at); if (!l) lists.set(at, (l = [])); l.push(b); } } });
               const now = new Map(), far = W.reach[2] * (wi ? 0.7 : 0.16); // (trees further off are hidden and shown again by hills)
               const c0 = Math.floor((w.x - far) / 64);
               for (const [key, list] of W.tiles) for (const q of list) {
@@ -1839,17 +2070,21 @@ try {
                 const d = Math.hypot(dx, dz), f = dx * fx + dz * fz;
                 if (d > far || f < 6 || Math.abs(dx * fz - dz * fx) > f * tan || !W.kinds.has(told[q * n + 8])) continue;
                 const j = told[q * n + 4]; let shown = 0;
-                for (const b of lists.get(q) ?? []) shown += ss(b.x, b.y, d / j) * (1 - ss(b.z, b.w, d / (b.w > 1400 ? 1 : j)));
+                const id = placed(T, q); for (const b of lists.get(id) ?? []) shown += ss(b.x, b.y, d / j) * (1 - ss(b.z, b.w, d / (b.w > 1400 ? 1 : j)));
                 // (what gives way to something being built goes over some seconds)
                 { const g = Math.floor(told[q * n + 3]); if (g) shown *= 1 - W.leaving.value.getComponent(g - 1); }
-                const id = `${Math.round(T[q * 6] * 4)} ${Math.round(T[q * 6 + 2] * 4)} ${T[q * 6 + 4]}`, h = was[wi].get(id), high = told[q * n] / d * 480;
+                const h = was[wi].get(id), high = told[q * n] / d * 480;
                 // (how many points of 540 it is high; and for how many frames it has been in the picture)
                 now.set(id, [shown, d, (h?.[2] ?? 0) + 1, high]);
                 if (high < 5) continue;
                 out.followed++;
                 const say = (to) => { const g = Math.min(4, Math.floor(d / 20)) * 20; (to[`${names[wi]} at ${g}${g === 80 ? " m on" : `-${g + 20} m`}`] ??= [0, 0])[0]++; to[`${names[wi]} at ${g}${g === 80 ? " m on" : `-${g + 20} m`}`][1] = Math.max(to[`${names[wi]} at ${g}${g === 80 ? " m on" : `-${g + 20} m`}`][1], Math.round(high)); };
-                if (h && h[2] > 3 && h[0] > 0.8 && shown < 0.45) say(out.gone), out.ways.length < 6 && out.ways.push(`${(w.day / 1000).toFixed(3)} km: ${names[wi]} ${T[q * 6 + 4]} gone at ${d.toFixed(0)} m (${h[0].toFixed(2)} to ${shown.toFixed(2)}), in ${(lists.get(q) ?? []).length} lists`);
-                if (h && h[2] > 3 && h[0] < 0.2 && shown > 0.7) say(out.came);
+                const went = h && h[2] > 3 && h[0] > 0.8 && shown < 0.45, came = h && h[2] > 3 && h[0] < 0.2 && shown > 0.7;
+                if (!went && !came) continue;
+                const by = over(T[q * 6], T[q * 6 + 1] + told[q * n], T[q * 6 + 2]);
+                if (by > 0.1) { out.hidden++; if (out.hidden < 4) out.ways.push(`${(w.day / 1000).toFixed(3)} km: ${names[wi]} ${went ? "gone" : "come"} at ${d.toFixed(0)} m, ${high.toFixed(0)} points high, behind a hill: the land stands ${by.toFixed(1)} m over the line to its top`); continue; }
+                if (went) say(out.gone), out.ways.length < 9 && out.ways.push(`${(w.day / 1000).toFixed(3)} km: ${names[wi]} ${T[q * 6 + 4]} gone at ${d.toFixed(0)} m (${h[0].toFixed(2)} to ${shown.toFixed(2)}), in ${(lists.get(id) ?? []).length} lists; the line to its top is ${(-by).toFixed(1)} m clear of the land`);
+                if (came) say(out.came);
               }
               // (what was in the picture and is not in the land any more)
               for (const [id, h] of was[wi]) if (!now.has(id) && h[0] > 0.8 && h[2] > 3 && h[3] > 5) {
@@ -1863,15 +2098,16 @@ try {
           P.walk(false); P.quiet(false); out.km += (P.where().day - from) / 1000;
         }
         return out;
-      }, [p, Number(opt("fps", 17)), Number(opt("s", 20)), opt("at", "").split(",").filter(Boolean).map(Number)]);
+      }, [p, Number(opt("fps", 17)), Number(opt("s", 20)), opt("at", "").split(",").filter(Boolean).map(Number), args.includes("--blind")]);
       const list = (o) => Object.entries(o).sort((a, b) => b[1][0] - a[1][0]).map(([k, [n, h]]) => `${n} ${k} (the largest ${h} points high)`).join(", ") || "none", n = Object.values(r.gone).reduce((a, x) => a + x[0], 0), m = Object.values(r.came).reduce((a, x) => a + x[0], 0);
       bad += n + m;
-      tell(!(n + m), `${p}x, ${r.km.toFixed(1)} km, ${r.frames} frames, ${opt("fps", 17)} a second: gone while in the picture: ${list(r.gone)}; there all at once: ${list(r.came)}`);
+      tell(!(n + m), `${p}x, ${r.km.toFixed(1)} km, ${r.frames} frames, ${opt("fps", 17)} a second: gone while in the picture: ${list(r.gone)}; there all at once: ${list(r.came)}${r.hidden ? `; and ${r.hidden} went or came behind a hill, where nobody sees it` : ""}`);
       for (const t of r.ways) console.log(`     ${t}`);
     }
     console.log("stays", since());
   }
   if (what.includes("triangles")) {
+    await whole("triangles");
     // (grass has a count of its own: most of its blades are not up yet and touch no point, and leaving it out saved an Adreno 640 nothing)
     const budget = Number(opt("budget", args.includes("--lite") ? 800000 : 0)),
       r = await page.evaluate(async ([at, walk, weather]) => {
@@ -1920,6 +2156,7 @@ try {
     console.log(since());
   }
   if (what.includes("echo")) {
+    await whole("echo");
     const out = opt("out", "");
     if (out) mkdirSync(dirname(resolve(out)), { recursive: true });
     const r = await page.evaluate(async ([show, few]) => {
@@ -1994,6 +2231,7 @@ try {
         console.log(since());
       }
   if (what.includes("late")) {
+    await whole("late");
     // (--profile: and which functions it is that take the time, their own, of what is not waiting)
     const cdp = args.includes("--profile") && (await profiler(page));
     const r = await page.evaluate(async ([pace, lays, most, drawn]) => {
@@ -2042,6 +2280,7 @@ try {
     console.log(since());
   }
   if (what.includes("jumps")) {
+    await whole("jumps");
     // (how long a jump is waited for, and what is missing or changes after its first picture, wherever one turns: --places=4,1,5,22.66km (a kilometre: as the day's bar takes one there) --look: with pictures all round, at once and when all is done. On a real card for the times)
     for (const place of opt("places", "4,1,5").split(",").map((v) => (v.endsWith("km") ? v : Number(v)))) {
       const r = await page.evaluate(async ([place, look, views]) => {
@@ -2073,6 +2312,7 @@ try {
     console.log(since());
   }
   if (what.includes("legs")) {
+    await whole("legs");
     // (several stretches one after another, each as `time` walks: --legs=27.7x6,27.7x30: at so many km, at that pace, for --s seconds. For holding one version against another on a real card)
     for (const [km, by, less] of opt("legs", "27.7x6,27.7x30").split(",").map((l) => l.match(/^([\d.]+)x([\d.]+)(?:-(\w+))?$/)).map((m) => [Number(m[1]), Number(m[2]), m[3]])) {
       const r = await page.evaluate(async ([km, pace, s, less, lead, call]) => {
@@ -2131,6 +2371,50 @@ try {
       }, [Number(opt("place", 1)), Number(opt("pace", 6)), Number(opt("s", 30)), most, Number(opt("at", 0))]);
     tell(!r.out.length, `the page's own work takes at most ${r.long.toFixed(0)} ms a frame, in ${r.n} frames${r.whole ? `, all laid after ${(r.whole / 1000).toFixed(0)} s` : " (NOT ALL LAID YET: --s= longer)"}; over ${most}: ${r.out.join("; ") || "none"}`);
     tell(!r.again.length, `what is built is made once: ${r.again.length ? `made again and again: ${r.again.join(", ")}` : "nothing made twice"}`);
+  }
+  if (what.includes("roofs")) {
+    const out = join(dir, "roofs.mjs"), day = String(opt("seed", "20261223"));
+    await esbuild().build({ stdin: { contents: 'export { roofs, pierced } from "./sums/roofs";', resolveDir: from, loader: "ts" }, bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "error" });
+    const { roofs, pierced } = await import(out), said = execFileSync("node", [join(from, "worlds.mjs"), join(tmpdir(), "painted-worlds"), `--from=${day}`, "--days=1"], { encoding: "utf8" }), all = roofs(join(said.trim().split("\n").pop().replace(/: \d+ days?,.*/, ""), `${day}.bin`));
+    if (!all.length) tell(false, `no such rock on ${day}: a trial day has it (LANDS=new --seed=20261227)`);
+    // (how fast, by hand so high, risen by itself so high, from so far before it, to so far behind its beginning or its end)
+    const walks = [[1, 4.6, 28, -170, 60, 0], [6, 4.6, 28, -260, 0, 120], [6, 40, 0, -260, 0, 160], [30, 40, 0, -620, 0, 300], [30, 4.6, 0, -300, 0, 100]], only = opt("only", "");
+    for (const r of all) {
+      console.log(`     ${r.as}: ${(r.from / 1000).toFixed(2)} to ${(r.to / 1000).toFixed(2)} km, ${r.low.toFixed(1)} m high over the way at the lowest`);
+      for (const [i, [pace, hand, risen, a, b, c]] of walks.entries()) {
+        if (only !== "" && Number(only) !== i) continue;
+        // (the canyon's town lies right before the day's end, where the walk halts)
+        const { path, to, them } = await page.evaluate(async ([pace, hand, risen, from, to1]) => {
+          const P = painted, to = Math.min(to1, P.long() - 6), out = [], dt = pace < 3 ? 1 / 10 : 1 / 30, t0 = performance.now();
+          P.eye.up = hand; await P.stand(from); P.walk(true, pace); Object.assign(P.rise, { on: true, to: risen, now: risen, v: 0, t: 0, stay: 1e9 }); P.pose(2);
+          for (let k = 0; P.day() < to && k < 9000 && performance.now() - t0 < 200000; ) { if (P.where().room < 320) { P.step(0); await new Promise((f) => setTimeout(f, 2)); continue; } P.step(dt); P.set({ time: P.time() + dt }); P.pose(dt); const w = P.where(); out.push([w.x, P.parts.cam.position.y, w.z, w.day, dt]); if (++k % 15 === 0) await new Promise((f) => setTimeout(f, 0)); }
+          P.eye.up = 4.6; return { path: out, to, them: !!P.herds.party };
+        }, [pace, hand, risen, r.from + a, c ? r.to + c : r.from + b]), got = pierced([r], path), v = path.map((q, k) => (k ? (q[1] - path[k - 1][1]) / q[4] : 0)), jerk = Math.max(...v.slice(2).map((w, k) => Math.abs(w - v[k + 1]))), done = path.at(-1)[3] >= to - 1;
+        // (with the travellers along the camera has shots of its own, down to them and up again: how it moves is judged without them, --with=&alone)
+        tell(!got.n && done && (them || jerk < 1 + 0.05 * pace), `${pace}x, ${hand > 5 ? `${hand} m up by hand` : risen ? `risen by itself, ${risen} m` : "at eye height"}, ${path.length} frames: ${got.n ? `in the rock or over it in ${got.n}, by ${got.most.toFixed(1)} m at ${(got.at / 1000).toFixed(3)} km` : `under it all the way, ${got.near.toFixed(1)} m at the nearest`}; it goes up or down by ${Math.max(...v.map(Math.abs)).toFixed(1)} m/s at most, and that changes by ${jerk.toFixed(2)} in a frame${done ? "" : " (NOT ALL OF IT WALKED)"}`);
+      }
+      if (only !== "") continue;
+      const jumps = [];
+      for (const k of [0.04, 0.25, 0.5, 0.75, 0.96]) jumps.push(...(await page.evaluate(async (at) => { const P = painted; P.eye.up = 40; P.walk(false, 1); await P.stand(at); P.pose(0); const w = P.where(), a = [[w.x, P.parts.cam.position.y, w.z, w.day, 0]]; P.eye.up = 4.6; return a; }, r.from + k * (r.to - r.from))));
+      const got = pierced([r], jumps); tell(!got.n, `five jumps into it with the view 40 m up: ${got.n ? `in the rock ${got.n} times, by ${got.most.toFixed(1)} m at the most` : `under it each time, ${got.near.toFixed(1)} m at the nearest`}`);
+    }
+  }
+  if (what.includes("ends")) {
+    for (const pace of String(opt("paces", "1,6,30")).split(",").map(Number)) {
+      const r = await page.evaluate(async (pace) => {
+        const P = painted, rest = () => new Promise((f) => setTimeout(f, 1)), long = P.long(), v = 1.35 * pace;
+        await P.stand(long - Math.max(12, 5 * v)); P.walk(true, pace);
+        const at0 = P.day(); let most = 0, secs = 0, fastest = 0;
+        // (so long that who does not stop goes well past it; what has to load meanwhile is waited for, and does not count)
+        for (let k = 0, n = Math.round(25 / (1 / 30)); k < n; k++) { const w = P.where(); if (w.room < 320) { P.step(0); await rest(); if (++secs < 3000) k--; continue; } P.step(1 / 30); P.set({ time: P.time() + 1 / 30 }); fastest = Math.max(fastest, P.where().going); most = Math.max(most, P.day()); if (k % 10 === 0) await rest(); }
+        const end = P.where(), still = P.still(), bar = Number(document.getElementById("day").getAttribute("aria-valuenow")), says = document.getElementById("walk").textContent;
+        document.getElementById("walk").click(); let after = P.day(); const t = performance.now();
+        while (performance.now() - t < 60000 && ((after = P.day()) > 500 || P.aim() !== undefined)) { P.step(1 / 30); await new Promise((f) => setTimeout(f, 20)); }
+        return { long, at0, most, day: P.day(), end: end.day, going: end.going, walking: still.walking, says, bar, after, fastest };
+      }, pace);
+      const ok = Math.abs(r.end - r.long) < 3 && r.most < r.long + 1 && r.going < 0.01 && !r.walking && r.after < 500;
+      tell(ok, `at ${pace}x from ${(r.at0 / 1000).toFixed(3)} km: the bar ends at ${(r.long / 1000).toFixed(3)} km, the walk ${r.walking ? `goes on past ${(r.end / 1000).toFixed(3)} km` : `ends at ${(r.end / 1000).toFixed(3)} km`} (${r.going.toFixed(2)} m/s then, ${r.fastest.toFixed(1)} at most; the button says ${r.says}); pressed again, one is at ${(r.after / 1000).toFixed(3)} km`);
+    }
   }
   if (what.includes("time")) {
     const r = await page.evaluate(async ([pace, s]) => {

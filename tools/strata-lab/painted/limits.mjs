@@ -66,7 +66,7 @@ try {
     };
   });
   await page.goto(`file://${file}?hold&w=240&h=330&seed=20261222&place=5${lite ? "&lite" : ""}`);
-  await page.waitForFunction(() => window.painted?.ready() || /wrong/.test(document.getElementById("loading")?.textContent ?? ""), null, { timeout: 100000, polling: 250 });
+  await page.waitForFunction(() => window.painted?.ready() || /wrong/.test(document.getElementById("loading")?.textContent ?? ""), null, { timeout: 240000, polling: 250 });
   const r = await page.evaluate(() => (painted.draw(0), window.programs)),
     uncounted = r.filter((p) => p.pixel.why || p.corner.why);
   for (const p of r) if ((p.pixel.n ?? 0) > 16 || (p.corner.n ?? 0) > 16 || (p.pixel.n ?? 0) + (p.corner.n ?? 0) > 32) bad++, console.log(`BAD  ${p.what}: ${p.pixel.n} textures for a pixel, ${p.corner.n} for a corner (${p.pixel.names.join(" ")})`);
@@ -74,7 +74,7 @@ try {
   if (lite && !r.some((p) => /picture/.test(p.what))) bad++, console.log("BAD  no far tree's picture among them");
   if (!bad) console.log(`ok   ${r.length} programs; the most a pixel reads is ${most.pixel.n} textures, in ${most.what} (16 allowed), a corner ${Math.max(...r.map((p) => p.corner.n ?? 0))}`);
   // (one that could not be counted might be the one: say so, and which textures it names)
-  for (const p of uncounted) console.log(`     not counted: ${p.what}: ${(p.pixel.why ?? p.corner.why).replace(/\s+/g, " ").slice(0, 140)}`);
+  for (const p of uncounted) (bad++, console.log)(`BAD  does not compile: ${p.what}: ${(p.pixel.why ?? p.corner.why).replace(/\s+/g, " ").slice(0, 140)}`);
 } finally {
   await browser.close();
   rmSync(dir, { recursive: true, force: true });

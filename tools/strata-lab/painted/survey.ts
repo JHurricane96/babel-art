@@ -5,6 +5,7 @@ import { KIND } from "../vista/common";
 import { ZONE, BIOMES } from "../../../engine/strata/biomes";
 import { G, biomeAt, ground, groundKind } from "../vista/land";
 import { regionOf } from "./regions";
+import { sheer } from "./road";
 
 export const RAYS = 36,
   /** Rays in a view: 70 degrees. */
@@ -52,6 +53,9 @@ export const mean = (r: View[]): View => {
   const m = (k: keyof View) => r.reduce((a, x) => a + x[k], 0) / r.length;
   return { face: m("face"), below: m("below"), ridges: m("ridges"), far: m("far"), sky: m("sky") };
 };
+/** Land with the crowns of a dense wood on it, from some way off a place (what stands near is seen through, and known tree by tree): so high does it hide what lies behind (m). A clearing in the giant forest looked down into a valley by the land alone, and into trees by the eye. */
+const CROWNS: Record<string, number> = { "Giant forest": 24 };
+export const wooded = (at: (x: number, z: number) => number, x: number, z: number) => (u: number, v: number) => at(u, v) + (Math.hypot(u - x, v - z) > 130 && !(ground(u, v) < G.level) ? (CROWNS[BIOMES[biomeAt(u, v)]?.name ?? ""] ?? 0) : 0);
 /** The views round a place, one every 20 degrees, with the azimuth each looks along. */
 export function round(x: number, z: number): { az: number; v: View }[] {
   const rays = Array.from({ length: RAYS }, (_, i) => look(ground, x, z, (i * 2 * Math.PI) / RAYS));
@@ -170,7 +174,8 @@ export function spots(point: (s: number) => [number, number], total: number, ste
     const [x0, z0] = point(s),
       [x1, z1] = point(Math.min(total, s + 20)),
       l = Math.hypot(x1 - x0, z1 - z0) || 1;
-    for (const off of [0, -90, 90]) {
+    // (on cliff paths and islands only on the way itself)
+    for (const off of sheer(x0, z0) ? [0] : [0, -90, 90]) {
       const x = x0 - ((z1 - z0) / l) * off,
         z = z0 + ((x1 - x0) / l) * off;
       const h = ground(x, z);

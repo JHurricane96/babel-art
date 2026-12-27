@@ -2,7 +2,7 @@
 const $ = (id) => document.getElementById(id), el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k != null)); return e; };
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 // (told to Claude with the rest, so that it can see when a new version of this page has come to a computer)
-const APP = 8, LOADED = new Date().toISOString(), LOG = 100000, blob = (id) => "/_blob/" + id;
+const APP = 9, LOADED = new Date().toISOString(), LOG = 100000, blob = (id) => "/_blob/" + id;
 /** When this tab was last in view: its leave to read files lasts some three hours from then (`reach`), and new versions of the page come only then. */
 let seen = document.hidden ? null : LOADED;
 document.addEventListener("visibilitychange", () => { seen = new Date().toISOString(); if (db) beat(); });
@@ -135,15 +135,15 @@ async function remove(list) {
   await storage(); beat();
   return all;
 }
-/** Jobs whose senders have marked them `clear: true` (they have what they wanted of them) go by themselves: some at a time, between jobs, and not the one that is being looked at. */
-let sweeping = false, rest = 0;
-async function sweep() {
-  if (sweeping || run || !on || !presetsKnown || !ready || performance.now() < rest) return;
-  const spent = jobs.filter((j) => j.clear === true && ["done", "failed", "stopped"].includes(j.status) && j.id !== shown).slice(0, 5);
-  if (!spent.length) return;
-  sweeping = true;
-  if (!(await remove(spent))) rest = performance.now() + 60000;
-  sweeping = false;
+/** Jobs whose senders have marked them `clear: true` (they have what they wanted of them) go by themselves, some at a time, and not the one that is being looked at. While others are drawn, too: it costs the card nothing, and
+ *  when jobs came one upon another there was no "between" for an hour, and the storage ran full (2026-12-25). Only beside a speed test it waits, unless there is little room left. */
+let sweeping = null, rest = 0;
+const tight = () => room && room.usedMB > 0.8 * room.ofMB;
+function sweep(now = false) {
+  if (sweeping || !on || !presetsKnown || !ready || (!now && performance.now() < rest) || (run?.job.timed && !tight() && !now)) return sweeping;
+  const spent = jobs.filter((j) => j.clear === true && ["done", "failed", "stopped"].includes(j.status) && j.id !== shown && j.id !== run?.id).slice(0, 5);
+  if (!spent.length) return null;
+  return (sweeping = remove(spent).then((all) => { if (!all) rest = performance.now() + 60000; }).catch(() => {}).finally(() => (sweeping = null)));
 }
 /** How much of the storage is used, for the page and, in desk/now, for Claude. */
 async function storage() { try { const { usage } = await assets.list(); room = { usedMB: Math.round(usage.bytes / 1e6), ofMB: Math.round(usage.maxBytes / 1e6) }; state(); } catch {} }
@@ -253,7 +253,10 @@ async function keep(r, name, b) {
   const type = TYPES.test(b.type) ? b.type : "text/plain";
   for (let i = 0; ; i++)
     try { const a = await assets.upload(b, { type }); r.results.push({ name: String(name).slice(0, 120), id: a.id, bytes: a.sizeBytes, type }); if (run === r && shown === r.id) show(r.id); return; }
-    catch (e) { if (i < 3 && (e.code === "store_unavailable" || e.code === "rate_limited" || e.code === "upstream_error")) { await sleep(3000 * (i + 1)); continue; } r.log += `\n${name} could not be kept: ${e.message ?? e.code}\n`; r.lost = e.code === "quota_or_state" ? `the storage is full: ${name} could not be kept` : `${name} could not be kept`; return; }
+    catch (e) {
+      // (full: make room and try again, rather than lose a film)
+      if (e.code === "quota_or_state" && i < 6) { r.log += `(the storage is full: making room for ${name})\n`; await sweep(true); await sleep(3000); continue; }
+      if (i < 3 && (e.code === "store_unavailable" || e.code === "rate_limited" || e.code === "upstream_error")) { await sleep(3000 * (i + 1)); continue; } r.log += `\n${name} could not be kept: ${e.message ?? e.code}\n`; r.lost = e.code === "quota_or_state" ? `the storage is full: ${name} could not be kept` : `${name} could not be kept`; return; }
 }
 addEventListener("message", (e) => {
   const r = run, m = e.data;
