@@ -1925,11 +1925,12 @@ async function start() {
   // (each worker gets it: a job apiece, all taken before any comes back)
   await Promise.all(workers.map(() => ask({ type: "land", data: L })));
   say("Finding places…");
-  const found = await ask({ type: "places", land: L, km: 40, from: Q.has("from") ? Number(Q.get("from")) * 1000 : undefined, spots: Q.has("from") ? undefined : (day?.spots ?? saved?.spots) });
+  const found = await ask({ type: "places", land: L, km: L.route?.parts ? 60 : 40, from: Q.has("from") ? Number(Q.get("from")) * 1000 : undefined, spots: Q.has("from") ? undefined : (day?.spots ?? saved?.spots) });
   places = found.spots;
   const kept: Kept = { ...L, spots: places.slice() };
   if (!day && !saved && !Q.has("from")) setTimeout(() => void save("land", META, kept), 3000);
-  dayLong = (places[places.length - 1]?.at ?? 1) + 2000;
+  // (to the end of its last country, whether there is a place in that or not)
+  dayLong = Math.max((places[places.length - 1]?.at ?? 1) + 2000, found.ends ?? 0);
   // (none on the day that shows the new countries: a storm stood over the flooded forest, and all its water was grey)
   light1 = daylight(SEED, L.biome.includes(BIOMES.findIndex((b) => b.name === "Flooded forest")));
   moment = light1.fixed("noon");
