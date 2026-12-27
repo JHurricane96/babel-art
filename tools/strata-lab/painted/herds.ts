@@ -842,7 +842,7 @@ export class Herds {
           if (!band) return;
           band.take(this.want(f.kind)!);
           const q = hash2(Math.floor(f.x * 7), Math.floor(f.z * 7), 757);
-          this.all.push({ of: o, site: -3, s: Infinity, herd: new Busy({ x: f.x, z: f.z }, f.fx, f.fz, large("walker") * (0.96 + 0.08 * q), q, 6), band, kind: f.kind, who: [q], since: now, next: Infinity, soft: Math.hypot(f.x - w.x, f.z - w.z) > 40 || i > 9 });
+          this.all.push({ of: o, site: -3, s: Infinity, herd: new Busy({ x: f.x, z: f.z }, f.fx, f.fz, large("walker") * (0.96 + 0.08 * q), q, 6), band, kind: f.kind, who: [q], since: now, next: Infinity, /* (once there is a picture nobody is there from one frame to the next, however near: somebody sat 21 m off at once, 20261231, 20.65 km; the tester) */ soft: this.met1 || Math.hypot(f.x - w.x, f.z - w.z) > 40 || i > 9 });
         });
         // their animals, which keep to their field, or their door, and run from nobody
         for (const f of o.flocks) {
@@ -868,7 +868,7 @@ export class Herds {
         // (the three go some 9 m before us, the first of them up to 20)
         if (now - h.herd.asked > 0.25) (h.herd.asked = now), this.party ? h.herd.heed(w.along - 3, w.along + 20) : (h.herd.stop = undefined);
       }
-      if (h.herd instanceof File && now - h.herd.line[0].asked > 0.25) (h.herd.line[0].asked = now), Gait.heed(h.herd.line, h.herd.over, w.along - 3, w.along + (this.party ? 20 : 3));
+      if (h.herd instanceof File && now - h.herd.line[0].asked > 0.25) (h.herd.line[0].asked = now), Gait.heed(h.herd.line, h.herd.over, w.along - 3, w.along + (this.party ? 20 : 3), w.going);
       if (h.herd instanceof Member && ((h.s = w.along), !this.party)) h.until ??= now;
       const d = Math.hypot(h.herd.home.x - w.x, h.herd.home.z - w.z),
         behind = h.s < w.along - 90 && !this.inView(w, h.herd.home.x, h.herd.home.z);
