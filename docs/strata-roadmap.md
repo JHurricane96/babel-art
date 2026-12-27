@@ -202,7 +202,7 @@ and most of the engine items below go away with the sprites; the ones about the 
    until reloaded; nothing recovers a lost GPU context; never run for a whole day.
 6. **Speed on the mini PC**: never measured (not bought yet). The concept street is timed on a cloud graphics card,
    with what to optimize ([numbers](strata-concept-art.md)): ink and painted both run at 45 to 67 frames a second on four screens there.
-   On a phone the painted page must show what a wall shows (the owner's rule), so there only what cannot be seen at its size is left out: about half its triangles, so far. Timed there on 27 December in ten countries: 55 ms a picture at first, 160 to 380 once the phone has slowed down, which is what is being worked at, with the loading.
+   On a phone the painted page must show what a wall shows (the owner's rule), so there only what cannot be seen at its size is left out: about half its triangles, so far. Timed there on 27 December in ten countries: 55 ms a picture at first, 160 to 380 once the phone has slowed itself down (after any hard work, the loading too, and for good); so each picture and the loading are being made to ask less of it.
 7. **Smaller**: the last frame held 2 to 3 s after a seek.
 
 ## From the original vision, not decided
