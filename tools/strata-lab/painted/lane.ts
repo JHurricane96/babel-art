@@ -43,21 +43,27 @@ export class Gait {
   asked = -1e9;
   /** Where they are to stand (m of the track), if they are to. */
   private stop?: number;
+  /** So much faster than by themselves they go who are on the way as we come running. */
+  private haste = 1;
   constructor(public now: number, readonly v: number, /** Where on the track they set out. */ public start = 0, /** How far behind the one before them. */ private gap = 0) {}
   get at() { return this.start + this.d; }
   live(now: number) {
     const dt = now - this.now;
     if (dt <= 0) return;
-    const left = this.stop === undefined ? 1e9 : this.stop - this.at, most = left <= 0 ? 0 : Math.min(1, Math.sqrt(1.2 * left) / this.v);
-    this.k = Math.max(this.k - 1.6 * dt, Math.min(most, this.k + 0.7 * dt));
+    const left = this.stop === undefined ? 1e9 : this.stop - this.at, most = left <= 0 ? 0 : Math.min(this.haste, Math.sqrt(1.2 * left) / this.v);
+    this.k = Math.max(this.k - 1.6 * dt, Math.min(most, this.k + (this.haste > 1 ? 1.4 : 0.7) * dt));
     (this.d += this.v * this.k * dt), (this.now = now);
   }
   /** What a file is to do, the first of it first. `over`: where its track goes over the way: from and to (m of the track), and which metres of the way those are. `from`, `to`: where we are on the way, and the first of the three. Whoever steps onto the way is over it before they
-   * can be there, however fast they go from now on; and nobody walks into the one before. */
-  static heed(line: Gait[], over: Over[], from: number, to: number) {
+   * can be there, also if they go a good deal faster from now on; if somebody then has us run (1x, and 6x a moment later), those who are on the way step out. And nobody walks into the one before. (As if we ran at 6x always, the last of them stood for a minute at 1x: the tester.) */
+  static heed(line: Gait[], over: Over[], from: number, to: number, going: number) {
+    const fast = Math.max(3.7, Math.min(8.5, 1.5 + 1.6 * going));
     line.forEach((g, i) => {
-      g.stop = undefined;
-      for (const [a, b, s0, s1] of over) if (g.at <= a && from <= s1 + 4 && (s0 - to) / 8.5 <= (b - g.at) / g.v + 2) g.stop = Math.min(g.stop ?? 1e9, a - 0.5);
+      (g.stop = undefined), (g.haste = 1);
+      for (const [a, b, s0, s1] of over) {
+        if (g.at <= a && from <= s1 + 4 && (s0 - to) / fast <= (b - g.at) / g.v + 2) g.stop = Math.min(g.stop ?? 1e9, a - 0.5);
+        if (g.at > a && g.at < b && s0 > from && (s0 - to) / fast < (b - g.at) / g.v + 1) g.haste = 1.8;
+      }
       if (i) g.stop = Math.min(g.stop ?? 1e9, line[i - 1].at - 0.62 * g.gap);
     });
   }
