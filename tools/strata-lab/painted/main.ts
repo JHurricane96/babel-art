@@ -46,7 +46,7 @@ import { Roofs } from "./roofs";
 import { type Deck, footing, nearing, onStones, roomOn, shoulder, spanned, treads } from "./decks";
 import type { Day } from "./pack";
 import { BEHIND, GAZE, Gaze, Glide, glance, groundAhead, stride, trodden } from "./glide";
-import { type Spot, look, mean as meanOf, score, wooded } from "./survey";
+import { type Spot, type View, look, mean as meanOf, score, wooded } from "./survey";
 
 declare const WORKER_SOURCE: string;
 declare const PARTY_HERE: boolean;
@@ -1172,7 +1172,7 @@ const scouted = { of: undefined as unknown, scout: undefined as Scout | undefine
   return scouted.scout;
 }, solid = (x: number, z: number) => Math.max(onTop(() => ground(x, z)), G.level);
 /** How much there is to see from a metre of the road, so far to the right of where it goes: nothing where one cannot stand about (a bridge, stones, under a roof), or where trees or a house stand right before it. */
-function prospect(m: number, off: number): number | undefined {
+function* prospect(m: number, off: number): Generator<unknown, number | undefined> {
   const [x, z] = pointAt(road1!.way, road1!.at, m), [a, b] = pointAt(road1!.way, road1!.at, m - 8), [c, d] = pointAt(road1!.way, road1!.at, m + 8), az = Math.atan2(c - a, d - b) + off;
   if (road1!.decks?.some((q) => m > q.from - 45 && m < q.to + 45) || roofs?.near(x, z, 40) || inTown(x, z)) return undefined;
   const h = solid(x, z) + 1.6;
@@ -1187,11 +1187,19 @@ function prospect(m: number, off: number): number | undefined {
       const a = az + (i - 3) * 0.15, s = Math.sin(a), c = Math.cos(a); let top = -1;
       for (let q = 60; q < 1500; q *= 1.3) top = Math.max(top, (solid(x + s * q, z + c * q) - h - 2) / q);
       for (const q of [70, 95, 125, 160, 200, 245]) if (wood.crowns(x + s * q, z + c * q, 9) > h + 2 + (top + 0.03) * q) { shut++; break; }
+      yield;
     }
     if (shut > 2) return undefined;
   }
-  const at = wooded(solid, x, z);
-  return score(meanOf([-0.28, 0, 0.28].map((o) => look(at, x, z, az + o, 9000, 4.6))));
+  // (the land's true height is asked at every point of three lines of sight out to 9 km. That takes long, so it is done in small pieces, each point once, and then looked along)
+  const at = wooded(solid, x, z), views: View[] = [];
+  for (const o of [-0.28, 0, 0.28]) {
+    const points: number[] = [], heights: number[] = [];
+    look((u, v) => (points.push(u, v), 0), x, z, az + o, 9000, 4.6);
+    for (let i = 0; i < points.length; i += 2) { heights.push(at(points[i], points[i + 1])); if (i % 10 === 8) yield; }
+    let i = 0; views.push(look(() => heights[i++], x, z, az + o, 9000, 4.6));
+  }
+  return score(meanOf(views));
 }
 /** Come to a place: the party stands there already, and the camera a step beside the way as on the walk, for from straight behind each of them hides another. */
 function meet(want: number) {

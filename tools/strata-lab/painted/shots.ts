@@ -106,26 +106,30 @@ export class Vistas {
   /** Since when they stand there (s). */
   private at?: number;
   private much = new Map<number, number>();
-  private busy = 0;
+  /** The place that is being looked from just now, a piece of it in every picture. */
+  private work?: { k: number; go: Generator<unknown, number> };
   private last = -1e9;
   private quiet = 20;
   static STEP = 80;
   /** How long they stand and look (s). */
   static HOLD = 14;
-  /** `see`: how much there is to see from a metre of the road, so far to the right of where it goes (radians; survey.ts, `score`), or nothing where one cannot stop or something hides it. */
-  constructor(private see: (m: number, off: number) => number | undefined) {}
+  /** `see`: how much there is to see from a metre of the road, so far to the right of where it goes (radians; survey.ts, `score`), or nothing where one cannot stop or something hides it. In pieces, a few of them beside each picture: at once it
+   * made one frame in ten longer by half, up to 50 ms, for the first ten seconds after every jump, and no check that stands still could see it (2026-12-27). */
+  constructor(private see: (m: number, off: number) => Generator<unknown, number | undefined> | number | undefined) {}
   /** Somewhere else at once: not there, and not for a while. */
   land() { this.now = this.at = undefined; this.quiet = 0; this.last = -1e9; }
   /** The road is another, or goes on further: what was seen from it is asked again. */
-  anew() { this.much.clear(); }
+  anew() { this.much.clear(), (this.work = undefined); }
   /** How much more there is to a side of a place than ahead: more than 0 on the right, less on the left. */
   private gain(k: number): number | undefined { return this.much.get(k); }
-  private probe(k: number) {
-    const m = k * Vistas.STEP, a = this.see(m, 0), r = this.see(m, 1.1), l = this.see(m, -1.1), of = (v?: number) => (v === undefined || a === undefined ? 0 : Math.max(0, v - 0.55 * a));
-    if (this.much.size > 400) this.much.clear();
-    this.much.set(k, of(r) >= of(l) ? of(r) : -of(l));
+  private *probe(k: number): Generator<unknown, number> {
+    const ask = function* (q: Generator<unknown, number | undefined> | number | undefined) { return typeof q === "object" ? yield* q : q; }, m = k * Vistas.STEP;
+    // (to the sides first: where neither is open, which is mostly so, it does not matter what lies ahead)
+    const r = yield* ask(this.see(m, 1.1)), l = yield* ask(this.see(m, -1.1)); if (r === undefined && l === undefined) return 0;
+    const a = yield* ask(this.see(m, 0)), of = (v?: number) => (v === undefined || a === undefined ? 0 : Math.max(0, v - 0.55 * a));
+    return of(r) >= of(l) ? of(r) : -of(l);
   }
-  /** `them`: how far along the road their middle is; `v`: how fast all go. Whether to stand now. `next`: one looks for the next only so often. */
+  /** `them`: how far along the road their middle is; `v`: how fast all go. Whether to stand now. */
   step(dt: number, now: number, them: number, v: number): boolean {
     const S = Vistas.STEP;
     this.quiet += dt;
@@ -136,7 +140,12 @@ export class Vistas {
     }
     // (four steps on from the one it is about, for that is to be the best of its neighbourhood; and it takes some seconds to come to a stand)
     const k0 = Math.ceil(them / S), k1 = Math.floor((them + 60 + 9 * v) / S) + 5;
-    if ((this.busy -= dt) < 0) for (let k = k0 - 4; k <= k1; k++) if (!this.much.has(k)) { this.probe(k), (this.busy = 0.3); break; }
+    // (as much of it as goes with the time of this picture)
+    for (let n = Math.max(3, Math.min(24, Math.round(360 * dt))); n > 0; n--) {
+      if (!this.work) for (let k = k0 - 4; k <= k1; k++) if (!this.much.has(k)) { this.work = { k, go: this.probe(k) }; break; }
+      const q = this.work?.go.next(); if (!q) break;
+      if (q.done) { if (this.much.size > 400) this.much.clear(); this.much.set(this.work!.k, q.value), (this.work = undefined); }
+    }
     if (this.now && them > this.now.m + 30) this.now = undefined;
     if (!this.now && this.quiet > 45) for (let k = k0; k * S < them + 60 + 9 * v; k++) {
       const g = this.gain(k), m = k * S; if (g === undefined || Math.abs(g) < 1 || m - this.last < 900 || m < them + 1.6 * v) continue;
