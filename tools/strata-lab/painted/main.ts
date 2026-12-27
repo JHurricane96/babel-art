@@ -1163,7 +1163,7 @@ function atThem(p: { x: number; z: number }, [x, z]: number[], want: number) {
 function holding(x: number, y: number, z: number, want: number, tip: number, most: number, /** Which way the way goes. */ ahead: number) {
   const mid = party.mid(), [mx, mz] = onWay(mid), d = Math.max(4, Math.hypot(mx - x, mz - z)), low = Math.atan2(under(mid)(mx, mz) + 1.2 - y, d), az = Math.atan2(mx - x, mz - z), k = escort.beside, [lx, ly, lz] = escort.aim(onWay, mid, (s) => under(s)(...onWay(s))), look = Math.atan2(lx - x, lz - z), tilt = Math.atan2(ly - y, Math.max(3, Math.hypot(lx - x, lz - z))),
     back = d < 40 ? within(az, want, most, ahead) : want;
-  return { yaw: back + turn(look - back) * k, pitch: (d < 40 ? Math.min(tip, low + 0.26) : tip) * (1 - k) + /* (never so high that they are cut off below: on a hillside at a viewpoint it stands 4 m over them) */ Math.max(-0.5, Math.min(tilt, low + 0.21)) * k, k };
+  return { yaw: back + turn(look - back) * k, pitch: (d < 40 ? Math.min(tip, low + 0.26) : tip) * (1 - k) + /* (never so high that they are cut off below: on a hillside at a viewpoint it stands 4 m over them) */ Math.max(-0.5, Math.min(tilt, low + 0.24)) * k, k };
 }
 const lookout = (m: number) => opensTo(...onWay(alongOf(stones, m)));
 /** The land along the road, for the camera that goes with the three: as it really lies, for it looks further ahead than the fine land is made. */

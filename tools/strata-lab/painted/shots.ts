@@ -187,7 +187,7 @@ export class Shots {
     if (vista) {
       // (behind them as they look out, on the side away from it: they stand at the edge of the picture, and it lies beyond them. Where there is no room there it stays on the way right behind them, and looks out all the same: it is the view one has come for, and not them)
       // (the land mostly rises on that side: it goes up over it, `over1`)
-      const far = Math.min(7, Math.max(0, room(them - 5, -vista.side, 10, 3.5) - 2)), off = 1.08;
+      const far = Math.min(7, Math.max(0, room(them - 5, -vista.side, 10, 1.8) - 2)), off = 1.08;
       (this.shot = undefined), (this.quiet = 0), (this.back = false);
       (on = them - 7.5 - us), (right = -vista.side * far), (up = 3.6 - high), (beside = 1), (look = { on: -7.5 + 45 * Math.cos(off), right: vista.side * (45 * Math.sin(off) - far), up: 0.4 });
     } else if (d) {
