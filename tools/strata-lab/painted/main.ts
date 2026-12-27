@@ -1208,6 +1208,11 @@ function* prospect(m: number, off: number): Generator<unknown, number | undefine
   }
   return score(meanOf(views));
 }
+/** The planks of a small bridge are there: whoever of the three stood on the bank below them (we had come there before the bridge had) is put on them, and does not shoot up two metres in a fifth of a second with the cloak over the head. (The tester, 20261228, a jump to 2.87 km.) */
+works.bridged = (from, to) => {
+  if (!herds.party || way.length < 2 || !party.all.some((o) => { const s = o.g.metre(time) * o.size; return s > from - 1 && s < to + 1; })) return;
+  party.land(), party.step(time, 0, along, going, wayEnd(), calls);
+};
 /** Come to a place: the party stands there already, and the camera a step beside the way as on the walk, for from straight behind each of them hides another. */
 function meet(want: number) {
   if (!PARTYING || pace >= 20 || way.length < 2) return;
