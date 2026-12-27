@@ -453,13 +453,17 @@ function pose(dt: number) {
     fwd = new THREE.Vector3(Math.sin(eye.yaw) * Math.cos(eye.pitch), Math.sin(eye.pitch), -Math.cos(eye.yaw) * Math.cos(eye.pitch));
   if (landed) glide.land();
   cam.position.set(x, glide.step(dt, y, ground + 1.7, going, walkOn && !frozen ? foreseen1() : undefined) + shot.up, -z);
+  let floor = -Infinity;
   if (shot.x || shot.z || escort.lifted) {
     // (the land it will be over in the next seconds: the way goes on there, and it beside it)
     let need = -9;
     for (let t = 0; t < 3; t += 0.25) { const [a, b] = onWay(along + going * t), [c, d] = onWay(along), [e, f] = escort.drift(t); need = Math.max(need, grids.height(x + origin.x + a - c + e, z + origin.z + b - d + f) + 2.3 - cam.position.y); }
     cam.position.y += escort.over1(dt, need, going);
-    cam.position.y = Math.max(cam.position.y, grids.height(x + origin.x, z + origin.z) + 1.9);
+    floor = grids.height(x + origin.x, z + origin.z) + 1.9;
   }
+  // (what this floor lifts it by goes off by and by: over the lip of a ledge at 6x it ended from one picture to the next, and the camera fell by 23 cm at once; 20261230, 11.683 km)
+  buoyed = Math.max(0, floor - cam.position.y, landed ? 0 : buoyed * Math.exp(-4 * dt));
+  cam.position.y += buoyed;
   // (and under the rock that hangs over the way, however high the view had risen: down in good time before it, and up again behind it)
   flying += ((walkOn ? Math.min(1, Math.max(0, (pace - 6) / 20)) : 0) - flying) * (landed ? 1 : 1 - Math.exp(-dt / 4));
   const most = roofs?.over(x + origin.x, z + origin.z, flying) ?? Infinity;
@@ -707,7 +711,7 @@ function clouds(dt: number, atOnce = false) {
   else dev?.sea(sea.h, sea.k * ramp(off, 12000, 14500), high, time);
 }
 /** The light in the glowing caves, where a day has them. */
-let cavern: ReturnType<typeof caveLight>, roofs: Roofs | undefined, /** Whether we go so fast that the view comes down before a roof from further off (0 to 1). */ flying = 0;
+let cavern: ReturnType<typeof caveLight>, roofs: Roofs | undefined, /** Whether we go so fast that the view comes down before a roof from further off (0 to 1). */ flying = 0, /** How much the plain floor under the camera holds it up, and what is left of that behind it (m). */ buoyed = 0;
 const lowest = (x: number, z: number, az: number, step = clime.now.reach / 40) => Math.min(...Array.from({ length: 40 }, (_, k) => grids.land(x + Math.sin(az) * k * step, z + Math.cos(az) * k * step)));
 
 /** Get a shape on to the card before it is first seen: some are a megabyte, and several at once would hold up a frame. */
@@ -1723,7 +1727,7 @@ function about(): Here {
   return { now: time, x, z, yaw: eye.yaw, going, way: walkOn ? Math.atan2(ax - x, az - z) : eye.yaw, biome: Math.max(0, named), hour: moment.hour, origin, up: rise.now, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), crowns: wood.crowns, open: bare, on: walkOn ? (d) => onWay(along + d) : undefined };
 }
 /** And the herds. */
-const walker = () => ({ now: time, x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw, along, long: way.length > 1 ? wayEnd() : 0, at: onWay, raw: rawWay, going, half: half(), mark: (s: number) => markOf(stones, s), of: (m: number) => alongOf(stones, m) });
+const walker = () => ({ now: time, x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw, along, long: way.length > 1 ? wayEnd() : 0, at: onWay, raw: rawWay, going, want: walkOn ? WALK * pace : 0, half: half(), mark: (s: number) => markOf(stones, s), of: (m: number) => alongOf(stones, m) });
 /** One step of everything but the drawing. */
 function advance(dt: number) {
   ticks++;
@@ -1853,7 +1857,7 @@ function walk(dt: number) {
     // (their cloaks blow in the wind that is in the grass and the trees, a storm's too)
     party.wind = 0.45 + 0.95 * AIR.gust.value;
     party.step(time + dt, dt, along, going, wayEnd(), calls);
-    escort.step(dt, marked(along), marked(party.mid()), going, road1?.decks, free, lookout, scout(), eye.up, vista);
+    escort.step(dt, marked(along), marked(party.mid()), going, road1?.decks, free, lookout, scout(), eye.up, vista, herds.passers(9 + 6 * (going + 1.5)));
   } else if (escort.right || escort.on) escort.step(dt, 0, 0, going, undefined, free, () => 0);
   herds.party = them ? mates : undefined;
   struck.step(time + dt, party.struck, origin);
@@ -2784,6 +2788,7 @@ function tune(o: { once?: boolean; over?: number; samples?: number; laid?: numbe
     const x = eye.x + origin.x, z = eye.z + origin.z, p = onWay(along);
     return { x, z, along, day: day(), end: wayEnd(), going, room: room(), up: cam.position.y - under()(x, z), off: Math.hypot(p[0] - x, p[1] - z), yaw: eye.yaw, pitch: eye.pitch };
   },
+  cam,
   pose,
   lean,
   eyes,
