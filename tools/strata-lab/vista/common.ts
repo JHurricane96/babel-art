@@ -47,6 +47,26 @@ export function vnoise(x: number, z: number, s: number) {
     d = hash2(ix + 1, iz + 1, s);
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
+/** Two noises at one place, `vnoise(x, z, s)` and `vnoise(x, z, t)`, into PAIR: what both share is reckoned once. (Where a border wanders is asked for at every point of the land, a noise for each of its two ways.) */
+export const PAIR = new Float64Array(2);
+export function pair(x: number, z: number, s: number, t: number) {
+  const ix = Math.floor(x),
+    iz = Math.floor(z),
+    fx = x - ix,
+    fz = z - iz,
+    u = fx * fx * (3 - 2 * fx),
+    v = fz * fz * (3 - 2 * fz),
+    a = hash2(ix, iz, s),
+    b = hash2(ix + 1, iz, s),
+    c = hash2(ix, iz + 1, s),
+    d = hash2(ix + 1, iz + 1, s),
+    e = hash2(ix, iz, t),
+    f = hash2(ix + 1, iz, t),
+    g = hash2(ix, iz + 1, t),
+    h = hash2(ix + 1, iz + 1, t);
+  PAIR[0] = a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  PAIR[1] = e + (f - e) * u + (g - e) * v + (e - f - g + h) * u * v;
+}
 export function fbm(x: number, z: number, s: number, oct: number) {
   let t = 0,
     a = 0.5,

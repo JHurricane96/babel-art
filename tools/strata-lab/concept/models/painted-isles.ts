@@ -25,7 +25,16 @@ const BODY = [[0, 1], [0.06, 0.985], [0.16, 0.95], [0.3, 0.84], [0.5, 0.63], [0.
 const LIGHT = ["#d2b8a0", "#c8a994", "#dfcab2", "#ccb09a", "#bf9f8e"].map(hex), DIM = ["#7a6167", "#8a6c6b", "#6e5a62", "#937470"].map(hex), DARK = hex("#7d5b54"), STREAK = hex("#6d5652"), MOSS = hex("#66794a"), SHADE = hex("#7d7093"), ROOT = hex("#6e5443");
 /** The same number for the same place, 0 to 1, softly from one to the next. */
 const at3 = (i: number, j: number, k: number) => h1(i * 1.37 + j * 57.31 + k * 113.77),
-  soft3 = (x: number, y: number, z: number) => { const [i, j, k] = [x, y, z].map(Math.floor), [u, v, w] = [x - i, y - j, z - k].map((t) => t * t * (3 - 2 * t)); let s = 0; for (let c = 0; c < 8; c++) s += (c & 1 ? u : 1 - u) * (c & 2 ? v : 1 - v) * (c & 4 ? w : 1 - w) * at3(i + (c & 1), j + ((c >> 1) & 1), k + (c >> 2)); return s; };
+  // (written out, and a corner is kept: a rock asks it for each of its points, some of them in one square, and twenty islands took fifteen seconds)
+  soft3 = (x: number, y: number, z: number) => {
+    const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), q = ((Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ Math.imul(k, 83492791)) >>> 0) % 1021, o = q * 11;
+    if (CUBES[o] !== i || CUBES[o + 1] !== j || CUBES[o + 2] !== k) { (CUBES[o] = i), (CUBES[o + 1] = j), (CUBES[o + 2] = k); for (let c = 0; c < 8; c++) CUBES[o + 3 + c] = at3(i + (c & 1), j + ((c >> 1) & 1), k + (c >> 2)); }
+    const a = x - i, b = y - j, d = z - k, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b), w = d * d * (3 - 2 * d);
+    let s = 0;
+    for (let c = 0; c < 8; c++) s += (c & 1 ? u : 1 - u) * (c & 2 ? v : 1 - v) * (c & 4 ? w : 1 - w) * CUBES[o + 3 + c];
+    return s;
+  };
+const CUBES = new Float64Array(1021 * 11).fill(NaN);
 interface Bed { a: number; b: number; c: V3; hard: number; /** Its number in the finest version, by which its look is chosen. */ i: number }
 /** Beds from the top down, uneven: packs of thin ones between thick ones, light and dark by turns as a rule. From afar only `few` of the `n` are told apart: the thinnest go into the neighbour most like them, so that the others stay where they are. */
 function bedsOf(ph: number, top: number, end: number, n: number, few = n, even = false): Bed[] {
