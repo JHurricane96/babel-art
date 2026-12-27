@@ -131,6 +131,8 @@ export interface Walker {
   long: number;
   at: (s: number) => [number, number];
   going: number;
+  /** How fast we are to go: what is set, while we walk. */
+  want?: number;
   /** Half the angle seen (radians). */
   half: number;
 }
@@ -886,7 +888,7 @@ export class Herds {
         // (the three go some 9 m before us, the first of them up to 20)
         if (now - h.herd.asked > 0.25) (h.herd.asked = now), this.party ? h.herd.heed(w.along - 3, w.along + 20) : (h.herd.stop = undefined);
       }
-      if (h.herd instanceof File && now - h.herd.line[0].asked > 0.25) (h.herd.line[0].asked = now), Gait.heed(h.herd.line, h.herd.over, w.along - 3, w.along + (this.party ? 20 : 3), w.going);
+      if (h.herd instanceof File && now - h.herd.line[0].asked > 0.25) (h.herd.line[0].asked = now), Gait.heed(h.herd.line, h.herd.over, w.along - 3, w.along + (this.party ? 20 : 3), Math.max(w.going, w.want ?? 0));
       if (h.herd instanceof Member && ((h.s = w.along), !this.party)) h.until ??= now;
       const d = Math.hypot(h.herd.home.x - w.x, h.herd.home.z - w.z),
         behind = h.s < w.along - 90 && !this.inView(w, h.herd.home.x, h.herd.home.z);

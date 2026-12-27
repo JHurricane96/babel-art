@@ -1723,7 +1723,7 @@ function about(): Here {
   return { now: time, x, z, yaw: eye.yaw, going, way: walkOn ? Math.atan2(ax - x, az - z) : eye.yaw, biome: Math.max(0, named), hour: moment.hour, origin, up: rise.now, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), crowns: wood.crowns, open: bare, on: walkOn ? (d) => onWay(along + d) : undefined };
 }
 /** And the herds. */
-const walker = () => ({ now: time, x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw, along, long: way.length > 1 ? wayEnd() : 0, at: onWay, raw: rawWay, going, half: half(), mark: (s: number) => markOf(stones, s), of: (m: number) => alongOf(stones, m) });
+const walker = () => ({ now: time, x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw, along, long: way.length > 1 ? wayEnd() : 0, at: onWay, raw: rawWay, going, want: walkOn ? WALK * pace : 0, half: half(), mark: (s: number) => markOf(stones, s), of: (m: number) => alongOf(stones, m) });
 /** One step of everything but the drawing. */
 function advance(dt: number) {
   ticks++;
