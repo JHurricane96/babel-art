@@ -49,12 +49,12 @@ export class Wayfarer {
   /** Is there no room for two at a place of the way: on a bridge, or where it goes along an edge? */
   private tight(s: number) { return this.narrow(s, Math.sign(this.side)) < 0.3; }
   /** Whether to wait, and where. `from`, `to`: where the three are on the way, the last and the first of them. Whoever steps onto a bridge is off it before the three can be there, however fast these go from now on. And whoever is passed by them steps to the side as far as one can stand there. */
-  heed(from: number, to: number, /** How far to the right of the way we look from: they give way to that too (one filled the picture for a moment, 1.3 m off; 20261229, 4.63 km). */ eye = 0) {
+  heed(from: number, to: number) {
     const d = Math.sign(this.v), V = Math.abs(this.v), FAST = 8.5, hand = Math.sign(this.side);
     this.stop = undefined;
     // (soon enough that they are there when the three are)
     this.aside = 0;
-    if (from < this.s + 4 && to > this.s - 45) for (const off of [eye * hand > 0.7 && eye * hand < 4 ? eye * hand + 1.7 : 0, 2.4, 2.1, 1.8, 1.5]) if (off && [0, 1.5, 3].every((q) => this.foot(this.s + d * q, hand * off))) { this.aside = off; break; }
+    if (from < this.s + 4 && to > this.s - 45) for (const off of [2.4, 2.1, 1.8, 1.5]) if ([0, 1.5, 3].every((q) => this.foot(this.s + d * q, hand * off))) { this.aside = off; break; }
     if (this.tight(this.s) && !this.aside) return;
     if (d < 0 ? from > this.s : from > this.s + 6) return;
     let a = 2; while (a <= 44 && !this.tight(this.s + d * a)) a += 2;

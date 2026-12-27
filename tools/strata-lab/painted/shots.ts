@@ -159,6 +159,8 @@ export class Vistas {
   get here(): Vista | undefined { return this.at !== undefined ? this.now : undefined; }
 }
 
+/** Somebody on the way or beside it: how far on from us, how far to its right, and how much room they want on either side (m). */
+export interface Passer { on: number; right: number; room: number }
 /** Where the camera is, beside where the walk has it: so far on along the way, so far to its right, so far up (m); and what it looks at. */
 export class Shots {
   on = 0;
@@ -185,7 +187,7 @@ export class Shots {
   land() { this.on = this.right = this.up = this.beside = this.x = this.z = this.vx = this.vz = this.lift = this.lifts = 0; this.v.fill(0); this.look = { on: 0, right: 0, up: 1.2 }; this.deck = this.shot = undefined; this.hand = 1; this.kept = 99; this.quiet = 9; }
   /** `us`, `them`: how far along the road we and the middle of them are (m); `v`: how fast we go; `free`: how far to a side (1: right) of a place of the road the camera may go without running into something (m); `open`: to which side of a place of the
    * road there is more to see. `high`: how high the walk has the camera over the road (m). */
-  step(dt: number, us: number, them: number, v: number, decks: Deck[] | undefined, room: (m: number, side: number, most: number, /** So much higher than now it may go for it (m). */ lift?: number) => number, open: (m: number) => number, scout?: Scout, high = 4.6, /** They stand at a viewpoint. */ vista?: Vista) {
+  step(dt: number, us: number, them: number, v: number, decks: Deck[] | undefined, room: (m: number, side: number, most: number, /** So much higher than now it may go for it (m). */ lift?: number) => number, open: (m: number) => number, scout?: Scout, high = 4.6, /** They stand at a viewpoint. */ vista?: Vista, /** Who comes toward us, or stands there. */ folk: Passer[] = []) {
     // (two metres of air between it and what stands there: beside the last gap of the islands it went by a rock with none, and sailed 27 m up over it)
     const free = (m: number, side: number, most: number) => Math.min(most, Math.max(0, room(m, side, most + 3) - 2));
     const early = 2.2 * v, d = decks?.find((q) => q.to - q.from > 12 && them > q.from - early && them < q.to - Math.min(4, 0.1 * (q.to - q.from))), pace = Math.max(0.5, v);
@@ -240,6 +242,14 @@ export class Shots {
       if (here || !this.kept) right = this.hand * 2.6;
     }
     this.kept += dt;
+    // nobody walks into the camera: on whichever side of them it is, there it stays until they are past, and leaves them room. (It stood 2.6 m beside the way, and whoever came toward us went by at 2.8 to 4.1 m: a head filled the picture; 20261228, 10.19 km, and, waiting, 20261231, 8.91 km)
+    const by = folk.filter((q) => q.on - this.on > -2.5 && q.on - this.on < 8 + 5.5 * (v + 1.5) && Math.abs(q.right) < 9).sort((a, b) => a.right - a.room - b.right + b.room);
+    for (let i = 0; i < by.length; ) {
+      let low = by[i].right - by[i].room, high = by[i].right + by[i].room;
+      for (i++; i < by.length && by[i].right - by[i].room < high; i++) high = Math.max(high, by[i].right + by[i].room);
+      const m = us + this.on, may = (x: number) => Math.abs(x) < 1.2 || (Math.abs(x) < 9 && free(m, Math.sign(x), Math.abs(x)) >= Math.abs(x) - 0.3), near = this.right > (low + high) / 2 ? [high, low] : [low, high], to = near.find(may) ?? near[0];
+      if (to === high ? right < high && this.right > low - 1.5 : right > low && this.right < high + 1.5) right = to;
+    }
     const w = 0.55 + 0.07 * Math.min(8, v), to = [on, right, up, look.on, look.right, look.up], now = [this.on, this.right, this.up, this.look.on, this.look.right, this.look.up];
     for (let i = 0; i < 6; i++) (this.v[i] += (w * w * (to[i] - now[i]) - 2 * w * this.v[i]) * dt), (now[i] += this.v[i] * dt);
     [this.on, this.right, this.up] = now;

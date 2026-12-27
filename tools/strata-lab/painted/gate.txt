@@ -14,6 +14,7 @@
 #   node tools/strata-lab/painted/walk.mjs party --seed=DAY --paces=1,3,6 (the camera with the three: jolts, land, rock; how much of the time it looks ahead, to the side, back; the viewpoints. In pieces of 4 km, --from --to)
 # In the page, here in software, some five minutes each, days side by side, when who lives beside the road or how the three go has changed: tester/meets.js (beasts and strangers through the three; at 1x, 6x, and come to at 30x), tester/mingle.js (the same, and how near anybody comes to the camera, who comes or goes at once, which files wait), tester/alive.js (is the land as full as before), tester/hangs.js (the cloaks), tester/planks.js (small bridges), tester/caravan.js (a caravan that meets us, with pictures)
 #   npx tsx tools/strata-lab/painted/sums/gaits.ts                    (a caravan that meets the three: how near, how long anybody waits; one second)
+#   npx tsx tools/strata-lab/painted/sums/swerve.ts                   (the camera keeps clear of whoever comes toward us; one second)
 # On the laptop, with everything on, which arithmetic does not have: tester/angles.js (the same shares in the page itself, and a picture of each viewpoint)
 # And on the owner's laptop, old against new: tester/place-time.js (how long a picture takes; its head says how, and that heat counts more than the version)
 # and beside it, here or there: tester/steps.js (what the walk costs while one goes on, which nothing that stands still can see; its head says how)

@@ -10,6 +10,7 @@ import type { Moment } from "./herd";
 import { PEOPLE, type Poses } from "./poses";
 import { DEEP, lies, stands } from "./shallows";
 import { Gait, Lane, type Over } from "./lane";
+import type { Passer } from "./shots";
 import { Wayfarer } from "./wayfarer";
 
 /** How much larger than life each is drawn (the owner: small animals must be seen; trees here are smaller than life, too). */
@@ -641,6 +642,23 @@ export class Herds {
     const [ax, az] = at(s - 2.5), [bx, bz] = at(s + 2.5), [x, z] = at(s), l = Math.hypot(bx - ax, bz - az) || 1, X = x + ((bz - az) / l) * off, Z = z - ((bx - ax) / l) * off;
     return Math.abs(this.g.height(X, Z) - this.g.tread(x, z)) < 1 && !this.g.ledge(X, Z);
   }
+  /** Who is on the way, or stands beside it, in the next metres (`far`), for the camera: how far on from us, how far to the right of the way, and how much room they want (m). Not beasts that go off by themselves as we come. */
+  passers(far: number): Passer[] {
+    const w = this.way, out: Passer[] = [];
+    if (!w || w.long <= 60) return out;
+    for (const h of this.all) {
+      if (!(h.herd instanceof Wayfarer || h.herd instanceof File || h.herd instanceof Busy) || h.until !== undefined) continue;
+      for (const a of h.herd.animals) {
+        const { x, z } = a.at(w.now);
+        if (Math.hypot(x - w.x, z - w.z) > far + 12) continue;
+        const s = this.lane.by(x, z, 9);
+        if (s === undefined || s > w.along + far || s < w.along - 14) continue;
+        const [ax, az] = w.at(s - 2), [bx, bz] = w.at(s + 2), [cx, cz] = w.at(s), l = Math.hypot(bx - ax, bz - az) || 1, dx = (bx - ax) / l, dz = (bz - az) / l;
+        out.push({ on: s - w.along + (x - cx) * dx + (z - cz) * dz, right: (x - cx) * dz - (z - cz) * dx, room: /^(folk|walker)/.test(h.kind) ? 1.9 : 1.3 + 1.6 * a.size });
+      }
+    }
+    return out;
+  }
   /** People on the way: one to four of them, coming toward us or going where we go, a few steps apart. */
   private travellers(w: Walker, s: number, seed: number, soft: boolean) {
     const R = (k: number) => hash2(seed, k, 641),
@@ -862,13 +880,11 @@ export class Herds {
         this.all.push({ site: -9, s: w.along, herd: new Member(o, o.size, now), band, kind: o.kind, who: [hash2(this.all.length, 5, 727)], since: now, next: Infinity, soft: this.met1 });
       }
     const kept: Stand[] = [];
-    // (how far to the right of the way we look from)
-    let eye = 0; if (w.long > 60) { const [ax, az] = w.at(w.along - 2), [bx, bz] = w.at(w.along + 2), [cx, cz] = w.at(w.along), l = Math.hypot(bx - ax, bz - az) || 1; eye = ((w.x - cx) * (bz - az) - (w.z - cz) * (bx - ax)) / l; }
     for (const h of this.all) {
       if (h.herd instanceof Wayfarer) {
         if ((h.s = h.herd.s), this.g.leaps(h.s)) h.until ??= now;
         // (the three go some 9 m before us, the first of them up to 20)
-        if (now - h.herd.asked > 0.25) (h.herd.asked = now), this.party ? h.herd.heed(w.along - 3, w.along + 20, eye) : (h.herd.stop = undefined);
+        if (now - h.herd.asked > 0.25) (h.herd.asked = now), this.party ? h.herd.heed(w.along - 3, w.along + 20) : (h.herd.stop = undefined);
       }
       if (h.herd instanceof File && now - h.herd.line[0].asked > 0.25) (h.herd.line[0].asked = now), Gait.heed(h.herd.line, h.herd.over, w.along - 3, w.along + (this.party ? 20 : 3), w.going);
       if (h.herd instanceof Member && ((h.s = w.along), !this.party)) h.until ??= now;
