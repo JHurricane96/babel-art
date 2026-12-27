@@ -247,10 +247,11 @@ export class Shots {
     for (let i = 0; i < by.length; ) {
       let low = by[i].right - by[i].room, high = by[i].right + by[i].room, first = by[i].on - this.on;
       for (i++; i < by.length && by[i].right - by[i].room < high; i++) (high = Math.max(high, by[i].right + by[i].room)), (first = Math.min(first, by[i].on - this.on));
-      // (between them and the middle of the way, or beyond them; never from the one to the other through them, but while they are far off, if there is no room beyond)
-      const m = us + this.on, room1 = (x: number) => Math.abs(x) < 1.2 || (Math.abs(x) < 9 && free(m, Math.sign(x), Math.abs(x)) >= Math.abs(x) - 0.3), left = Math.abs(low) < Math.abs(high), inner = left ? low : high, outer = left ? high : low, sign = left ? 1 : -1;
-      if ((this.right - (low + high) / 2) * sign > 0 && (room1(outer) || first < 3.5 * (v + 1.5))) right = sign * Math.max(sign * right, room1(outer) ? sign * outer : sign * this.right);
-      else right = sign * Math.min(sign * right, room1(inner) ? sign * inner : Math.min(1, sign * inner));
+      // (between them and the middle of the way, where there is always room, or beyond them, if it is there already and there is room all along to where we meet; never from the one to the other through them, but while they are some way off)
+      const m = us + this.on, meet = Math.max(0, first) * (v / (v + 1.5)), room1 = (side: number, x: number) => Math.min(...[0, 0.5, 1].map((k) => free(m + k * meet, side, x))),
+        left = Math.abs(low) < Math.abs(high), inner = left ? low : high, outer = left ? high : low, sign = left ? 1 : -1, out = Math.abs(outer), wide = Math.sign(outer) === sign ? room1(sign, Math.min(9, out)) : 0, far = (this.right - (low + high) / 2) * sign;
+      if (far > 0.6 ? wide > out - 0.5 || first < 2.4 * (v + 1.5) : far > 0 && wide > out - 0.3 && first < 1.2 * (v + 1.5)) right = sign * Math.max(sign * right, Math.min(out, Math.max(wide, sign * this.right)));
+      else right = sign * Math.min(sign * right, sign * inner < 1.2 || room1(Math.sign(inner), Math.abs(inner)) >= Math.abs(inner) - 0.3 ? sign * inner : 1);
     }
     const w = 0.55 + 0.07 * Math.min(8, v), to = [on, right, up, look.on, look.right, look.up], now = [this.on, this.right, this.up, this.look.on, this.look.right, this.look.up];
     for (let i = 0; i < 6; i++) (this.v[i] += (w * w * (to[i] - now[i]) - 2 * w * this.v[i]) * dt), (now[i] += this.v[i] * dt);
