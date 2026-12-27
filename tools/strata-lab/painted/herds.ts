@@ -602,6 +602,8 @@ export class Herds {
     this.train = s;
     return true;
   }
+  /** Whether people may be sent to a place of the way: there is room beside it there, and a little before and after. */
+  private open(w: Walker, s: number) { return [-6, 0, 6, 14].every((q) => [1, -1].every((side) => this.g.narrow(s + q, side) >= 0.55 || this.foot(w.at, s + q, 1.8 * side))); }
   /** Can somebody stand so far to the right of the way at a place of it: on ground about as high as the way itself? (On a bridge it is what they go on that counts, and beside that there is none.) */
   private foot(at: (s: number) => [number, number], s: number, off: number) {
     const [ax, az] = at(s - 2.5), [bx, bz] = at(s + 2.5), [x, z] = at(s), l = Math.hypot(bx - ax, bz - az) || 1, X = x + ((bz - az) / l) * off, Z = z - ((bx - ax) / l) * off;
@@ -792,7 +794,7 @@ export class Herds {
       const n = Math.floor(this.met);
       // (nobody comes to be on a bridge, or right before one: the three might be there before they are off it)
       // (nor to where one cannot step aside, such as the bank through the rice)
-      if ([-6, 0, 6, 14].some((q) => [1, -1].some((side) => this.g.narrow(w.along + 150 + q, side) < 0.55 && !this.foot(w.at, w.along + 150 + q, 1.8 * side)))) this.met = w.along + 12;
+      if (!this.open(w, w.along + 150)) this.met = w.along + 12;
       else if (this.g.leaps(w.along + 150) || this.travellers(w, w.along + 150, n, true)) this.met = w.along + 150 + 190 * hash2(n, 9, 643);
     }
     // -- what they do

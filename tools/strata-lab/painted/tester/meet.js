@@ -5,10 +5,11 @@
 // (A bridge is known by its metre of the ROAD, and one stands at a metre of the DAY: they are up to a kilometre apart, and `knots` has both. Two pictures of each meeting are kept: as they come near, and beside each other.)
 const ONLY = [0], out = [], at2 = (x, a, b) => { const K = R.knots; let i = 1; while (i < K.length - 1 && K[i][a] < x) i++; const k = (x - K[i - 1][a]) / (K[i][a] - K[i - 1][a] || 1); return K[i - 1][b] + (K[i][b] - K[i - 1][b]) * k; }, dayOf = (m) => at2(m, 0, 1), metre = () => at2(P.where().day, 1, 0), rest = (t = 0) => new Promise((f) => setTimeout(f, t)), H = P.herds, R = await P.road(), decks = (R.decks ?? []).filter((d) => d.kind !== "stones" && dayOf(d.to) < P.long()).filter((_, i) => ONLY.includes(i)),
   step = async () => { P.step(1 / 30); P.draw(1 / 30); if (P.busy()) await rest(2); };
-for (const d of decks) for (const [how, pace, before] of [["toward", 6, 123], ["before", 6, 187], ["toward", 1, 68]]) {
+// (they are sent only to where the page itself sends anybody, 24 m and more from a bridge: put down 12 m from its end they were "on it" already, and the check cried out at what never happens)
+for (const d of decks) for (const [how, pace, before] of [["toward", 6, 122 - (d.to - d.from) / 2], ["before", 6, 178 + (d.to - d.from) / 2], ["toward", 1, 68]]) {
   const mid = (d.from + d.to) / 2; await P.stand(Math.max(50, dayOf(mid - before - 6 * pace))); for (let k = 0; P.busy() && k < 4000; k++) P.step(0), await rest(2);
   P.quiet(true); P.walk(true, pace); H.met = 1e9; for (let k = 0; k < 400 && metre() < mid - before; k++) await step();
-  const w = H.way, ahead = 150; let l = [], tries = 0;
+  const w = H.way; let ahead = 150, l = [], tries = 0; while (ahead < 190 && !H.open(w, w.along + ahead)) ahead += 4;
   for (let seed = 1; seed < 600 && !l.length; seed++) { const n = H.all.length; if (!H.travellers(w, w.along + ahead, seed, false)) { P.step(0); await rest(10); if (tries++ > 60) break; continue; } const q = H.all.slice(n); if (q.length && (q[0].herd.v < 0) === (how === "toward")) l = q; else H.all.length = n; }
   let shot = 0, near = 1e9, at = 0, waited = 0, by = 1e9; const people = l.map((h) => h.herd);
   for (let k = 0; people.length && k < 30 * (pace > 1 ? 45 : 95); k++) {
@@ -16,6 +17,6 @@ for (const d of decks) for (const [how, pace, before] of [["toward", 6, 123], ["
     for (const o of people) { const a = o.animals[0].at(now); if (o.stop !== undefined && a.v < 0.1) waited++; const f = three[0] ? Math.hypot(a.x - three[0].x, a.z - three[0].z) : 99; if (shot < 2 && f < (shot ? 6 : 24)) { shot++; P.quiet(false); for (let i = 0; i < 6; i++) P.draw(1 / 60); pictures[`${decks.indexOf(d)}-${how}-${pace}x-${shot}`] = document.getElementById("view").toDataURL("image/png").split(",")[1]; P.quiet(true); } for (const m of three) { const q = Math.hypot(a.x - m.x, a.z - m.z); if (q < near) (near = q), (at = day), (by = Math.abs(day + 9 - mid) - (d.to - d.from) / 2); } }
   }
   P.walk(false); P.quiet(false);
-  out.push(`${!people.length || near > 12 ? "BAD " : near < 0.7 ? "BAD " : "ok  "} ${d.kind} ${(dayOf(d.from) / 1000).toFixed(2)} to ${(dayOf(d.to) / 1000).toFixed(2)} km, ${pace}x, ${people.length} ${how === "toward" ? "coming toward them" : "going the same way"}: ${!people.length || near > 12 ? `they never met (${near.toFixed(0)} m at the nearest), so this says nothing` : `never nearer than ${near.toFixed(2)} m, ${by > 0 ? `${by.toFixed(0)} m from the bridge` : "on the bridge"} (we at ${(dayOf(at) / 1000).toFixed(3)} km); they waited for ${(waited / 30 / people.length).toFixed(0)} s each`}`);
+  out.push(`${!people.length || near > 12 ? "BAD " : near < 0.7 ? "BAD " : "ok  "} ${d.kind} ${(dayOf(d.from) / 1000).toFixed(2)} to ${(dayOf(d.to) / 1000).toFixed(2)} km, ${pace}x, ${people.length} ${how === "toward" ? "coming toward them" : "going the same way"}: ${!people.length || near > 12 ? `they never met (${near.toFixed(0)} m at the nearest), so this says nothing` : `never nearer than ${near.toFixed(2)} m, ${by > 0 ? `${by.toFixed(0)} m from the bridge` : "on the bridge"} (we at ${(dayOf(at) / 1000).toFixed(3)} km); they waited for ${(waited / 30 / people.length).toFixed(0)} s each`}; sent to ${ahead} m before us`);
 }
 return out.join("\n") || "BAD  no such bridge on this day";
