@@ -663,6 +663,8 @@ export class Develop {
   get depth(): THREE.DepthTexture {
     return (this.last.m.uniforms.sea.value.y > 0.003 && this.out.depthTexture) || this.main.depthTexture!;
   }
+  /** What is to be worked out before the picture (the ground's paint, once.ts). */
+  before?: (r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.PerspectiveCamera, w: number, h: number) => void;
   /** Draw nothing. */
   quiet = false;
   /** Tell the chip that the samples are not wanted any more once they have been put together: one that works in tiles need not write them out. */
@@ -683,6 +685,7 @@ export class Develop {
   }
   run(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.PerspectiveCamera) {
     if (this.quiet) return;
+    this.before?.(r, scene, cam, this.main.width, this.main.height);
     r.setRenderTarget(this.main);
     r.render(scene, cam);
     if (this.lets) this.letGo(r);

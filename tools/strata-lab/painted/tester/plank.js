@@ -1,0 +1,12 @@
+// A question for walk.mjs ask. The small bridge over a stream (works.ts) nearest to KM on the day: how far from the middle of its planks the way goes, and the three, walking over it at 1x; one picture as they are on it.
+// Three minutes in software. Has to fail before 2026-12-27 (`straight`): --seed=20261231, 2.6 m beside it and 0.4 m under. Not seen: other bridges, other paces (planks.js of the tester asks the way at all of a day's).
+const KM = 35.77;
+const rest = (t = 0) => new Promise((f) => setTimeout(f, t)), out = []; P.set({ weather: "noon" }); await P.stand(KM * 1000 - 45); for (let k = 0; P.busy() && k < 4000; k++) P.step(0), await rest(2);
+const find = () => P.works.all.filter((w) => w.site.over).sort((a, b) => Math.abs(a.s - P.where().along - 45) - Math.abs(b.s - P.where().along - 45))[0]; for (let k = 0; k < 400 && !find(); k++) P.step(0), await rest(20);
+const w = find(); if (!w) return "BAD  no bridge here"; const [ax, az, bx, bz, y] = w.site.over, L = Math.hypot(bx - ax, bz - az), by = (x, z) => [((x - ax) * (bx - ax) + (z - az) * (bz - az)) / L, Math.abs((x - ax) * (bz - az) - (z - az) * (bx - ax)) / L];
+let far = 0; for (let s = w.s - L; s < w.s + L; s += 0.25) { const p = P.way(s), [u, v] = by(p.x, p.z); if (u > 3 && u < L - 3 && v < 30) far = Math.max(far, v); }
+const H = P.herds, most = [0, 0, 0], low = [9, 9, 9]; let shot = false, on = 0, jump = 0, was; P.quiet(true); P.walk(true, 1);
+for (let k = 0; k < 30 * 75; k++) { P.step(1 / 30); P.draw(1 / 30); if (P.busy()) await rest(1); const q = P.where(); if (was) jump = Math.max(jump, Math.hypot(q.x - was.x, q.z - was.z)); was = q;
+  const us = H.party.map((m) => m.at(H.way.now)), at = us.map((q) => by(q.x, q.z)); at.forEach(([u, v], i) => { if (u > 2.5 && u < L - 2.5) (most[i] = Math.max(most[i], v)), (low[i] = Math.min(low[i], us[i].y - y)), on++; });
+  if (!shot && at[1][0] > L * 0.5) { shot = true; P.quiet(false); for (let i = 0; i < 5; i++) P.draw(1 / 60); pictures.on = document.getElementById("view").toDataURL("image/jpeg", 0.92).split(",")[1]; P.quiet(true); } if (at.every(([u]) => u > L + 2)) break; }
+const bad = Math.max(far, ...most) > 1; return `${bad || !on ? "BAD " : "ok  "} bridge of ${L.toFixed(0)} m at ${KM} km: the way up to ${far.toFixed(2)} m from the middle of its planks, the three up to ${most.map((v) => v.toFixed(2))} m, never lower than ${low.map((v) => v.toFixed(2))} m to its planks (${on} looks); the eye goes at most ${(jump * 100).toFixed(0)} cm from one picture to the next`;
