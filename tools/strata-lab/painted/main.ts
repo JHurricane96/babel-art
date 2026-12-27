@@ -141,7 +141,7 @@ const scene = new THREE.Scene(),
   light = new Light(renderer, lite ? 50 : 80),
   grids = new Grids(renderer),
   land = terrain(lit, SKY, SKYAT, Number(Q.get("squares")) || (lite ? 16 : 32)),
-  edges = new Edges(land.mesh, (squares, size, stale) => ask({ type: "rim", squares, size }, stale).then((d) => d.rims), (x, z, size) => grids.pooled(x, z, size)),
+  edges = new Edges(land.mesh, land.rim, (squares, size, stale) => ask({ type: "rim", squares, size }, stale).then((d) => d.rims), (x, z, size) => grids.pooled(x, z, size)),
   /** Spread what the processor has to do over frames. (Checks that step by hand want it done when they look.) */
   patient = !Q.has("hold") || Q.has("patient"),
   grass = new Grass(),
@@ -1080,7 +1080,7 @@ async function foresee() {
     gust = AIR.gust.value;
   AIR.gust.value = Math.max(0.3, gust);
   works.warm(true);
-  motes.warm(true), squall.warm(true);
+  motes.warm(true), squall.warm(true), edges.warm(true);
   scene.add(...strange);
   scene.traverse((o) => o.userData.moves && !o.visible && (hid.push(o), (o.visible = true)));
   // (of the scene itself, what is not to be seen just now, too)
@@ -1102,7 +1102,7 @@ async function foresee() {
     for (const o of hid) o.visible = false;
     AIR.gust.value = gust;
     works.warm(false);
-    motes.warm(false), squall.warm(false);
+    motes.warm(false), squall.warm(false), edges.warm(false);
   }
   for (const { o, m, s, c, to } of noted) {
     await new Promise((f) => setTimeout(f, 0));
@@ -1348,7 +1348,7 @@ async function travel(p: Spot, i: number): Promise<boolean> {
     warmed = true;
     herds.warm(cast!);
     ready(works.warm(true));
-    motes.warm(true), squall.warm(true);
+    motes.warm(true), squall.warm(true), edges.warm(true);
     for (const m of [wood.flatMesh, low.flatMesh]) if (m) ready(m);
     const hid = [land.water, wood.leaves!.mesh, ...life.meshes].map((m) => [m, m.visible] as const);
     for (const f of life.flocks) (f.g.instanceCount = 1), (f.u.more.value.w = 1);
@@ -1360,7 +1360,7 @@ async function travel(p: Spot, i: number): Promise<boolean> {
     life.ground.warm(false), life.gulls.warm(false), kites.warm(false);
     herds.warm();
     works.warm(false);
-    motes.warm(false), squall.warm(false);
+    motes.warm(false), squall.warm(false), edges.warm(false);
     draw(1 / 60);
     const px = new Uint8Array(4),
       done = () => renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, px);
@@ -1617,6 +1617,10 @@ function lift() {
 const names = new WeakMap<object, string>();
 let named1 = 0;
 /** The party that walks before us, and where the camera is to see them, beside where the walk has it (party.ts): so far east, north and up. */
+/** A worker for the cloaks alone, as the others are at a house for seconds at a time; begun with the page, and used once it has answered (it takes 0.4 s to come, and they hung stiff for so long). */
+let sewing = false;
+const sewer = WITH_PARTY && !Q.has("sew") ? new Worker(url) : undefined;
+if (sewer) (sewer.onmessage = (e) => { if (e.data.error) (sewing = false), console.error(`the cloaks: ${e.data.error}`); else if (e.data.sewn) party.sewn(e.data.sewn); else sewing = true; }), (sewer.onerror = () => void (sewing = false)), sewer.postMessage({ type: "cloth" });
 const PARTYING = WITH_PARTY,
   shot = { x: 0, z: 0, up: 0 },
   escort = new Shots(),
@@ -2319,6 +2323,11 @@ press("mark", () => recorder.mark());
 addEventListener("keydown", (e) => {
   if (!(typeof PUBLIC !== "undefined" && PUBLIC) && e.key.toLowerCase() === "m" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target as HTMLElement).closest?.("input, select, textarea")) recorder.mark();
 });
+/** On by a frame, as the page itself goes on: the cloaks are reckoned by their worker. (A check that steps the page by hand has them at once.) */
+function goOn(dt: number) {
+  party.sew = sewing ? (e) => sewer!.postMessage(e) : undefined;
+  try { advance(dt); } finally { party.sew = undefined; }
+}
 function loop(t: number) {
   if (frozen) return;
   requestAnimationFrame(loop);
@@ -2332,7 +2341,7 @@ function loop(t: number) {
   pulse = mean;
   const t0 = performance.now();
   if (resized) (resized = false), resize();
-  advance(dt);
+  goOn(dt);
   governor.look();
   const clocked = governor.begin(t);
   draw(dt);
@@ -2397,7 +2406,7 @@ async function test() {
         a = performance.now(),
         busy = `${chores.length ? "chores " : ""}${sweeping >= 0 ? "sweep " : ""}${laying[0] || laying[1] ? "laying" : ""}`;
       last = t;
-      advance(dt);
+      goOn(dt);
       const b = performance.now();
       draw(dt);
       const c = performance.now();
@@ -2761,6 +2770,9 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   /** How far along the way the middle of the party is, waits on the stones and all; and one of them at this moment. */
   mid: () => party.mid(),
   mate: (i: number) => party.one(i, time),
+  /** As `step`, but as the page itself goes on: the cloaks are reckoned by their worker, ahead. And how far the reckoning of each is ahead of the picture (s; below nothing: it has not come). */
+  onward: (dt: number) => goOn(dt),
+  cloaks: () => party.all.map((o) => (o.cloth ? o.cloth.known - time : NaN)),
   /** Where the middle of the party is now. */
   partyAt: (): [number, number] => onWay(party.mid()),
   escort,
