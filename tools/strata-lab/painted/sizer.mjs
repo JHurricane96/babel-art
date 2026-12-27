@@ -120,5 +120,11 @@ if (!old) {
     console.log(`${ok ? "ok  " : "BAD "} ${what}: ${got.join(" ")}; the giant forest would then take ${forest.toFixed(0)} ms`);
   }
 }
+// The owner's laptop on 26 December 2026, by their recording: something else had been on the card at noon, the page had gone down to 0.52 and kept that (`FORGET`: three days); at 23:00 a frame of that size took 7.6 ms. (`fixed`: the part that does not go by the size.)
+{
+  const NOW = 1e12, cost = (s, fixed = 4) => fixed + (7.6 - fixed) * (s / 0.516) ** 2, go = (held, load) => { const got = []; for (let k = 0; k < 4; k++) { const z = new Sizer(EVERY, held, 0.85, () => NOW); z.open(load * cost(z.scale)); got.push(z.scale); held = z.held; } return got; },
+    back = go({ scale: 0.516, failed: 0.573, when: NOW - 4.2e7, reach: 2.4 }, 1), weak = go({ scale: 0.516, failed: 0.573, when: NOW - 4.2e7, reach: 1 }, 3);
+  for (const [ok, what] of [[back[1] > 0.85 && back[3] > 0.95, `slow once for another's sake, then opened again: ${back.map((v) => v.toFixed(2)).join(" ")}`], [weak.every((v) => v < 0.573), `a card three times as slow, for which it truly was too much: ${weak.map((v) => v.toFixed(2)).join(" ")}`]]) { if (!ok) bad++; console.log(`${ok ? "ok  " : "BAD "} ${what}`); }
+}
 console.log(bad ? `BAD  ${bad}` : "ok   it finds one size and keeps it");
 process.exit(bad ? 1 : 0);

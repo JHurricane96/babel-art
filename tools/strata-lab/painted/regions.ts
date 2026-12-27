@@ -9,7 +9,7 @@ import { KIND, fbm, hash2, hypot2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
 import { Top } from "../vista/aloft";
 import { CAVE, caveIn, caves } from "./caves";
-import { aloft, ALOFT, canyon, COAST, coast, coastEdge, flood, DROWNS, floodIn, floodYoung, floodStands, floodWood, isleLand, isleOutline, ISLES, isleTop, LONG, moor, type NewShape, openSide, pass, PASS, passRock, shoreAt, aloftWay, springGreen } from "./newlands";
+import { aloft, ALOFT, canyon, COAST, coast, coastEdge, flood, floodIn, floodYoung, floodStands, floodWood, isleLand, isleOutline, ISLES, isleTop, LONG, moor, type NewShape, openSide, pass, PASS, passRock, shoreAt, aloftWay, springGreen } from "./newlands";
 import { G, type LandData, RIVER, type Shaper, WANDER, baseAt, baseRound, ground, landFromWorld, setLand, shaped, tops, wander } from "../vista/land";
 import { STEP, bankOf, edgeOf } from "./wade";
 
@@ -1090,16 +1090,8 @@ export function floodedAt(x: number, z: number) {
   const s = o.way.in(o.way.s);
   return s < -400 || s > LONG + 400 || Math.abs(o.way.d) > 2600 ? -1 : floodStands({ x, z, s, d: o.way.d * o.side }) * smooth(s > 880 && s < 1620 ? 8.5 : 10.5, s > 880 && s < 1620 ? 11 : 15, Math.abs(o.way.d));
 }
-/** Whether a place lies at one of the flooded forest's two ends, or beyond them. */
-export function floodEnd(x: number, z: number) {
-  const o = ways.get(FLOODED);
-  if (!o) return false;
-  o.way.ask(x, z);
-  const s = o.way.in(o.way.s);
-  return !DROWNS && (s < 40 || s > LONG - 40);
-}
 /** Whether half-grown trees may stand there. */
-export function floodHalf(x: number, z: number) { const o = ways.get(FLOODED); if (!o || !DROWNS) return true; o.way.ask(x, z); return floodYoung(o.way.in(o.way.s)); }
+export function floodHalf(x: number, z: number) { const o = ways.get(FLOODED); if (!o) return true; o.way.ask(x, z); return floodYoung(o.way.in(o.way.s)); }
 /** How high the great canyon's rim lies (m; far below everything where there is none): its rock is coloured in bands from there down (ground.ts). To be asked once the land is set. */
 export function rimOf(route: Route | undefined, ground: (x: number, z: number) => number) {
   let from = 0;
@@ -1489,7 +1481,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         }
       }
       // (the meadows at the flooded forest's two ends)
-      if (DROWNS && region[c] === FLOODED && depth[c] >= 1) {
+      if (region[c] === FLOODED && depth[c] >= 1) {
         const o = ways.get(region[c]);
         if (o && (o.way.ask(x, z), floodIn(o.way.in(o.way.s)) + 120 * (vnoise(x / 70, z / 70, 593) - 0.5) < 740)) return IDS[FLOODED - 1][1];
       }

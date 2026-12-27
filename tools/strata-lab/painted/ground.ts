@@ -350,6 +350,11 @@ export class Grids {
     const { spec: g, kinds, nrm } = this.now[0], c = Math.round((x - g.x0) / g.cell), r = Math.round((z - g.z0) / g.cell), i = r * g.n + c;
     return c < 0 || r < 0 || c >= g.n || r >= g.n || kinds[i * 2 + 1] !== 255 ? 0 : (nrm[i * 4 + 2] / 255) * WADE;
   }
+  /** The same between the points, not in steps (somebody who walked in the water went up and down by what one point is deeper than the next). */
+  bed(x: number, z: number) {
+    const { spec: g } = this.now[0], u = (x - g.x0) / g.cell, v = (z - g.z0) / g.cell, c = Math.floor(u), r = Math.floor(v), a = u - c, b = v - r, d = (i: number, j: number) => this.deep(g.x0 + (c + i) * g.cell, g.z0 + (r + j) * g.cell);
+    return (d(0, 0) * (1 - a) + d(1, 0) * a) * (1 - b) + (d(0, 1) * (1 - a) + d(1, 1) * a) * b;
+  }
   /** The land's height, under a floating island if there is one. */
   land = (x: number, z: number) => this.height(x, z, true);
   /** The surface's height (m) at a world place: on a floating island, if there is one (`below`: under it). */
