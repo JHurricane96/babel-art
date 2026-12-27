@@ -141,7 +141,7 @@ const scene = new THREE.Scene(),
   light = new Light(renderer, lite ? 50 : 80),
   grids = new Grids(renderer),
   land = terrain(lit, SKY, SKYAT, Number(Q.get("squares")) || (lite ? 16 : 32)),
-  edges = new Edges(land.mesh, (squares, size, stale) => ask({ type: "rim", squares, size }, stale).then((d) => d.rims), (x, z, size) => grids.pooled(x, z, size)),
+  edges = new Edges(land.mesh, land.rim, (squares, size, stale) => ask({ type: "rim", squares, size }, stale).then((d) => d.rims), (x, z, size) => grids.pooled(x, z, size)),
   /** Spread what the processor has to do over frames. (Checks that step by hand want it done when they look.) */
   patient = !Q.has("hold") || Q.has("patient"),
   grass = new Grass(),
@@ -1080,7 +1080,7 @@ async function foresee() {
     gust = AIR.gust.value;
   AIR.gust.value = Math.max(0.3, gust);
   works.warm(true);
-  motes.warm(true), squall.warm(true);
+  motes.warm(true), squall.warm(true), edges.warm(true);
   scene.add(...strange);
   scene.traverse((o) => o.userData.moves && !o.visible && (hid.push(o), (o.visible = true)));
   // (of the scene itself, what is not to be seen just now, too)
@@ -1102,7 +1102,7 @@ async function foresee() {
     for (const o of hid) o.visible = false;
     AIR.gust.value = gust;
     works.warm(false);
-    motes.warm(false), squall.warm(false);
+    motes.warm(false), squall.warm(false), edges.warm(false);
   }
   for (const { o, m, s, c, to } of noted) {
     await new Promise((f) => setTimeout(f, 0));
@@ -1348,7 +1348,7 @@ async function travel(p: Spot, i: number): Promise<boolean> {
     warmed = true;
     herds.warm(cast!);
     ready(works.warm(true));
-    motes.warm(true), squall.warm(true);
+    motes.warm(true), squall.warm(true), edges.warm(true);
     for (const m of [wood.flatMesh, low.flatMesh]) if (m) ready(m);
     const hid = [land.water, wood.leaves!.mesh, ...life.meshes].map((m) => [m, m.visible] as const);
     for (const f of life.flocks) (f.g.instanceCount = 1), (f.u.more.value.w = 1);
@@ -1360,7 +1360,7 @@ async function travel(p: Spot, i: number): Promise<boolean> {
     life.ground.warm(false), life.gulls.warm(false), kites.warm(false);
     herds.warm();
     works.warm(false);
-    motes.warm(false), squall.warm(false);
+    motes.warm(false), squall.warm(false), edges.warm(false);
     draw(1 / 60);
     const px = new Uint8Array(4),
       done = () => renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, px);

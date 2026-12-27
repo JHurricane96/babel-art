@@ -520,7 +520,7 @@ ${READ}
     vec2 runs(vec2 p) { float c = levelBy(p, 4.0), e = levelBy(p + vec2(8.0, 0.0), 4.0), w = levelBy(p - vec2(8.0, 0.0), 4.0), n = levelBy(p + vec2(0.0, 8.0), 4.0), s = levelBy(p - vec2(0.0, 8.0), 4.0); if (c < -1e8) return vec2(0.0);
       if (e < -1e8) e = c; if (w < -1e8) w = c; if (n < -1e8) n = c; if (s < -1e8) s = c; vec2 g = vec2(w - e, s - n) / 16.0; float l = length(g); return l < 0.0002 ? vec2(0.0) : g / l * min(2.2, 0.45 + 9.0 * sqrt(l)) * smoothstep(0.0002, 0.0012, l); }
     vec3 placed() { vec2 p = patchAt.xy + position.xz * patchAt.z; float sp = patchAt.z / ${squares}.0; vP2 = p; vBed = sp; vRun = runs(p); return vec3(p.x, within(g0, p) ? levelBy(p, max(4.0, sp)) : -1e9, -p.y); }\n`;
-  const paintAs = (m: THREE.Material, water: boolean) => (m.onBeforeCompile = (sh) => {
+  const paintAs = (m: THREE.Material, water: boolean, rim = false) => (m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, LAND, own, AIR, GUSTS, sky);
     const shape = water ? pool : land;
     sh.vertexShader = shape + swap(swap(sh.vertexShader, "#include <beginnormal_vertex>", "vec3 objectNormal = vec3(0.0, 1.0, 0.0);"), "#include <begin_vertex>", "vec3 transformed = placed(); vAt = transformed;");
@@ -559,7 +559,7 @@ vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(ve
       }
       vec3 c = groundAt(vP2, d, beds, grass, wetness);${water ? "" : `
       // (a field's pool: its rim of earth, damp toward the water. Where the land draws the water itself, further off, that ends on the same line)
-      float pd = nr.b > 0.002 && fineAt(vP2) ? poolAt(vP2) : -9.0, pw = fwidth(pd); if (vRim.w > 0.5 && distance(vP2, edged.xy) > edged.z) discard; if (pd > -8.0) { float soft = max(0.02, 0.6 * pw), far1 = smoothstep(120.0, 600.0, d), k = -pd + 0.15 * (vn3(vec3(wp / 0.6, 271.0)) - 0.5) + 0.06 * (vn3(vec3(wp / 0.17, 272.0)) - 0.5);
+      float pd = nr.b > 0.002 && fineAt(vP2) ? poolAt(vP2) : -9.0, pw = fwidth(pd); ${rim ? "if (vRim.w > 0.5 && distance(vP2, edged.xy) > edged.z) discard; " : ""}if (pd > -8.0) { float soft = max(0.02, 0.6 * pw), far1 = smoothstep(120.0, 600.0, d), k = -pd + 0.15 * (vn3(vec3(wp / 0.6, 271.0)) - 0.5) + 0.06 * (vn3(vec3(wp / 0.17, 272.0)) - 0.5);
         vec3 earth = vec3(0.296, 0.191, 0.102) * (0.85 + 0.3 * vn3(vec3(wp / 0.45, 273.0))), damp = vec3(0.112, 0.069, 0.037);
         // (grass, bare earth, damp earth, and then the water; far off all that is less than a point of the picture wide)
         float bare = 1.0 - smoothstep(${STEP.dry} - 0.18, ${STEP.dry} + 0.1, k); c = mix(c, mix(damp, earth, smoothstep(${STEP.damp} - 0.2, ${STEP.damp} + 0.1, k)), bare * (1.0 - 0.5 * far1)); grass *= 1.0 - bare; wetness = smoothstep(-soft, soft, pd); }`}
@@ -631,12 +631,17 @@ vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(ve
   });
   paintAs(m, false);
   const mesh = new THREE.Mesh(g, lit(m)),
+    // (the bands along the fields' edges, edges.ts, end at a line across them, and so throw points away. The ground does not: a phone's chip cannot leave out what is hidden of anything whose program may do that, and
+    // painted all of the ground that lies behind what stands on it and behind other ground)
+    rim = new THREE.MeshLambertMaterial(),
     wm = new THREE.MeshLambertMaterial(),
     wg = patch(squares),
     wat = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(THREE.DynamicDrawUsage);
   wg.setAttribute("patchAt", wat);
   paintAs(wm, true);
   wm.customProgramCacheKey = () => "water";
+  paintAs(rim, false, true);
+  rim.customProgramCacheKey = () => "rim";
   const water = new THREE.Mesh(wg, lit(wm));
   for (const o of [mesh, water]) (o.frustumCulled = false), (o.receiveShadow = true);
   // (after what stands on it, so that ground nobody sees is not painted)
@@ -740,5 +745,5 @@ vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(ve
       flat ??= new THREE.ShaderMaterial({ uniforms: { ...LAND }, vertexShader: `${land}void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(placed(), 1.0); }`, fragmentShader: "void main() { gl_FragColor = vec4(0.16, 0.2, 0.07, 1.0); }" });
       for (const m of [mesh, ...crowns.map((c) => c.mesh)]) m.material = on ? (flat as unknown as typeof painted) : painted;
     };
-  return { plain, mesh, water, aim, tell, crown };
+  return { plain, mesh, rim: lit(rim), water, aim, tell, crown };
 }
