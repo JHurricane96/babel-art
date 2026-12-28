@@ -11,6 +11,7 @@ import { GRIDS, type GridSpec, KIND } from "../vista/common";
 import { AIR, GUST } from "../concept/stage/wind";
 import { floorOf, ownOf } from "./floors";
 import { GUSTS, NEARBY } from "./gusts";
+import { SAND, STREAMS } from "./streams";
 import type { Horizon } from "./horizon";
 import { BLOCK, ROOT, STEP, STEPS, WADE, farther } from "./wade";
 
@@ -521,7 +522,7 @@ ${READ}
       if (e < -1e8) e = c; if (w < -1e8) w = c; if (n < -1e8) n = c; if (s < -1e8) s = c; vec2 g = vec2(w - e, s - n) / 16.0; float l = length(g); return l < 0.0002 ? vec2(0.0) : g / l * min(2.2, 0.45 + 9.0 * sqrt(l)) * smoothstep(0.0002, 0.0012, l); }
     vec3 placed() { vec2 p = patchAt.xy + position.xz * patchAt.z; float sp = patchAt.z / ${squares}.0; vP2 = p; vBed = sp; vRun = runs(p); return vec3(p.x, within(g0, p) ? levelBy(p, max(4.0, sp)) : -1e9, -p.y); }\n`;
   const paintAs = (m: THREE.Material, water: boolean) => (m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, LAND, own, AIR, GUSTS, sky);
+    Object.assign(sh.uniforms, LAND, own, AIR, GUSTS, SAND, sky);
     const shape = water ? pool : land;
     sh.vertexShader = shape + swap(swap(sh.vertexShader, "#include <beginnormal_vertex>", "vec3 objectNormal = vec3(0.0, 1.0, 0.0);"), "#include <begin_vertex>", "vec3 transformed = placed(); vAt = transformed;");
     // (and it gives way to the band in depth as well, as if it lay 0.7 m lower but was seen at the same place: its triangles, 2 m long, span the hollow at the foot of a bank above the true ground, and stood out through the band as dark corners)
@@ -532,7 +533,7 @@ ${READ}
     // And toward the sun its blades glow (stage.ts, `leafMaterial`: 0.55, less at their feet): without that on the ground the meadow was up to 21% lighter as far as blades stand, with the sun 8 degrees up 44%, a ring
     // that walked along: the owner, 2026-12-25. `ring.js` measures it. Only where blades grow, though: on the steep green banks of the rice there are none, and they lit up as pale stripes)
     f = swap(f, "#include <lights_lambert_pars_fragment>", swap(THREE.ShaderChunk.lights_lambert_pars_fragment, "float dotNL = saturate( dot( geometryNormal, directLight.direction ) );", "float rawNL = dot( geometryNormal, directLight.direction ), dotNL = saturate( rawNL ); dotNL = mix( mix( dotNL, dotNL * 0.85 + 0.15, grassy ), saturate( rawNL * 0.85 + 0.15 ) + 0.28 * saturate( - rawNL ) + 0.58 * pow( saturate( dot( geometryViewDir, -directLight.direction ) ), 3.0 ), bladed );"));
-    f = swap(f, "#define LAMBERT", `#define LAMBERT\n${water ? "" : "#define BELOW\nvarying float vBelow; varying vec4 vRim; uniform vec4 waters, edged;"}\nfloat grassy = 0.0, bladed = 0.0;\n${GUST}\n${NEARBY}\n${READ}\n${GROUND}\n${skyAt}\nvarying vec2 vP2; varying vec3 vAt; varying float vBed; float wetness; vec3 landNormal; ${water ? "varying vec2 vRun; uniform vec4 waters;" : ""}
+    f = swap(f, "#define LAMBERT", `#define LAMBERT\n${water ? "" : "#define BELOW\nvarying float vBelow; varying vec4 vRim; uniform vec4 waters, edged;"}\nfloat grassy = 0.0, bladed = 0.0;\n${GUST}\n${NEARBY}\n${READ}\n${GROUND}\n${skyAt}\n${water ? "" : STREAMS}\nvarying vec2 vP2; varying vec3 vAt; varying float vBed; float wetness; vec3 landNormal; ${water ? "varying vec2 vRun; uniform vec4 waters;" : ""}
       /** Lava: a crust that drifts and breaks, white-hot where it is open. */
 vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(vec3(w / 9.0, 203.0))) - 0.5); float t = windT * 0.05, a = vn3(vec3(q / 5.5 + vec2(t, 0.4 * t), 205.0 + t)), b = vn3(vec3(q / 1.7 + vec2(1.6 * t, 0.0), 207.0 + 2.0 * t)); float open = 1.0 - smoothstep(0.02, 0.24, abs(a - 0.5) + 0.22 * (b - 0.35)); return mix(vec3(0.42, 0.05, 0.008), vec3(3.6, 1.15, 0.16), open * open) * (0.75 + 0.5 * b); }
       vec2 ripples(vec2 q, float t) { return vec2(vn3(vec3(q * vec2(0.9, 1.7) + vec2(t * 0.2, 0.0), t * 0.35)) - 0.5 + 0.6 * (vn3(vec3(q * vec2(2.9, 4.7), 7.0 + t * 0.8)) - 0.5), vn3(vec3(q * vec2(1.1, 1.6) + 40.0, 3.0 + t * 0.35)) - 0.5 + 0.6 * (vn3(vec3(q * vec2(2.6, 4.4) + 9.0, t * 0.8)) - 0.5)); }
@@ -578,7 +579,8 @@ vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(ve
         float rim = 1.0 - smoothstep(0.03, 0.2, a2 - a1); c = mix(c, c * mix(0.86, 1.22, rim), oHow.w * (1.0 - smoothstep(90.0, 260.0, d))); }
       // dunes are of two colours, gold to the wind and rose behind their crests, and from one stretch to the next of more
       if (oHow.z > 0.5) { float lee = dot(nh, vec2(0.82, 0.57)), k = oHow.z; c *= mix(vec3(1.0), vec3(1.0, 0.72, 0.66), 0.75 * k * smoothstep(0.42, 0.72, vn3(vec3(wp / 760.0, 227.0)))); c *= mix(vec3(1.0), vec3(0.86, 0.62, 0.74), k * smoothstep(0.1, 0.42, lee)); c *= mix(vec3(1.0), vec3(1.1, 1.05, 0.94), k * smoothstep(0.02, 0.24, -lee)); }
-      // (the sand that the wind takes along over them is drift.ts)
+      ${water ? "" : `// the sand that the wind takes along over them (streams.ts): paler than what lies, for there are no ripples in it and no shade between its grains
+      float goes = 0.0, across = fwidth(dot(vP2, vec2(-duneWind.y, duneWind.x))); if (oHow.z > 0.01) { vec2 k = oHow.z * (1.0 - wetness) * streamsAt(wp, nh, across, d, 1.0 - abs(dot(vec3(nh.x, sqrt(max(0.04, 1.0 - dot(nh, nh))), -nh.y), normalize(cameraPosition - vAt)))); goes = k.x; c = mix(c * (1.0 - 0.14 * k.y), mix(c, vec3(dot(c, vec3(0.3, 0.5, 0.2))), 0.3) * 1.4, goes); }`}
       // the frozen sea: where the wind has swept the snow off one sees into it, blue, with white cracks through it
       float seeThrough = 0.0; if (oHow.w < -0.01 && steep < 0.3) { float k = min(1.0, -oHow.w); vec2 q = wp / 13.0 + 0.7 * (vec2(vn3(vec3(wp / 21.0, 231.0)), vn3(vec3(wp / 21.0, 233.0))) - 0.5), n = floor(q), own1 = n; float a1 = 9.0, a2 = 9.0; for (int i = 0; i < 9; i++) { vec2 o = n + vec2(float(i % 3) - 1.0, float(i / 3) - 1.0); float e = length(o + 0.5 + 0.42 * sin(6.2832 * vec2(h21(o + 3.0), h21(o + 29.0))) - q); if (e < a1) { a2 = a1; a1 = e; own1 = o; } else a2 = min(a2, e); }
         float crack = 1.0 - smoothstep(0.015, 0.075 + 0.0004 * d, a2 - a1), deepIce = 0.6 * vn3(vec3(wp / 61.0, 235.0)) + 0.28 * vn3(vec3(wp / 17.0, 237.0)) + 0.12 * h21(own1); seeThrough = k * smoothstep(0.5, 0.6, deepIce);
@@ -588,7 +590,7 @@ vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(ve
       // rock faces have relief: blocks and hollows, and each bed's top a ledge that catches the light
       float rocky = close * smoothstep(0.42, 0.62, steep) * (1.0 - wetness); if (rocky > 0.0) { vec3 q = vec3(wp / 8.5, vAt.y / 2.4), e = vec3(vn3(q + 31.0), vn3(q + 47.0), vn3(q.zxy + 13.0)) - 0.5, e2 = vec3(vn3(q * 3.1 + 5.0), vn3(q * 3.1 + 23.0), vn3(q.zxy * 3.1 + 37.0)) - 0.5; landNormal = normalize(landNormal + rocky * (0.42 * e + 0.34 * e2 + vec3(0.0, 0.5 * (smoothstep(0.0, 0.16, bf) - smoothstep(0.1, 0.5, bf)) - 0.16 * edge, 0.0))); }
       // sand lies in ripples across the wind
-      if (oHow.z > 0.01 && d < 160.0) { float rw = dot(wp, vec2(0.82, 0.57)) + 1.1 * (vn3(vec3(wp / 3.1, 211.0)) - 0.5) + 2.6 * (vn3(vec3(wp / 11.0, 213.0)) - 0.5); landNormal = normalize(landNormal + oHow.z * (1.0 - smoothstep(26.0, 110.0, d)) * 0.2 * smoothstep(0.3, 0.62, vn3(vec3(wp / 23.0, 217.0))) * cos(rw * 5.2) * vec3(0.82, 0.0, -0.57)); }
+      if (oHow.z > 0.01 && d < 160.0) { float rw = dot(wp, vec2(0.82, 0.57)) + 1.1 * (vn3(vec3(wp / 3.1, 211.0)) - 0.5) + 2.6 * (vn3(vec3(wp / 11.0, 213.0)) - 0.5); landNormal = normalize(landNormal + oHow.z * (1.0 - smoothstep(26.0, 110.0, d)) * 0.2 * ${water ? "" : "(1.0 - 0.85 * goes) * "}smoothstep(0.3, 0.62, vn3(vec3(wp / 23.0, 217.0))) * cos(rw * 5.2) * vec3(0.82, 0.0, -0.57)); }
       if (hot > 0.3) wetness = 0.0;
       if (seeThrough > 0.01) { wetness = max(wetness, 0.5 * seeThrough); glass = max(glass, seeThrough); landNormal = normalize(mix(landNormal, vec3(0.0, 1.0, 0.0), seeThrough)); }
       if (fine1 > 0.0) landNormal = normalize(landNormal + fine1 * 0.25 * vec3(vn3(vec3(wp * 0.45, 1.0)) - 0.5, 0.0, vn3(vec3(wp * 0.45, 5.0)) - 0.5));`,

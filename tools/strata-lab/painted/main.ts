@@ -176,7 +176,7 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
     (at) => { const seen = $("loading").hidden; wood.clearing(at, seen); low.clearing(at.map(([x, z, r]) => [x, z, r + 0.4]), seen); light.stale = true; grass.fresh(); },
   ),
   motes = new Motes(),
-  drift = new Drift(lite),
+  drift = new Drift(),
   struck = new Struck(),
   /** The thunderstorm. */
   squall: Squall = new Squall(renderer, lite, 1200, (t, sun, stale) => ask({ type: "squall", t, sun }, stale).then((d) => d.squall)),
@@ -504,7 +504,7 @@ function draw(dt: number) {
     motes.step(dt, grids.kind(x, z), moment.hour, moment.storm, grids.height(x, z), cam.position.y, frames < 3);
     // (are there dunes in sight? A few places are asked, now and then)
     if (frames < 3 || time > dunesAt + 0.7) (dunesAt = time), (dunes = [0, 60, 250, 700].some((d) => [0, 1, 2, 3, 4, 5].some((k) => BIOMES[grids.kind(x + Math.sin(k * 1.047) * d, z + Math.cos(k * 1.047) * d)]?.name === "Sand dunes"))), dunes && drift.about(works.all.flatMap((w) => (w.site.floats ? [] : w.site.clear)).sort((a, b) => Math.hypot(a[0] - x, a[1] - z) - Math.hypot(b[0] - x, b[1] - z)));
-    drift.step(dt, dunes, frames < 3);
+    drift.step(dt, dunes, frames < 3, x, z, origin, { height: (a, b) => grids.height(a, b), dune: (a, b) => (BIOMES[grids.kind(a, b)]?.name ?? "Sand dunes") === "Sand dunes", fine: (a, b) => grids.kind(a, b) !== 255 });
   }
   const at = { x: eye.x, y: cam.position.y, z: eye.z, yaw: eye.yaw };
   horizon.look(at.x + origin.x, cam.position.y, at.z + origin.z, at.yaw, half(), grids.land, horizonOf !== grids.changes && !(patient && frames > 3));
