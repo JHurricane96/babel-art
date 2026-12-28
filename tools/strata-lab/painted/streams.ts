@@ -33,7 +33,7 @@ float streamsOf(vec2 w, float s, float g, float px, float fine) {
   return mix(max(k, 0.0), 0.1, smoothstep(0.4, 1.4, px));
 }
 /** More of it here, less there, and never none: whole fields of it come over with a gust. (0 to 1) */
-float fieldAt(vec2 w) { return 0.12 + 0.88 * smoothstep(0.36, 0.7, vn3(vec3((dot(w, duneWind) - sandy[1]) / 64.0, dot(w, vec2(-duneWind.y, duneWind.x)) / 38.0, 71.0 + 0.02 * windT))); }
+float fieldAt(vec2 w) { return 0.1 + 0.9 * smoothstep(0.4, 0.76, vn3(vec3((dot(w, duneWind) - sandy[1]) / 64.0, dot(w, vec2(-duneWind.y, duneWind.x)) / 38.0, 71.0 + 0.02 * windT))); }
 /** All of it: how much sand goes over a point of the ground, and how windy it is there (it is a little darker between the streams, where what lies loose has been blown off). w: where, in the world (x, and north); nh: which way the ground falls; px: how much of it a point of the picture covers, across the wind (m); far: how far off it is; low: how flat one looks along it (0 to 1). */
 vec2 streamsAt(vec2 w, vec2 nh, float px, float far, float low) {
   if (sandy[0] < 0.004) return vec2(0.0);
@@ -44,5 +44,5 @@ vec2 streamsAt(vec2 w, vec2 nh, float px, float far, float low) {
   // up the long side it gathers toward the crest; the sheltered side has none
   float lee = dot(nh, duneWind), field = fieldAt(w) * (1.0 - smoothstep(0.03, 0.2, lee)) * (0.8 + 0.45 * smoothstep(0.0, -0.22, lee));
   // (looked along, there is more of it between the eye and the ground)
-  return vec2(1.0 - exp(-3.2 * k * field * sandy[0] * (0.8 + 0.7 * low)), min(1.0, field * sandy[0])) * (1.0 - smoothstep(1500.0, 3200.0, far));
+  return vec2(1.0 - exp(-2.7 * k * field * sandy[0] * (0.8 + 0.7 * low)), min(1.0, field * sandy[0])) * (1.0 - smoothstep(1500.0, 3200.0, far));
 }`;

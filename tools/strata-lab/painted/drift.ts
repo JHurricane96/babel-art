@@ -91,7 +91,7 @@ export class Drift {
           void main() { // what the ground's streams bring to this point of the crest, and further out what they brought a moment ago: the more there was, the further out it is seen
             if (k < 0.003) discard;
             float u = from.z, brings = streamsOf(from.xy + duneWind * 0.8 * reach * u, z, (z > 1.5 ? sandy[2] / ${SIZES[1]}.0 : sandy[1]), 0.3, 0.0), wisp = vn3(vec3((dot(from.xy, duneWind) + reach * u) / z / 3.0 - (z > 1.5 ? sandy[2] / ${SIZES[1]}.0 : sandy[1]) * 0.25, dot(from.xy, vec2(-duneWind.y, duneWind.x)) / z / 0.7, 7.0 * u + 13.0 * from.w)),
-              o = k * fieldAt(from.xy) * smoothstep(0.55 * u, 0.3 + 0.75 * u, 1.3 * brings + 0.35 * wisp) * pow(1.0 - u, 1.6) * 0.55; if (o < 0.004) discard;
+              o = k * fieldAt(from.xy) * smoothstep(0.55 * u, 0.3 + 0.75 * u, 1.3 * brings + 0.35 * wisp) * pow(max(0.0, 1.0 - u), 1.6) * 0.55; if (o < 0.004) discard;
             float into = pow(max(0.0, dot(normalize(at - cameraPosition), sd)), 5.0);
             gl_FragColor = vec4((mix(low, top, 0.4) * 0.6 + sc * (0.32 + 0.35 * into) * mix(0.12, 1.0, sunny)) * mix(hue, vec3(1.0), 0.35), o); }`,
       }),
