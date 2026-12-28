@@ -21,7 +21,9 @@ const RANGES = [
   CELL = 80,
   STEP = 5,
   FALLS = 0.2,
-  OVER = 10;
+  OVER = 10,
+  /** So much of the search for them in one frame: a cell that is known counts one, a new one twelve. */
+  ENOUGH = 1500;
 const W = [DUNE_WIND[0], -DUNE_WIND[1]]; // (x, and north)
 /** The land: how high it lies; whether there are dunes (or it is too far off to say: then the shader asks), and whether it is laid in full there. */
 export type Grounds = { height(x: number, z: number): number; dune(x: number, z: number): boolean; fine(x: number, z: number): boolean };
@@ -42,6 +44,8 @@ export function crestIn(land: Grounds, i: number, j: number, apart: number): [nu
     [x, z] = at(a);
   return falls > FALLS && land.dune(x, z) ? [x, z, falls] : null;
 }
+/** How much blows off at a point of a crest: less toward the end of its line, and where the land hardly falls behind it. (0 to 1) */
+const comes = (p: Point) => Math.min(1, p.end / 4) * Math.min(1, Math.max(0, (p.falls - 0.14) / 0.2));
 type Point = { x: number; z: number; al: number; falls: number; end: number; next?: Point; before?: Point };
 export class Drift {
   mesh: THREE.Mesh;
@@ -56,9 +60,10 @@ export class Drift {
   private warming = false;
   private houses: number[][] = [];
   /** What is known of each cell, and whether from the land laid in full (what was found in its rough shape is looked at again); and from where the points in the buffer are counted. */
-  private known = RANGES.map(() => new Map<string, { crest: [number, number, number] | null; fine: boolean }>());
+  private known = RANGES.map(() => new Map<number, { i: number; j: number; crest: [number, number, number] | null; fine: boolean }>());
   private from = [0, 0];
   private laid = [1e9, 1e9];
+  private laying?: Generator<void>;
   private u = { much: { value: 0 }, shift: { value: new THREE.Vector2() } };
   constructor() {
     const pos: number[] = [],
@@ -109,42 +114,46 @@ export class Drift {
   about(l: number[][]) {
     this.houses = l;
   }
-  /** The crests round a place in the world. What was found stays; what is left far behind is forgotten. */
-  private lay(x: number, z: number, land: Grounds) {
-    const ends = this.ends.array as Float32Array,
-      much = this.much2.array as Float32Array;
-    let n = 0;
-    this.from = [x, z];
-    RANGES.forEach((r, m) => {
+  /** The crests round a place in the world. What was found stays; what is left far behind is forgotten. A little of it a frame (`yield`), and what is drawn changes only at the end of it: all in one frame it took up to 18 ms on the owner's laptop,
+      every 12 m. (By how much is done, not by how long it took: so a film is the same on any machine.) */
+  private *lay(x: number, z: number, land: Grounds): Generator<void> {
+    const found: [Point, number][] = [];
+    let work = 0;
+    for (const [m, r] of RANGES.entries()) {
       const known = this.known[m],
-        far = r.seen[3],
+        far = r.seen[3] + 25, // (some more: by the time it is drawn we have gone on)
         al = x * W[0] + z * W[1],
         ac = -x * W[1] + z * W[0],
         lines = new Map<number, Point[]>();
-      for (const key of known.keys()) { const [i, j] = key.split(",").map(Number); if (Math.abs((i + 0.5) * CELL - al) > far + 2 * CELL || Math.abs(j * r.apart - ac) > far + 60) known.delete(key); }
+      for (const [key, k] of known) { if (Math.abs((k.i + 0.5) * CELL - al) > far + 2 * CELL || Math.abs(k.j * r.apart - ac) > far + 60) known.delete(key); if ((work += 0.3) > ENOUGH) (work = 0), yield; }
       for (let j = Math.ceil((ac - far) / r.apart); j * r.apart < ac + far; j++) {
         const row: Point[] = [];
         for (let i = Math.floor((al - far) / CELL); i <= Math.floor((al + far) / CELL); i++) {
-          const key = `${i},${j}`, mid = (i + 0.5) * CELL, cross = j * r.apart;
+          const key = i * 1e6 + j, mid = (i + 0.5) * CELL, cross = j * r.apart;
           let k = known.get(key);
-          if (!k?.fine) { const fine = [-0.5, 0.5].every((e) => land.fine((mid + e * CELL) * W[0] - cross * W[1], (mid + e * CELL) * W[1] + cross * W[0])); if (!k || fine) known.set(key, (k = { crest: crestIn(land, i, j, r.apart), fine })); }
+          if (!k?.fine) { const fine = [-0.5, 0.5].every((e) => land.fine((mid + e * CELL) * W[0] - cross * W[1], (mid + e * CELL) * W[1] + cross * W[0])); if (!k || fine) known.set(key, (k = { i, j, crest: crestIn(land, i, j, r.apart), fine })), (work += 12); }
           const c = k.crest;
           if (c && !this.houses.some((h) => Math.hypot(h[0] - c[0], h[1] - c[1]) < h[2] + 6)) row.push({ x: c[0], z: c[1], al: c[0] * W[0] + c[1] * W[1], falls: c[2], end: 0 });
+          if (++work > ENOUGH) (work = 0), yield;
         }
         lines.set(j, row);
       }
       // each point to the one beside it, if the crest goes on there; toward where a line of them ends there comes off less and less
-      for (const [j, row] of lines) for (const p of row) { const q = (lines.get(j + 1) ?? []).filter((q) => !q.before).sort((a, b) => Math.abs(a.al - p.al) - Math.abs(b.al - p.al))[0]; if (q && Math.abs(q.al - p.al) < 2.2 * r.apart) (p.next = q), (q.before = p); }
+      for (const [j, row] of lines) { for (const p of row) { const q = (lines.get(j + 1) ?? []).filter((q) => !q.before).sort((a, b) => Math.abs(a.al - p.al) - Math.abs(b.al - p.al))[0]; if (q && Math.abs(q.al - p.al) < 2.2 * r.apart) (p.next = q), (q.before = p); } if ((work += 4 * row.length) > ENOUGH) (work = 0), yield; }
       const all = [...lines.values()].flat();
       for (const p of all) p.end = p.next && p.before ? 9 : 0;
       for (let k = 0; k < 5; k++) for (const p of all) p.end = Math.min(p.end, (p.next?.end ?? 0) + 1, (p.before?.end ?? 0) + 1);
-      const comes = (p: Point) => Math.min(1, p.end / 4) * Math.min(1, Math.max(0, (p.falls - 0.14) / 0.2)),
-        found = all.filter((p) => p.next && comes(p) + comes(p.next) > 0 && Math.hypot(p.x - x, p.z - z) < far);
-      if (found.length > r.most) found.sort((p, q) => Math.hypot(p.x - x, p.z - z) - Math.hypot(q.x - x, q.z - z)), (found.length = r.most);
-      for (const p of found) ends.set([p.x - x, p.z - z, p.next!.x - x, p.next!.z - z], 4 * n), much.set([comes(p), comes(p.next!), m, 0], 4 * n++);
-    });
-    this.stretches = n;
-    this.g.instanceCount = Math.max(1, n);
+      const own = all.filter((p) => p.next && comes(p) + comes(p.next) > 0 && Math.hypot(p.x - x, p.z - z) < far);
+      if (own.length > r.most) own.sort((p, q) => Math.hypot(p.x - x, p.z - z) - Math.hypot(q.x - x, q.z - z)), (own.length = r.most);
+      for (const p of own) found.push([p, m]);
+      (work = 0), yield;
+    }
+    const ends = this.ends.array as Float32Array,
+      much = this.much2.array as Float32Array;
+    found.forEach(([p, m], n) => (ends.set([p.x - x, p.z - z, p.next!.x - x, p.next!.z - z], 4 * n), much.set([comes(p), comes(p.next!), m, 0], 4 * n)));
+    this.from = [x, z];
+    this.stretches = found.length;
+    this.g.instanceCount = Math.max(1, found.length);
     this.ends.needsUpdate = this.much2.needsUpdate = true;
   }
   /** A frame. `dunes`: whether there are any within sight; x, z: where we are in the world, and `origin`, where the scene counts from. */
@@ -153,7 +162,12 @@ export class Drift {
     this.much = atOnce ? to : this.much + (to - this.much) * (1 - Math.exp(-dt / 2.5));
     this.u.much.value = this.much * (0.75 + 0.35 * Math.min(1, 1.6 * AIR.gust.value));
     this.mesh.visible = this.warming || (this.much > 0.01 && this.stretches > 0);
-    if (this.much > 0.01 && Math.hypot(x - this.laid[0], z - this.laid[1]) > 12) (this.laid = [x, z]), this.lay(x, z, land), (this.mesh.visible = this.stretches > 0 || this.warming);
+    if (this.much > 0.01) {
+      const gone = Math.hypot(x - this.laid[0], z - this.laid[1]), whole = gone > 12 && (atOnce || (gone > 200 && this.much > 0.3)); // (after a jump: all of it at once)
+      if (whole || (gone > 12 && !this.laying)) (this.laid = [x, z]), (this.laying = this.lay(x, z, land));
+      if (this.laying) { let r = this.laying.next(); while (whole && !r.done) r = this.laying.next(); if (r.done) this.laying = undefined; }
+      this.mesh.visible = this.stretches > 0 || this.warming;
+    }
     this.u.shift.value.set(this.from[0] - origin.x, this.from[1] - origin.z);
     // (never quite still: even in a calm hour a little goes)
     const go = SAND.sandy.value;

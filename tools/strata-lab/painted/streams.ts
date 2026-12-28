@@ -44,5 +44,5 @@ vec2 streamsAt(vec2 w, vec2 nh, float px, float far, float low) {
   // up the long side it gathers toward the crest; the sheltered side has none
   float lee = dot(nh, duneWind), field = fieldAt(w) * (1.0 - smoothstep(0.03, 0.2, lee)) * (0.8 + 0.45 * smoothstep(0.0, -0.22, lee));
   // (looked along, there is more of it between the eye and the ground)
-  return vec2(1.0 - exp(-2.7 * k * field * sandy[0] * (0.8 + 0.7 * low)), min(1.0, field * sandy[0])) * (1.0 - smoothstep(1500.0, 3200.0, far));
+  return vec2(1.0 - exp(-2.7 * k * field * sandy[0] * (1.15 + 0.35 * low)), min(1.0, field * sandy[0])) * (1.0 - smoothstep(1500.0, 3200.0, far));
 }`;

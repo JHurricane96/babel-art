@@ -1434,7 +1434,7 @@ try {
       // (--path=FILE.json: the camera from point to point, evenly in time: [[x, y, z, yaw, pitch], ...] in the world's metres, so high above the sea. The very same in two versions, whatever the land does)
       if (path) { const own = P.step, day = at * 1000; let t = 0; P.step = (dt) => { own(dt); t += dt; const k = Math.min(0.99999, Math.max(0, (t - before / 30) / all)) * (path.length - 1), i = Math.floor(k), m = path[i].map((v, j) => v + (path[i + 1][j] - v) * (k - i)); P.be({ x: m[0], y: m[1], z: m[2], yaw: m[3], pitch: m[4], day, going: 1.35 * pace, further: 2.4 }); }; }
       if (up) (P.rise.t = 0), (P.rise.stay = 2);
-      if (high) (P.rise.to = high), (P.rise.t = 0), (P.rise.stay = 1e9);
+      if (high) P.eye.up = high; // (not by `rise`: with the travelers there it goes down again by itself at a walk, and the film was one from the ground)
       if (call) P.life.clear(P.about().now), call === "feed" ? (P.life.next.feed = P.about().now) : P.life.come("feed", P.about(), call);
       // (a frame with nothing painted: the time, what drifts and what is chosen to be drawn go on as in any other)
       const dev = P.parts.dev(), style = P.style(), unpainted = () => { dev.run = style.draw = () => {}; P.draw(1 / 30); delete dev.run; delete style.draw; };

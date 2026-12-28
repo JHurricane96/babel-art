@@ -10,7 +10,9 @@ const pic = (sand) => { const kids = scene.children.map((k) => [k, k.visible]), 
   U.sandy.value[0] = s0; U.much.value = m0; for (const [k, v] of kids) k.visible = v; r.setRenderTarget(old); return a; };
 const alone = () => { const a = pic(1), b = pic(0), e = new Float32Array(a.length / 4); for (let k = 0; k < e.length; k++) e[k] = 255 * (a[4 * k + 1] - b[4 * k + 1]); return e; };
 for (const km of o.at) {
-  await go(km); if (o.up) Object.assign(P.rise, { to: o.up, t: 0, stay: 1e9 }); P.walk(true, 1); await on(o.up ? 150 : 45); P.walk(false);
+  await go(km); P.eye.up = o.up || 1.7; P.walk(true, 1); await on(45); P.walk(false);
+  // (so high by the camera itself: with the travelers there the page no longer rises by itself at a walk, and "from 45 m up" was looked at from the ground; found 2026-12-28)
+  const high = cam.position.y - P.about().height(cam.position.x + P.origin().x, cam.position.z + P.origin().z); if (o.up && high < 0.8 * o.up) return { ok: false, why: `only ${high.toFixed(0)} m up` };
   if (U.sandy.value[0] < 0.01) { out[km] = "no sand on the wind here"; continue; }
   for (const turn of o.turns) {
     const pos = cam.position.clone(), faced = cam.quaternion.clone(), yaw = P.where().yaw + (turn * Math.PI) / 180, dx = (Math.sin(yaw) * 1.07) / 30, dz = (-Math.cos(yaw) * 1.07) / 30, was = [U.windT.value, [...U.sandy.value]], said = {};
@@ -20,8 +22,8 @@ for (const km of o.at) {
       for (const T of o.times) { let a, b; for (let i = 0; i < o.n; i++) { set(T, how === "went" ? 0 : i, how === "view" ? 0 : i); const e = alone(); if (i > 1) for (let k = 0; k < e.length; k += 3) (u += Math.abs(b[k] - 0.5 * (a[k] + e[k]))), (m += Math.abs(b[k])); a = b; b = e; await rest(); } }
       said[how] = +((100 * u) / Math.max(m, 1e-6)).toFixed(2); said.light = +(m / ((W * Y * o.times.length * (o.n - 2)) / 3)).toFixed(2); if (said.light > 0.2 && said[how] > most) bad.push(`${km} km, turned ${turn}, ${how}: ${said[how]}`); }
     cam.position.copy(pos); cam.quaternion.copy(faced); cam.updateMatrixWorld(); U.windT.value = was[0]; was[1].forEach((v, k) => (U.sandy.value[k] = v));
-    (out[km] ??= {})[turn] = said;
+    (out[km] ??= { high: Math.round(high) })[turn] = said;
   }
-  if (o.up) Object.assign(P.rise, { to: 0, now: 0, t: 1e9 });
+  P.eye.up = 1.7;
 }
 T1.dispose(); return { sand: out, ok: !bad.length, ...(bad.length ? { jumps: bad } : {}) };
