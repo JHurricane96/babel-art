@@ -22,9 +22,8 @@ float streamsOf(vec2 w, float s, float g, float px, float fine) {
   // the lines where a noise has one value: they go on, part and join. Strongest in their middle, and thin away to the sides; broad ones, and finer ones among them.
   // (no two alike: each swells to a soft veil and thins out again on its way, and the thinner the fainter. All of one width they lay there like ruled lines; thin and bright, like strings)
   float wide = smoothstep(0.25, 0.8, vn3(vec3((al - 0.8 * g) / 12.0, ac / 3.1, 87.0 + 0.04 * windT)));
-  float a = abs(vn3(vec3((al - g) / 16.0, ac / 1.7, 81.0 + 0.05 * windT)) - 0.5) / (0.08 + 0.22 * wide + 0.2 * px), b = abs(vn3(vec3((al - 1.25 * g) / 8.0, ac / 0.55, 91.0 + 0.09 * windT)) - 0.5) / (0.1 + 0.3 * px);
+  float a = abs(vn3(vec3((al - g) / 16.0, ac / 1.7, 81.0 + 0.05 * windT)) - 0.5) / (0.08 + 0.15 * wide + 0.2 * px), b = abs(vn3(vec3((al - 1.25 * g) / 8.0, ac / 0.55, 91.0 + 0.09 * windT)) - 0.5) / (0.1 + 0.3 * px);
   a = max(0.0, 1.0 - a); b = max(0.0, 1.0 - b) * (1.0 - smoothstep(0.2, 0.6, px));
-  // (puffs run along them: by these one sees it go)
   // (puffs run along them: by these one sees it go)
   float puff = vn3(vec3((al - 1.25 * g) / 4.0, ac / 2.3, 97.0)), k = a * (0.3 + 0.45 * wide) * (0.1 + 1.3 * puff * puff + 0.15 * puff) + 0.5 * b * (0.05 + a * (0.3 + 0.5 * wide) + 0.3 * puff * puff);
   // (and close by, threads in them, while they are broader than a point of the picture)
@@ -43,6 +42,6 @@ vec2 streamsAt(vec2 w, vec2 nh, float px, float far, float low) {
   if (l > 1.0) k += (l - 1.0) * streamsOf(w, ${SIZES[2]}.0, sandy[3] / ${SIZES[2]}.0, px / ${SIZES[2]}.0, 0.0);
   // up the long side it gathers toward the crest; the sheltered side has none
   float lee = dot(nh, duneWind), field = fieldAt(w) * (1.0 - smoothstep(0.03, 0.2, lee)) * (0.8 + 0.45 * smoothstep(0.0, -0.22, lee));
-  // (looked along, there is more of it between the eye and the ground)
-  return vec2(1.0 - exp(-2.7 * k * field * sandy[0] * (1.15 + 0.35 * low)), min(1.0, field * sandy[0])) * (1.0 - smoothstep(1500.0, 3200.0, far));
+  // (looked along, there is more of it between the eye and the ground. The least of it is not seen: it lay between the streams as a pale wash)
+  return vec2(1.0 - exp(-1.15 * max(0.0, 2.7 * k * field * sandy[0] * (1.15 + 0.35 * low) - 0.07)), min(1.0, field * sandy[0])) * (1.0 - smoothstep(1500.0, 3200.0, far));
 }`;
