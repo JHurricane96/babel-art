@@ -1447,13 +1447,13 @@ try {
         if (i % 5 === 0) await rest();
       }
     }, [Number(opt("from", 0)), pace, args.includes("--still"), args.includes("--rise"), Number(opt("at", -1)), opt("weather", ""), opt("show", ""), 150 + skip, lead, Number(opt("up", 0)), opt("glide", "") ? opt("glide").split(",").map(Number) : null, count / fps, PATH, ACT, skip]);
-    const whole = args.includes("--day") ? await page.evaluate(() => { const d = painted.round(118, 242); painted.say(0); painted.settle(); for (let k = 0; k < 12; k++) painted.draw(1 / 30); return d; }) : 0;
+    const wayRound = args.includes("--day") ? await page.evaluate(() => { const d = painted.round(118, 242); painted.say(0); painted.settle(); for (let k = 0; k < 12; k++) painted.draw(1 / 30); return d; }) : 0;
     for (let i = 0; i < count; i += 10) {
       const part = await page.evaluate(async ([n, i, all, whole]) => {
         const P = painted, c = document.getElementById("view"), out = [];
         for (let k = 0; k < n; k++) { if (whole) P.say((whole * (i + k)) / all), P.settle(); P.step(1 / 30); P.draw(1 / 30); while (P.busy()) { P.step(0); await new Promise((f) => setTimeout(f, 4)); } out.push(c.toDataURL("image/jpeg", 0.95).split(",")[1]); await new Promise((f) => setTimeout(f, 0)); }
         return out;
-      }, [Math.min(10, count - i), i, count, whole]);
+      }, [Math.min(10, count - i), i, count, wayRound]);
       for (const j of part) ff.stdin.write(Buffer.from(j, "base64")) || (await new Promise((f) => ff.stdin.once("drain", f)));
     }
     ff.stdin.end();
