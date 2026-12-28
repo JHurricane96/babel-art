@@ -10,7 +10,7 @@ const pic = (sand) => { const kids = scene.children.map((k) => [k, k.visible]), 
   U.sandy.value[0] = s0; U.much.value = m0; for (const [k, v] of kids) k.visible = v; r.setRenderTarget(old); return a; };
 const alone = () => { const a = pic(1), b = pic(0), e = new Float32Array(a.length / 4); for (let k = 0; k < e.length; k++) e[k] = 255 * (a[4 * k + 1] - b[4 * k + 1]); return e; };
 for (const km of o.at) {
-  await go(km); P.eye.up = o.up || 1.7; P.walk(true, 1); await on(45); P.walk(false);
+  await go(km); const eye0 = P.eye.up; if (o.up) P.eye.up = o.up; P.walk(true, 1); await on(45); P.walk(false);
   // (so high by the camera itself: with the travelers there the page no longer rises by itself at a walk, and "from 45 m up" was looked at from the ground; found 2026-12-28)
   const high = cam.position.y - P.about().height(cam.position.x + P.origin().x, cam.position.z + P.origin().z); if (o.up && high < 0.8 * o.up) return { ok: false, why: `only ${high.toFixed(0)} m up` };
   if (U.sandy.value[0] < 0.01) { out[km] = "no sand on the wind here"; continue; }
@@ -24,6 +24,6 @@ for (const km of o.at) {
     cam.position.copy(pos); cam.quaternion.copy(faced); cam.updateMatrixWorld(); U.windT.value = was[0]; was[1].forEach((v, k) => (U.sandy.value[k] = v));
     (out[km] ??= { high: Math.round(high) })[turn] = said;
   }
-  P.eye.up = 1.7;
+  P.eye.up = eye0;
 }
 T1.dispose(); return { sand: out, ok: !bad.length, ...(bad.length ? { jumps: bad } : {}) };

@@ -22,10 +22,10 @@ float streamsOf(vec2 w, float s, float g, float px, float fine) {
   // the lines where a noise has one value: they go on, part and join. Strongest in their middle, and thin away to the sides; broad ones, and finer ones among them.
   // (no two alike: each swells to a soft veil and thins out again on its way, and the thinner the fainter. All of one width they lay there like ruled lines; thin and bright, like strings)
   float wide = smoothstep(0.25, 0.8, vn3(vec3((al - 0.8 * g) / 12.0, ac / 3.1, 87.0 + 0.04 * windT)));
-  float a = abs(vn3(vec3((al - g) / 16.0, ac / 1.7, 81.0 + 0.05 * windT)) - 0.5) / (0.08 + 0.15 * wide + 0.2 * px), b = abs(vn3(vec3((al - 1.25 * g) / 8.0, ac / 0.55, 91.0 + 0.09 * windT)) - 0.5) / (0.1 + 0.3 * px);
+  float a = abs(vn3(vec3((al - g) / 16.0, ac / 1.7, 81.0 + 0.05 * windT)) - 0.5) / (0.08 + 0.15 * wide + 0.07 * fine + 0.2 * px), b = abs(vn3(vec3((al - 1.25 * g) / 8.0, ac / 0.55, 91.0 + 0.09 * windT)) - 0.5) / (0.1 + 0.3 * px);
   a = max(0.0, 1.0 - a); b = max(0.0, 1.0 - b) * (1.0 - smoothstep(0.2, 0.6, px));
-  // (puffs run along them: by these one sees it go)
-  float puff = vn3(vec3((al - 1.25 * g) / 4.0, ac / 2.3, 97.0)), k = a * (0.3 + 0.45 * wide) * (0.1 + 1.3 * puff * puff + 0.15 * puff) + 0.5 * b * (0.05 + a * (0.3 + 0.5 * wide) + 0.3 * puff * puff);
+  // (puffs run along them: by these one sees it go. Close by, the finer ones go only within the broad: alone, such a line was seen to turn back on itself, a pale hairpin on bare sand)
+  float puff = vn3(vec3((al - 1.25 * g) / 4.0, ac / 2.3, 97.0)), k = a * (0.3 + 0.45 * wide) * (0.1 + 1.3 * puff * puff + 0.15 * puff) + 0.5 * b * ((0.05 + 0.3 * puff * puff) * (1.0 - fine) + a * (0.3 + 0.5 * wide));
   // (and close by, threads in them, while they are broader than a point of the picture)
   if (fine > 0.0) k *= 1.0 + fine * 1.7 * (vn3(vec3((al - 1.25 * g) / 2.0, ac / 0.13, 101.0)) - 0.5) * (1.0 - smoothstep(0.03, 0.09, px));
   // (where a point of the picture covers whole streams, what is left of them is their mean: no glitter)
