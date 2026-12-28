@@ -55,8 +55,8 @@ try {
       const { vs, fs } = src,
         outs = new Map();
       // (what the pixel stage wants from the other, given it with nothing behind it)
-      for (const m of fs.replace(/(#define|\/\/)[^\n]*/g, "").matchAll(/(?:\bvarying|\bin)\s+(?:highp |mediump |lowp )?(float|vec[234]|mat[34])\s+([^;(){}]+);/g)) for (const v of m[2].split(",")) if (!/\[\s*0\s*\]/.test(v)) outs.set(v.trim(), m[1]);
-      const bare = `#version 300 es\nprecision highp float;\n${[...outs].map(([v, t]) => `out ${t} ${v};`).join("\n")}\nvoid main() { gl_Position = vec4(0.0); }`;
+      for (const m of fs.replace(/(#define|\/\/)[^\n]*/g, "").matchAll(/(\bflat\s+)?(?:\bvarying|\bin)\s+(?:highp |mediump |lowp )?(float|vec[234]|mat[34])\s+([^;(){}]+);/g)) for (const v of m[3].split(",")) if (!/\[\s*0\s*\]/.test(v)) outs.set(v.trim(), [m[1] ? "flat " : "", m[2]]);
+      const bare = `#version 300 es\nprecision highp float;\n${[...outs].map(([v, [how, t]]) => `${how}out ${t} ${v};`).join("\n")}\nvoid main() { gl_Position = vec4(0.0); }`;
       window.programs.push({
         pixel: count(this, bare, fs),
         corner: count(this, vs, "#version 300 es\nprecision highp float; out vec4 o; void main() { o = vec4(1.0); }"),

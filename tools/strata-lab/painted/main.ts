@@ -29,6 +29,7 @@ import { DayBar, stretches } from "./seek";
 import { Kites } from "./kites";
 import { type Held, LEAST, Sizer } from "./sizer";
 import { Gusts } from "./gusts";
+import { posed } from "./beasts";
 import { type Group, HOT, Herds, type Mate, type Walker, herdsOf } from "./herds";
 import { type Asked, MIDDLE, PARTY, Party, type Stones } from "./party";
 import { Apart, Aside, Scout, Shots, Vistas, held as within } from "./shots";
@@ -201,6 +202,9 @@ grass.slow = true;
 for (const o of [wood.group, low.group, grass.group, light.casters]) o.updateMatrixWorld = () => {};
 // (its paint once for each point: only where the chip is a phone's. On an RTX 3060 it took up to 3 ms longer: `tester/less.js`)
 land.single(Q.has("once") ? Q.get("once") !== "0" : lite);
+// (and the poses of whoever moves, once for each picture: posed.ts)
+let poses = Q.has("poses") ? Q.get("poses") !== "0" : lite;
+if (poses) for (const b of herds.bands) b.single(true);
 // (on a phone the land may be a little further from its true shape: 2 points of 324 lines, where a wall's 1080 have 1.3)
 if (lite) land.tell.px = Number(Q.get("px")) || 2;
 light.storm = squall;
@@ -531,6 +535,7 @@ function draw(dt: number) {
   grass.see(renderer, at, half(), rough(), grids.grassy, watcher ? undefined : cam);
   // (from the first picture of a place on, it takes its time over growing or being cut)
   grass.slow = true;
+  if (poses) posed.run(renderer);
   gusts.draw(renderer, cam.position, lite ? 128 : 240);
   storms();
   if (light.storm?.running) {
@@ -1101,6 +1106,7 @@ async function foresee() {
     // (which way things face, for the brushes: of what is not to be seen just now, too)
     renderer.setRenderTarget(tiny);
     scene.traverse((o) => o.userData.facing && note(o, scene, cam, o.userData.facing as THREE.Material));
+    if (poses) posed.foreseen((o, s, c, to) => (renderer.setRenderTarget(to), note(o, s, c)));
     sheets[0]?.foreseen((m, s, c, to) => (renderer.setRenderTarget(to), note(m, s, c)));
     renderer.setRenderTarget(tiny);
     // (their shadows, a tree's as `ready` has them; and those of the far woods)
@@ -2617,11 +2623,12 @@ async function tryOut(run: NonNullable<typeof trial>) {
 press("test", () => void (trial ? tryOut(trial) : test()).catch(fail));
 
 /** For a check of whether a cheaper way draws the same: each can be put back to how it was. */
-function tune(o: { once?: boolean; over?: number; samples?: number; laid?: number; clear?: number; flat?: number; finer?: number; harder?: number; px?: number; rings?: number }) {
+function tune(o: { once?: boolean; poses?: boolean; over?: number; samples?: number; laid?: number; clear?: number; flat?: number; finer?: number; harder?: number; px?: number; rings?: number }) {
   if (o.rings !== undefined) BRUSH.rings = o.rings;
   if (o.flat !== undefined) wood.flatly(!!o.flat), low.flatly(!!o.flat);
   land.tell.px = o.px ?? land.tell.px;
   if (o.once !== undefined) land.single(o.once);
+  if (o.poses !== undefined) for (const b of ((poses = o.poses), herds.bands)) b.single(poses);
   CRISP.value.set(o.finer ?? CRISP.value.x, o.harder ?? CRISP.value.y);
   if (o.clear !== undefined) clear = !!o.clear;
   laid = o.laid ?? laid;
@@ -2693,7 +2700,7 @@ function tune(o: { once?: boolean; over?: number; samples?: number; laid?: numbe
   sea,
   walker,
   about,
-  parts: { light, land, grass, grids, sky, cam, herds, dev: () => dev },
+  parts: { light, land, grass, grids, sky, cam, herds, posed, dev: () => dev },
   /** To try: how blades are shaded (plants.ts). */
   blade: BLADE.value,
   blade2: LEAN.value,
