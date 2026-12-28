@@ -18,7 +18,8 @@ const vec2 duneWind = vec2(${DUNE_WIND[0]}, ${-DUNE_WIND[1]}); // (x, and north)
 float streamsOf(vec2 w, float s, float g, float px, float fine) {
   float al = dot(w, duneWind) / s, ac = dot(w, vec2(-duneWind.y, duneWind.x)) / s;
   // the bends lie in the land and shift slowly; what goes along them snakes
-  ac += 7.0 * (vn3(vec3((al - 0.25 * g) / 16.0, ac / 34.0, 61.0 + 0.03 * windT)) - 0.5) + 2.5 * (vn3(vec3((al - 0.5 * g) / 8.0, ac / 9.0, 67.0 + 0.07 * windT)) - 0.5);
+  // (the nearest less than half as much: they swerved by up to 45 degrees, and from close by such a bend stood there as a pale hook)
+  ac += (s < 2.0 ? 0.4 : 1.0) * (7.0 * (vn3(vec3((al - 0.25 * g) / 16.0, ac / 34.0, 61.0 + 0.03 * windT)) - 0.5) + 2.5 * (vn3(vec3((al - 0.5 * g) / 8.0, ac / 9.0, 67.0 + 0.07 * windT)) - 0.5));
   // the lines where a noise has one value: they go on, part and join. Strongest in their middle, and thin away to the sides; broad ones, and finer ones among them.
   // (no two alike: each swells to a soft veil and thins out again on its way, and the thinner the fainter. All of one width they lay there like ruled lines; thin and bright, like strings)
   float wide = smoothstep(0.25, 0.8, vn3(vec3((al - 0.8 * g) / 12.0, ac / 3.1, 87.0 + 0.04 * windT)));
