@@ -8,6 +8,7 @@ import type { Moment } from "./herd";
 import { mirrored } from "./mirror";
 import { GRAIN, thinning } from "./plants";
 import { type Poses, TABLE, W } from "./poses";
+import { POSED, Posed } from "./posed";
 
 /** A kind made ready for the card. */
 export class Cast {
@@ -24,6 +25,8 @@ export class Cast {
     this.form = new THREE.Vector4(...of.form);
   }
 }
+/** All the poses of a picture, where they are worked out once (`Band.once`). */
+export const posed = new Posed();
 const PER = { s0: 4, s1: 4, s2: 4, q0: 4, q2: 4, second: 4, hue: 3, mine: 4, fade: 1, pool: 2 },
   /** The most in one band. */
   MOST = 40;
@@ -71,11 +74,7 @@ export class Band implements Figure {
     for (const [k, c] of [["position", 3], ["color", 3], ["flow", 2]] as const) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(9), c));
     g.setIndex([0, 1, 2]);
     g.instanceCount = 0;
-    this.mesh = flowing(g, {
-      lit: dissolving,
-      smear: 0.75,
-      pulls: true,
-      uniforms: this.u,
+    const full = this.made({
       decl: `attribute vec4 s0, s1, s2, q0, q2, second, mine; attribute vec3 hue; attribute vec2 flow; attribute float fade; varying vec2 vFade; uniform highp sampler2D poseP, poseN; uniform highp sampler2D bones; uniform int points, boned; uniform vec2 net; uniform vec4 form;
         vec4 raw(highp sampler2D s, int k){ int i = k * points + gl_VertexID; return texelFetch(s, ivec2(i % ${W}, i / ${W}), 0); }
         vec3 turned(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
@@ -103,16 +102,45 @@ export class Band implements Figure {
           v.x -= smear * s * s * 0.16 * wild * (0.3 + 1.2 * fract(flow.y * 37.0)); }
         ${PULLED({ front: "form.x", back: "form.y", mid: "form.z", head: "form.w", far: "1.00", wet: [3, 9], slow: [2, 8], share: "(boned == 1 ? 0.42 * (1.0 - 0.75 * smoothstep(1.3, 1.5, rest.y)) * smoothstep(0.03, 0.5, rest.y) : 1.0)" /* (somebody who runs is not torn: head and boots keep their shape, the coat and the cloak are drawn out a little) */ })}`,
       pose: `a = key(poseP, 0) + mine.x * 37.0; pulled(was, mine.y, a - mine.x * 37.0, mine.x, flow, p, n); /* (no wetter for it: wet paint tears open, and while a herd came its bodies were hollow, with only their outlines there: the owner, 2026-12-24) */ vFade = vec2(1.0 - fade, 0.0);`,
-      tint: "vColor.rgb = color * hue * (0.86 + 0.22 * vn3(position * 3.1 + mine.x * 50.0) + 0.1 * vn3(position * 9.0 + mine.x * 50.0));",
     });
-    if (this.mesh.customDepthMaterial) thinning(this.mesh.customDepthMaterial);
-    this.mesh.visible = false;
-    this.mirror = mirrored(this.mesh);
-    const facing = this.mesh.userData.facing as THREE.ShaderMaterial,
+    (this.mesh = full.mesh), (this.mirror = full.mirror), (this.shade = full.shade), (this.full = { ...full });
+  }
+  /** What it is drawn with, by the shader that says where each point of it is. */
+  private made(o: { decl: string; pose: string }, uniforms: Record<string, THREE.IUniform> = this.u) {
+    const g = this.g,
+      mesh = flowing(g, {
+        ...o,
+        lit: dissolving,
+        smear: 0.75,
+        pulls: true,
+        uniforms,
+        tint: "vColor.rgb = color * hue * (0.86 + 0.22 * vn3(position * 3.1 + mine.x * 50.0) + 0.1 * vn3(position * 9.0 + mine.x * 50.0));",
+      });
+    if (mesh.customDepthMaterial) thinning(mesh.customDepthMaterial);
+    mesh.visible = false;
+    const mirror = mirrored(mesh),
+      facing = mesh.userData.facing as THREE.ShaderMaterial,
       [decl, rest] = facing.vertexShader.split("varying vec3 vn; void main()");
     if (!rest) throw new Error("flowing's shaders are put together another way now");
-    this.shade = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, blending: THREE.NoBlending, uniforms: facing.uniforms, vertexShader: `${decl} varying float z; void main(){ vec3 p, n, a; pose(false, p, n, a); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); z = gl_Position.z * 0.5 + 0.5; }`, fragmentShader: `varying float z; ${GRAIN} gl_FragColor = vec4(z, 0.0, 0.0, 1.0); }` }));
-    this.shade.frustumCulled = false;
+    const shade = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, blending: THREE.NoBlending, uniforms: facing.uniforms, vertexShader: `${decl} varying float z; void main(){ vec3 p, n, a; pose(false, p, n, a); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); z = gl_Position.z * 0.5 + 0.5; }`, fragmentShader: `varying float z; ${GRAIN} gl_FragColor = vec4(z, 0.0, 0.0, 1.0); }` }));
+    shade.frustumCulled = false;
+    const m = mesh.userData.moves as THREE.ShaderMaterial;
+    return { mesh, mirror, shade, pose: decl, has: [mesh.material, mesh.customDepthMaterial, facing, m, mirror.material, mirror.userData.facing, shade.material] };
+  }
+  private full: { pose: string; has: unknown[] };
+  private once?: unknown[];
+  /** Its poses are worked out once a picture (posed.ts), or by each who draws it. */
+  single(on: boolean) {
+    if (on && !this.once) {
+      const at = posed.add(this.g, this.full.pose, (this.full.has[2] as THREE.ShaderMaterial).uniforms, () => this.cast?.of.n ?? 0);
+      this.once = this.made({
+        decl: `attribute vec4 s0, mine; attribute vec3 hue; attribute float fade; varying vec2 vFade; uniform highp sampler2D poseP; uniform int points; ${POSED}`,
+        pose: `ivec2 o1 = posedOf(points); vec4 c1 = was ? texelFetch(posedQ, o1, 0) : texelFetch(posedP, o1, 0); p = c1.xyz; wetK = c1.w; n = texelFetch(posedN, o1, 0).xyz; a = texelFetch(poseP, ivec2(gl_VertexID % ${W}, gl_VertexID / ${W}), 0).xyz + mine.x * 37.0; vFade = vec2(1.0 - fade, 0.0);`,
+      }, { ...this.u, ...posed.uniforms, posedAt: at }).has;
+    }
+    const [main, depth, facing, moves, mirror, mirrorFacing, shade] = (on ? this.once! : this.full.has) as THREE.Material[];
+    (this.mesh.material = main), (this.mesh.customDepthMaterial = depth), Object.assign(this.mesh.userData, { facing, moves });
+    (this.mirror.material = mirror), (this.mirror.userData.facing = mirrorFacing), (this.shade.material = shade);
   }
   private upright = false;
   private frame?: THREE.DataTexture;

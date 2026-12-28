@@ -29,6 +29,7 @@ import { DayBar, stretches } from "./seek";
 import { Kites } from "./kites";
 import { type Held, LEAST, Sizer } from "./sizer";
 import { Gusts } from "./gusts";
+import { posed } from "./beasts";
 import { type Group, HOT, Herds, type Mate, type Walker, herdsOf } from "./herds";
 import { type Asked, MIDDLE, PARTY, Party, type Stones } from "./party";
 import { Apart, Aside, Scout, Shots, Vistas, held as within } from "./shots";
@@ -201,6 +202,9 @@ grass.slow = true;
 for (const o of [wood.group, low.group, grass.group, light.casters]) o.updateMatrixWorld = () => {};
 // (its paint once for each point: only where the chip is a phone's. On an RTX 3060 it took up to 3 ms longer: `tester/less.js`)
 land.single(Q.has("once") ? Q.get("once") !== "0" : lite);
+// (and the poses of whoever moves, once for each picture: posed.ts)
+let poses = Q.has("poses") ? Q.get("poses") !== "0" : lite;
+if (poses) for (const b of herds.bands) b.single(true);
 // (on a phone the land may be a little further from its true shape: 2 points of 324 lines, where a wall's 1080 have 1.3)
 if (lite) land.tell.px = Number(Q.get("px")) || 2;
 light.storm = squall;
@@ -453,13 +457,17 @@ function pose(dt: number) {
     fwd = new THREE.Vector3(Math.sin(eye.yaw) * Math.cos(eye.pitch), Math.sin(eye.pitch), -Math.cos(eye.yaw) * Math.cos(eye.pitch));
   if (landed) glide.land();
   cam.position.set(x, glide.step(dt, y, ground + 1.7, going, walkOn && !frozen ? foreseen1() : undefined) + shot.up, -z);
+  let floor = -Infinity;
   if (shot.x || shot.z || escort.lifted) {
     // (the land it will be over in the next seconds: the way goes on there, and it beside it)
     let need = -9;
     for (let t = 0; t < 3; t += 0.25) { const [a, b] = onWay(along + going * t), [c, d] = onWay(along), [e, f] = escort.drift(t); need = Math.max(need, grids.height(x + origin.x + a - c + e, z + origin.z + b - d + f) + 2.3 - cam.position.y); }
     cam.position.y += escort.over1(dt, need, going);
-    cam.position.y = Math.max(cam.position.y, grids.height(x + origin.x, z + origin.z) + 1.9);
+    floor = grids.height(x + origin.x, z + origin.z) + 1.9;
   }
+  // (what this floor lifts it by goes off by and by: over the lip of a ledge at 6x it ended from one picture to the next, and the camera fell by 23 cm at once; 20261230, 11.683 km)
+  buoyed = Math.max(0, floor - cam.position.y, landed ? 0 : buoyed * Math.exp(-4 * dt));
+  cam.position.y += buoyed;
   // (and under the rock that hangs over the way, however high the view had risen: down in good time before it, and up again behind it)
   flying += ((walkOn ? Math.min(1, Math.max(0, (pace - 6) / 20)) : 0) - flying) * (landed ? 1 : 1 - Math.exp(-dt / 4));
   const most = roofs?.over(x + origin.x, z + origin.z, flying) ?? Infinity;
@@ -527,6 +535,7 @@ function draw(dt: number) {
   grass.see(renderer, at, half(), rough(), grids.grassy, watcher ? undefined : cam);
   // (from the first picture of a place on, it takes its time over growing or being cut)
   grass.slow = true;
+  if (poses) posed.run(renderer);
   gusts.draw(renderer, cam.position, lite ? 128 : 240);
   storms();
   if (light.storm?.running) {
@@ -707,7 +716,7 @@ function clouds(dt: number, atOnce = false) {
   else dev?.sea(sea.h, sea.k * ramp(off, 12000, 14500), high, time);
 }
 /** The light in the glowing caves, where a day has them. */
-let cavern: ReturnType<typeof caveLight>, roofs: Roofs | undefined, /** Whether we go so fast that the view comes down before a roof from further off (0 to 1). */ flying = 0;
+let cavern: ReturnType<typeof caveLight>, roofs: Roofs | undefined, /** Whether we go so fast that the view comes down before a roof from further off (0 to 1). */ flying = 0, /** How much the plain floor under the camera holds it up, and what is left of that behind it (m). */ buoyed = 0;
 const lowest = (x: number, z: number, az: number, step = clime.now.reach / 40) => Math.min(...Array.from({ length: 40 }, (_, k) => grids.land(x + Math.sin(az) * k * step, z + Math.cos(az) * k * step)));
 
 /** Get a shape on to the card before it is first seen: some are a megabyte, and several at once would hold up a frame. */
@@ -1097,6 +1106,7 @@ async function foresee() {
     // (which way things face, for the brushes: of what is not to be seen just now, too)
     renderer.setRenderTarget(tiny);
     scene.traverse((o) => o.userData.facing && note(o, scene, cam, o.userData.facing as THREE.Material));
+    if (poses) posed.foreseen((o, s, c, to) => (renderer.setRenderTarget(to), note(o, s, c)));
     sheets[0]?.foreseen((m, s, c, to) => (renderer.setRenderTarget(to), note(m, s, c)));
     renderer.setRenderTarget(tiny);
     // (their shadows, a tree's as `ready` has them; and those of the far woods)
@@ -1208,6 +1218,11 @@ function* prospect(m: number, off: number): Generator<unknown, number | undefine
   }
   return score(meanOf(views));
 }
+/** The planks of a small bridge are there: whoever of the three stood on the bank below them (we had come there before the bridge had) is put on them, and does not shoot up two metres in a fifth of a second with the cloak over the head. (The tester, 20261228, a jump to 2.87 km.) */
+works.bridged = (from, to) => {
+  if (!herds.party || way.length < 2 || !party.all.some((o) => { const s = o.g.metre(time) * o.size; return s > from - 1 && s < to + 1; })) return;
+  party.land(), party.step(time, 0, along, going, wayEnd(), calls);
+};
 /** Come to a place: the party stands there already, and the camera a step beside the way as on the walk, for from straight behind each of them hides another. */
 function meet(want: number) {
   if (!PARTYING || pace >= 20 || way.length < 2) return;
@@ -1718,7 +1733,7 @@ function about(): Here {
   return { now: time, x, z, yaw: eye.yaw, going, way: walkOn ? Math.atan2(ax - x, az - z) : eye.yaw, biome: Math.max(0, named), hour: moment.hour, origin, up: rise.now, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), crowns: wood.crowns, open: bare, on: walkOn ? (d) => onWay(along + d) : undefined };
 }
 /** And the herds. */
-const walker = () => ({ now: time, x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw, along, long: way.length > 1 ? wayEnd() : 0, at: onWay, raw: rawWay, going, half: half(), mark: (s: number) => markOf(stones, s), of: (m: number) => alongOf(stones, m) });
+const walker = () => ({ now: time, x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw, along, long: way.length > 1 ? wayEnd() : 0, at: onWay, raw: rawWay, going, want: walkOn ? WALK * pace : 0, half: half(), mark: (s: number) => markOf(stones, s), of: (m: number) => alongOf(stones, m) });
 /** One step of everything but the drawing. */
 function advance(dt: number) {
   ticks++;
@@ -1848,7 +1863,7 @@ function walk(dt: number) {
     // (their cloaks blow in the wind that is in the grass and the trees, a storm's too)
     party.wind = 0.45 + 0.95 * AIR.gust.value;
     party.step(time + dt, dt, along, going, wayEnd(), calls);
-    escort.step(dt, marked(along), marked(party.mid()), going, road1?.decks, free, lookout, scout(), eye.up, vista);
+    escort.step(dt, marked(along), marked(party.mid()), going, road1?.decks, free, lookout, scout(), eye.up, vista, herds.passers(9 + 6 * (going + 1.5)));
   } else if (escort.right || escort.on) escort.step(dt, 0, 0, going, undefined, free, () => 0);
   herds.party = them ? mates : undefined;
   struck.step(time + dt, party.struck, origin);
@@ -2608,11 +2623,12 @@ async function tryOut(run: NonNullable<typeof trial>) {
 press("test", () => void (trial ? tryOut(trial) : test()).catch(fail));
 
 /** For a check of whether a cheaper way draws the same: each can be put back to how it was. */
-function tune(o: { once?: boolean; over?: number; samples?: number; laid?: number; clear?: number; flat?: number; finer?: number; harder?: number; px?: number; rings?: number }) {
+function tune(o: { once?: boolean; poses?: boolean; over?: number; samples?: number; laid?: number; clear?: number; flat?: number; finer?: number; harder?: number; px?: number; rings?: number }) {
   if (o.rings !== undefined) BRUSH.rings = o.rings;
   if (o.flat !== undefined) wood.flatly(!!o.flat), low.flatly(!!o.flat);
   land.tell.px = o.px ?? land.tell.px;
   if (o.once !== undefined) land.single(o.once);
+  if (o.poses !== undefined) for (const b of ((poses = o.poses), herds.bands)) b.single(poses);
   CRISP.value.set(o.finer ?? CRISP.value.x, o.harder ?? CRISP.value.y);
   if (o.clear !== undefined) clear = !!o.clear;
   laid = o.laid ?? laid;
@@ -2684,7 +2700,7 @@ function tune(o: { once?: boolean; over?: number; samples?: number; laid?: numbe
   sea,
   walker,
   about,
-  parts: { light, land, grass, grids, sky, cam, herds, dev: () => dev },
+  parts: { light, land, grass, grids, sky, cam, herds, posed, dev: () => dev },
   /** To try: how blades are shaded (plants.ts). */
   blade: BLADE.value,
   blade2: LEAN.value,
@@ -2779,6 +2795,7 @@ function tune(o: { once?: boolean; over?: number; samples?: number; laid?: numbe
     const x = eye.x + origin.x, z = eye.z + origin.z, p = onWay(along);
     return { x, z, along, day: day(), end: wayEnd(), going, room: room(), up: cam.position.y - under()(x, z), off: Math.hypot(p[0] - x, p[1] - z), yaw: eye.yaw, pitch: eye.pitch };
   },
+  cam,
   pose,
   lean,
   eyes,

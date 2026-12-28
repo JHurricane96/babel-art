@@ -162,6 +162,8 @@ export class Works {
   }
   /** Told when something has been built, or is gone. */
   changed?: () => void;
+  /** Told when the planks of a small bridge are there: from where to where they go, by the way. */
+  bridged?: (from: number, to: number) => void;
   /** What is under the way there: whether it is water. */
   wet?: (x: number, z: number) => boolean;
   private making = 0;
@@ -360,7 +362,7 @@ export class Works {
         if (b - a > 2 && b < a + 48 && !this.all.some((q) => q.site.over && Math.hypot(q.site.x - mx, q.site.z - mz) < 16)) {
           const [ax, az] = w.raw(a - 3.8), [bx, bz] = w.raw(b + 2.2), span: Span = { from: a - 3.8, to: b + 2.2, ax, az, bx, bz };
           this.spans.push(span);
-          void this.add([[ax, az], [bx, bz]], (a + b) / 2, Math.round(w.mark(a)) + 7, w.now, true, origin, "bridge").then((got) => { if (got) got.span = span; else this.spans = this.spans.filter((q) => q !== span); });
+          void this.add([[ax, az], [bx, bz]], (a + b) / 2, Math.round(w.mark(a)) + 7, w.now, true, origin, "bridge").then((got) => { if (got) (got.span = span), this.bridged?.(span.from, span.to); else this.spans = this.spans.filter((q) => q !== span); });
         }
       }
     }
