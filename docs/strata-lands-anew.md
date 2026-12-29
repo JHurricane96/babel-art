@@ -52,13 +52,17 @@ place. Agreed that for a biome, fix one thing and vary the rest"; "make sure no 
 
   | Land | raw before | raw now | own before | own now | days |
   | --- | --- | --- | --- | --- | --- |
-  | Great canyon | 0.999 | 0.59 | 0.997 | 0.15 | 20 |
+  | Great canyon | 0.999 | 0.61 | 0.997 | 0.16 | 12 |
   | Glowing caves | 0.997 | 0.54 | 0.997 | 0.36 | 12 |
   | Sea cliffs | 0.99 | 0.53 | not measured | 0.21 | 12 |
   | High pass | 0.98 | 0.41 | 0.974 | 0.26 | 12 |
 
+  Moor and flooded forest: 0.16 and 0.34 raw over 20 days (the lead's sum). The floating islands: only the valley under them is measured, 0.81 raw; what changes there is the order, places and heights of the islands, which this does not see.
+
   (Before: on days as they were made; now: on the land's own shape.) The first target, "under 0.5", was set for *raw*, before this was known, and the canyon, the caves and the cliffs miss it. Aimed at instead: *own* under 0.4 on the mean. Single pairs of days still come out much alike, 0.75 to 0.93 *own* at most: to be looked at.
   Great things within 150 m of where the same stood the last three times: canyon 10 of 54, cliffs 2 of 22, pass 10 of 22, caves 24 of 33 (those have the least room).
+- `npx tsx painted/sums/bare.ts`: on how much of the misty moor nothing but specks is in view (70% before, 29% now). What may not stand in its place has to stand elsewhere: dropped, it left 900 m of bare heath.
+- **What was learnt on the first day:** a check is worth what it has been shown to find. `party` passed on a moor where the camera went through a pine, because the walk began elsewhere: start from several places, and run it on the faulty version first. And every day that is shown gets `steep` and `touch`, not a few: a wall behind the canyon's lookout stood on two days of twelve.
 - `npx tsx painted/sums/views.ts DAY.bin OUT.js --land=NAME`: has the page draw a day's land from its best places, by its layout.
 - All that is checked for a day already: no steep or blocked road, nobody through anything (`touch`), leaps and planks, dry feet, no jolts, roofs.
 - **A sheet of twelve days**: the great view of each and a map of its scenes, side by side. For the owner: is each of them striking, and is each another place?
