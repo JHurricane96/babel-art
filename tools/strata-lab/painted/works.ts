@@ -6,7 +6,7 @@ import { GRAIN, SHADE1, thinning } from "./plants";
 import { type Plot, stands } from "./road";
 import { FINE, fineTo, upright } from "./plainer";
 import type { Built, Site } from "./sites";
-import { SKY, lit } from "./air";
+import { SKY, lit, skylit } from "./air";
 
 /** How brightly windows glow, by the hour. */
 export const LAMP = { value: 0.3 };
@@ -46,6 +46,7 @@ function glowing<M extends THREE.Material>(m: M): M {
   const was = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     was.call(m, sh, r);
+    skylit(sh);
     const at = "#include <emissivemap_fragment>";
     if (!sh.fragmentShader.includes(at) || !sh.fragmentShader.includes("#include <color_fragment>")) throw new Error("three's emissive light is put in another way now");
     sh.fragmentShader = `varying float vGlow, vPours; uniform float lamp;\n${ROCK}\n${sh.fragmentShader.replace("void main() {", GRAIN).replace("#include <color_fragment>", `#include <color_fragment>\n diffuseColor.rgb = rocked(diffuseColor.rgb);\n${POURS}`).replace(at, `${at}\n totalEmissiveRadiance += vGlow * lamp * (vColor.b > vColor.r * 1.5 ? vColor * 2.4 : vec3(3.4, 1.9, 0.75)); if (vGlow > 0.5) diffuseColor.rgb *= 0.25 + min(0.75, lamp);`)}`;

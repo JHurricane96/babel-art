@@ -10,7 +10,7 @@ for (const [i, p] of some.entries()) {
   for (let n = 0; n < 3; n++) { void P.seek(km); for (let k = 0, t0 = performance.now(); performance.now() - t0 < 90000; k++) { await rest(5); if (k > 4 && P.ready() && P.aim() === undefined && Math.abs(P.where().day - km) < 250) break; } const by = from - P.mark(); if (Math.abs(by) < 40) break; km += by; }
   for (let k = 0; k < 400 && (P.busy() || k < 40); k++) P.step(1e-3), await rest(8);
   P.walk(true, pace); const T = []; let was = false, s, stood, went, v = [], off = [], after;
-  for (let k = 0; k < 30 * (pace > 2 ? 80 : 190); k++) {
+  for (let k = 0; k < 30 * (o.secs ?? (pace > 2 ? 80 : 190)); k++) {
     P.step(1 / 30), P.set({ time: P.time() + 1 / 30 }); if (k % 6 === 0) await rest();
     s ??= st.on.find((q) => q.p === p || q.id === p.id || (q.scene.name === p.scene && Math.abs(q.p.s - p.s) < 200)); const t = P.time(), three = P.three();
     if (s?.begun !== undefined && !T.length && t >= s.begun + s.scene.best) T.push("best"), v.push(P.walker().going), shoot(`${p.scene} ${(P.mark() / 1000).toFixed(2)} km, ${pace}x: its best moment`);
@@ -20,7 +20,7 @@ for (const [i, p] of some.entries()) {
     if (went !== undefined && after === undefined && t > went + 5) (after = 1), shoot("on again, 5 s"); if (after) break;
   }
   P.walk(false); const b = s?.begun === undefined ? undefined : s.begun + s.scene.best, at = (t) => (t === undefined || b === undefined ? "never" : `${(t - b).toFixed(1)} s`);
-  out.push(`${stood !== undefined && off.every((q) => Math.abs(q) < 0.95) ? "ok " : "BAD"} ${p.scene} (${p.cast.map(([k, n]) => `${n} ${k}`).join(", ")}), road ${(p.s / 1000).toFixed(2)} km, ${pace}x: ${b === undefined ? "NOT begun" : `stood at ${at(stood)}, went on at ${at(went)} (0: its best moment), then still ${v[0]?.toFixed(1)} m/s; to the side ${off.length ? `${Math.min(...off)} to ${Math.max(...off)}` : "-"}`}`);
+  out.push(`${b !== undefined && stood !== undefined && off.length && off.every((q) => Math.abs(q) < 0.95) ? "ok " : "BAD"} ${p.scene} (${p.cast.map(([k, n]) => `${n} ${k}`).join(", ")}), road ${(p.s / 1000).toFixed(2)} km, ${pace}x: ${b === undefined ? "NOT begun" : `stood at ${at(stood)}, went on at ${at(went)} (0: its best moment), then still ${v[0]?.toFixed(1)} m/s; to the side ${off.length ? `${Math.min(...off)} to ${Math.max(...off)}` : "-"}`}`);
 }
 if (pics.length) { const N = Math.min(o.wide, pics.length), H = Math.ceil(pics.length / N), s = document.createElement("canvas"); s.width = N * o.w; s.height = H * (o.h + 22); const k = s.getContext("2d"); k.fillStyle = "#fff"; k.fillRect(0, 0, s.width, s.height); k.fillStyle = "#000"; k.font = "15px sans-serif"; pics.forEach(([t, q], i) => { const x = (i % N) * o.w, y = Math.floor(i / N) * (o.h + 22); k.fillText(t, x + 4, y + 16), k.drawImage(q, x, y + 22); }); pictures.stops = s.toDataURL("image/jpeg", 0.88).split(",")[1]; }
 return out.join("\n");
