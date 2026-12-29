@@ -36,8 +36,9 @@ class Waterhole extends Shore {
     // (the large ones come down to it from the land; the others are there already, or, where they have to wait, the other way about)
     first.forEach((k, i) => { const there = this.how === "waits", v = there ? this.lip(k, us[i]) : -18 - 2.4 * sized(k) * (i % 2) - 1.5 * R(), b = this.make(k, there ? us[i] : us[i] * 1.05 + 4, v, this.s.in + (there ? 0 : (R() - 0.5) * 0.5)); this.big.push({ b, u: us[i], at: this.P(us[i], this.lip(k, us[i])), i }); });
     other.forEach((k, i) => { const wait = this.how === "waits", u = this.hunts ? ut[i] * 1.25 : ut[i], v = wait ? -19 - 2.6 * (i % 3) : this.hunts ? this.edge(u) - 3 - 1.6 * (i % 2) : this.lip(k, u), b = this.make(k, wait ? u - 5 : u, v, this.s.in + (this.hunts ? (R() - 0.5) * 2 : 0)); this.small.push({ b, u, at: this.P(u, wait ? this.lip(k, u) : v), i }); if (this.hunts) b.rest(true); });
-    if (this.hunts) for (let i = 0; i < 180; i++) for (const o of this.small) o.b.step(); for (const o of this.small) o.b.start();
+    this.before = this.lain();
   }
+  private *lain(): Generator<undefined, void> { if (this.hunts) for (let i = 0; i < 180; i++, yield) for (const o of this.small) o.b.step(); for (const o of this.small) o.b.start(); }
   /** Where it stands to drink: its muzzle over the water. */
   private lip(k: string, u: number) { const s = SIZE[k] ?? 1.35; return this.edge(u) - (/^elephant/.test(k) ? 1.5 * s : 1.25 * s * (BUILDS[k].fore.at[1] ?? 1)); }
   story() { return `${this.how}${this.hunts ? ", hunters" : ""}, charged at ${this.charge.toFixed(1)}${this.gone1 ? `, ${this.gone1} times` : ""}, water ${this.s.wide} m wide`; }
