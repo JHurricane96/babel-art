@@ -4,6 +4,23 @@ Open faults, worst first; the day is 20261223 unless said. Pictures are in [`fin
 
 ## Open
 
+### The page of 29 December (d0cd8604) and the states just before it: 29 and 30 December, a phone (2026-12-29, 15:41 to 18:25 UTC)
+The kilometres are the day's bar. Laptop at 2258x1153, or in software (said so). **Open**, worst first:
+
+1. **A phone held upright: the three walk out of the picture.** d0cd8604, by angles (`inview.js`, 150x310, six walks of 1 to 2.5 minutes, 29 December): none of the three to be seen 14.6% of the time, longest 12.7 s from 37.596 km ([seen in b66264fd, the third picture](findings/phone-three-out-20261229-37.62km-6x-b66264f.jpg)); the same walks in the wall's shape: 0%. Mended for the most part in f016f238 (the same six walks: 1.2%, longest 2.4 s from 24.344 km); **the page of 29 December does not have that yet.**
+2. **A phone, right after a jump on the day's bar:** in the first picture one or two of the three are cut off at the edge (10 of 11 places in b66264fd and d0cd8604); whole within 1.5 s. The same in f016f238 (4 of 4: 12.9, 27.65, 31.75, 36.0 km).
+3. Small: **dark red patches with a hard, cut-out edge on the ground near the camera**, 29 December, 2.957 to 2.980 km, 1x; the like at 38.96 km at the edge of the wet sand (83bf31f5, b66264fd).
+
+**Found and mended before the page went up:**
+- **The whole sky switched in one step** where a light shower begins and ends: 9.689 and 18.029 km of 29 December, 91 and 68 of 336 fields ([before and after, twice](findings/sky-switches-20261229-9.69-and-18.03km-6x-83bf31f.jpg)); laptop, and in software from another starting place at the same metre. The grey light had no `sky.band`, and the mean of a number and nothing is no number. Mended by 77b00903; walked again there on the laptop and in software: at most 4 fields. `skies.js` hears it now.
+- **After the hanging bridge of 3 January the camera looked at bare ground for 11 s**, 16.078 to 16.137 km, 6x ([pictures](findings/heads-cut-off-20270103-16.07km-6x-83bf31f.jpg); 83bf31f5). Whole in d0cd8604, walked from 16.05.
+
+**Of the list below (07e1514e), seen again:** people through the three (2): 2 January 40.02 and 41.30 km gone in 83bf31f5, 3 January 18.13 km in d0cd8604 (nearest 2.15 m). The look out over the islands at 37.96 km (3) is by intention. The slanting edge in the cave (4), the heads cut off (5) and the falls of 4 January (7): mended, seen in d0cd8604. The hillside that lights up (1): not walked to its end again. The beavers' lodge of 1 January has moved; not looked for.
+
+- **Seen of 29 December, 6x, nothing else found** (light and dark at every second step, a whole picture every 3 to 22 s): 0 to 0.9, 2.85 to 3.2, 5.85 to 6.2, 8.8 to 13.3, 16.95 to 17.2, 17.5 to 25.05, 27.0 to 27.2, 31.05 to 31.4, 33.1 to 33.7, 34.7 to 35.05, 35.45 to 35.75, 36.4 to 40.55 km: some 20 of 42 km. Part of it on 83bf31f5, before the animals' plan moved: there it holds for land, light and pops only.
+- **30 December, d0cd8604:** 0 to 29.35 km at 30x, a picture every 21 s: the most is 13 fields, and in the eight worst pairs it is what passes by. Two storms at 6x (12.0 to 12.4, 30.0 to 30.4 km): the only jump is the lightning. For the eye: at 27.91 km the camera stands very low and dark in the giant forest.
+- **Not looked at:** the rest of 29 December, 30 December after 29.35 km and at walking pace, 31 December to 8 January in this version, 1x but for minutes, night, the page's own loop (every walk here is stepped by the check), clicking and dragging.
+
 ### The first joined version 07e1514e: targeted walks, 1 to 4 January (2026-12-29, 12:00 to 15:30 UTC)
 Not a full round. Laptop at 2258x1153, or in software (said so). Worst first:
 
