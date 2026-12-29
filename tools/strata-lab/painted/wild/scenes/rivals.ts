@@ -1,6 +1,6 @@
 // Two of a kind measure themselves against each other, each kind in its own way (`HOW`): stags walk side by side and lock antlers, musk oxen and bison run at each other, ibex rise on their hind legs and come down brow on brow, horses rear and strike, giraffes swing their necks. The others of the herd graze on, or look. At last one gives way and is chased off a few lengths; the other stands there, head high.
 // Nothing of it is fixed: how often they meet, who pushes whom how far, and who gives up comes from the strength of the two and the seed.
-import { clamp, lerp } from "../../motion/steer/gaits";
+import { clamp } from "../../motion/steer/gaits";
 import type { Body } from "../body";
 import { BUILDS, SIZE } from "../builds";
 import type { Place, Planned, Scene } from "../kinds";
@@ -13,7 +13,9 @@ const HOW: Record<string, { way: Way; from: number; often: [number, number]; gap
   ibex: { way: "rear", from: 3.2, often: [3, 5], gap: 1.5 }, bighorn: { way: "run", from: 11, often: [2, 4], gap: 1.6 }, goat: { way: "rear", from: 2.6, often: [3, 4], gap: 1.35 },
   "horse-bay": { way: "strike", from: 2.2, often: [2, 4], gap: 1.9 }, "horse-dun": { way: "strike", from: 2.2, often: [2, 4], gap: 1.9 }, "horse-black": { way: "strike", from: 2.2, often: [2, 4], gap: 1.9 }, "horse-grey": { way: "strike", from: 2.2, often: [2, 4], gap: 1.9 }, zebra: { way: "strike", from: 2, often: [2, 4], gap: 1.7 },
   bear: { way: "strike", from: 1.3, often: [2, 3], gap: 0.98, hold: 2.4, up: 0.35 }, "bear-white": { way: "strike", from: 1.3, often: [2, 4], gap: 1.05, hold: 2.4, up: 0.35 }, "bear-white-cub": { way: "strike", from: 1.2, often: [3, 5], gap: 0.9, hold: 1.7, up: 0.3 },
-  giraffe: { way: "necks", from: 2, often: [4, 6], gap: 0 },
+  moose: { way: "lock", from: 3, often: [2, 3], gap: 2.2, walk: true }, yak: { way: "run", from: 7, often: [2, 3], gap: 2 }, rhino: { way: "run", from: 6, often: [2, 3], gap: 2.3 }, warthog: { way: "run", from: 5, often: [2, 4], gap: 1.15 }, hippo: { way: "run", from: 4, often: [2, 3], gap: 2 },
+  panda: { way: "strike", from: 1, often: [2, 4], gap: 0.95, hold: 2, up: 0.32 }, marmot: { way: "strike", from: 0.5, often: [3, 6], gap: 0.42, hold: 1.4, up: 0.12 }, "prairie-dog": { way: "strike", from: 0.4, often: [3, 5], gap: 0.32, hold: 1.2, up: 0.1 },
+  giraffe: { way: "necks", from: 2.2, often: [4, 7], gap: 1.2 },
 };
 const FEMALE = /hind|ewe|calf|cow|hen/;
 type Part = "wait" | "meet" | "beside" | "face" | "apart" | "come" | "push" | "rest" | "chase" | "after";
@@ -50,12 +52,12 @@ class Rivals extends Scene0 {
       case "come": {
         if (H.way === "rear" || H.way === "strike") { // both up on their hind legs, and down (or on) against each other
           both(H.way === "strike" ? "proud" : "butts"); const on = Math.max(0, (d - gap) / 2); if (d > gap + (H.way === "strike" ? 0.5 : 1.7)) { face(0.9); break; } if (u < 0.35) { face(0, 0.5); break; } if (!a.busy && !b.busy && !this.touched) { const hit = () => { if (this.touched) return; this.touched = true; if (H.way === "rear") { a.jolt(0.8); b.jolt(0.8); this.puff((a.x + b.x) / 2, (a.z + b.z) / 2, 0.4, 0.8); } }; const late = 0.12 * R(), D = a.four.D * a.size, cl = H.way === "strike" ? clamp((d - ((H.up ?? 0.95) * a.size - 0.76 * D)) / 2, 0, 0.95 * a.size) : 0; a.rears(H.way === "strike" ? 52 : 46, (H.way === "strike" ? (H.hold ?? 0.8) : 0.3) + late, H.way === "strike" ? 0 : on, hit, cl); b.rears(H.way === "strike" ? 48 : 44, (H.way === "strike" ? (H.hold ?? 0.8) : 0.3) + late, H.way === "strike" ? 0 : on, hit, cl); this.round++; this.to("push"); } break; }
-        if (H.way === "necks") { this.round++; this.bout = 9; this.to("push"); break; }
+        if (H.way === "necks") { this.bout = 0; this.to("push"); break; }
         both(H.way === "run" ? "charges" : "butts"); const v = H.way === "run" ? Math.min(a.runs * 0.95, 1.2 + 4.2 * u) : 1.5; face(v, 0.7); if (d < gap + 1.9 && H.way === "run") both("butts");
         if (d < gap + (a.v + b.v) * 0.035) { const hard = (a.v + b.v) / 10; a.jolt(clamp(hard, 0.15, 1.3)); b.jolt(clamp(hard, 0.15, 1.3)); if (hard > 0.3) for (let k = 0; k < 4; k++) this.puff((a.x + b.x) / 2 + (R() - 0.5), (a.z + b.z) / 2 + (R() - 0.5), 0.35 + 0.3 * hard, 0.8); this.round++; this.bout = (H.way === "run" ? 1.1 : 2.6) + 2 * R(); this.to("push"); } if (u > 9) this.to("push"); break; }
       case "push": {
+        if (H.way === "necks") { this.necks(u); break; }
         if (H.way === "rear" || H.way === "strike") { both(H.way === "strike" ? "proud" : "butts"); if (!a.busy && !b.busy && u > 0.5) this.over() ? 0 : this.to("apart"); break; }
-        if (H.way === "necks") { this.necks(u, d, ab); break; }
         // head to head: one gives ground, then the other, by what strength they have left and how it surges
         both("butts"); const s = (this.strong[0] * (0.7 + 0.5 * Math.sin(u * 2.1 + 1.3 * this.round)) - this.strong[1] * (0.7 + 0.5 * Math.sin(u * 1.7 + 2.9 + this.round))) * 1.5, off = (d - gap) * 2.2, grow = sm(0, 0.5, u); a.strain = clamp(0.55 + 0.4 * s) * grow; b.strain = clamp(0.55 - 0.4 * s) * grow; const swing = 0.16 * Math.sin(u * 1.3 + this.round) * grow; a.go(s * grow + off, ab + swing); b.go(-s * grow + off, ba + swing); if (Math.abs(s) > 0.8 && R() < 0.05) { const l = s > 0 ? b : a; this.puff(l.mid.x, l.mid.z, 0.22, 0.5); }
         if (u > this.bout) { a.strain = b.strain = 0; this.over() ? 0 : this.to("apart"); } break; }
@@ -66,12 +68,16 @@ class Rivals extends Scene0 {
   }
   /** Has one of them had enough? */
   private over() { if (this.round < this.rounds) return false; this.loser = this.strong[0] * (0.9 + 0.2 * this.R()) < this.strong[1] ? 0 : 1; if (this.p.ends === "first won") this.loser = 1; if (this.p.ends === "second won") this.loser = 0; this.gave = this.b; this.to("chase"); return true; }
-  /** Giraffes: side by side, leaning on each other, and each in turn swings its long neck down and round against the other. */
-  private necks(u: number, d: number, ab: number) {
-    const [a, b] = this.two, w = this.axis + Math.PI / 2, side = (a.wide + b.wide) * 1.04; [a, b].forEach((q, i) => { const o = this.two[1 - i], s = i ? -1 : 1, tx = o.x - Math.sin(ab) * side * s, tz = o.z - Math.cos(ab) * side * s, e = Math.hypot(tx - q.x, tz - q.z); void w; q.is = "proud"; q.eyes = undefined; q.go(e > 0.5 ? Math.min(1.4, e) : 0, e > 0.8 ? Math.atan2(tx - q.x, tz - q.z) : this.axis + Math.PI / 2); }); void d; void lerp; if (u > 3) { this.swings[0]++; this.over() ? 0 : this.to("come"); }
+  /** Giraffes: side by side, looking the same way, leaning on each other; one draws its long neck back and swings it round against the other's, then the other does. */
+  private necks(u: number) {
+    const [a, b] = this.two, way = this.axis + Math.PI / 2, S = Math.sin(way), C = Math.cos(way), apart = (a.wide + b.wide) * 1.12, mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, on = (b.x - a.x) * C - (b.z - a.z) * S > 0 ? 1 : -1; let near1 = true;
+    [a, b].forEach((q, i) => { const s = (i ? 1 : -1) * on, tx = mx + (C * s * apart) / 2, tz = mz - (S * s * apart) / 2, e = Math.hypot(tx - q.x, tz - q.z); q.beside = -s as 1 | -1; q.is = "necks"; q.eyes = undefined; if (e > 0.6) near1 = near1 && e < 1.1; q.go(e > 0.5 ? Math.min(1.3, 0.3 + e) : 0, e > 0.9 ? Math.atan2(tx - q.x, tz - q.z) : way); if (Math.abs(near(q.yaw, way)) > 0.4) near1 = false; });
+    if (!near1 && u < 7) { a.swing = b.swing = 0; this.since = Math.min(u, 6.9); this.bout = u; return; }
+    // (who swings: in turn, the stronger one a little more often)
+    const w = u - this.bout, T = 2.7, n = Math.floor(w / T), f = (w / T) % 1, who = n % 2 ? b : a, other = who === a ? b : a; who.swing = f < 0.42 ? -sm(0, 0.36, f) : f < 0.62 ? -1 + 2 * sm(0.42, 0.55, f) : 1 - sm(0.66, 0.95, f); other.swing = f > 0.52 && f < 0.8 ? -0.5 * Math.sin(((f - 0.52) / 0.28) * Math.PI) : 0; if (f > 0.55 && this.swings[0] !== n + 1) { this.swings[0] = n + 1; other.jolt(0.25); } if (n >= this.rounds) { a.swing = b.swing = 0; this.round = this.rounds; this.over(); }
   }
 }
-const kinds = Object.keys(HOW).filter((k) => k !== "giraffe" && !k.startsWith("horse"));
+const kinds = Object.keys(HOW).filter((k) => !k.startsWith("horse") && !/panda|marmot|prairie|bear/.test(k));
 export const rivals: Scene = {
   name: "rivals", size: "middle", cast: [[["stag", 2, 2], ["hind", 3, 6]], ...kinds.filter((k) => k !== "stag").map((k): [string, number, number][] => [[k, 3, 7]]), [["horse-bay", 3, 6], ["horse-dun", 1, 3]]], room: 26, long: [20, 45], best: 12,
   needs: (p, g) => { let bad = 0; const h0 = g.height(p.x, p.z); for (let i = 0; i < 14; i++) { const a = i * 2.4, r = 14 * Math.sqrt((i + 0.5) / 14), x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r; if (g.deep(x, z) > 0.1 || !g.free(x, z, 1.5) || Math.abs(g.height(x, z) - h0) > 0.35 * r + 0.8) bad++; } return clamp(1 - bad / 3); },
