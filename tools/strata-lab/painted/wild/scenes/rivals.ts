@@ -7,14 +7,15 @@ import type { Place, Planned, Scene } from "../kinds";
 import { type Mind, type P2, Scene0, near, sm } from "../pack";
 type Way = "lock" | "run" | "rear" | "strike" | "necks";
 /** How a kind does it; from how far they come at each other (m); how often, at least and at most; how far apart their shoulders are when their brows meet (m of their own size, from one to the other). */
-const HOW: Record<string, { way: Way; from: number; often: [number, number]; gap: number; walk?: boolean }> = {
+const HOW: Record<string, { way: Way; from: number; often: [number, number]; gap: number; walk?: boolean; /** How long they stay up (s). */ hold?: number; /** How far apart their hips are while they are up (m of their own size, beside what their bodies lean). */ up?: number }> = {
   stag: { way: "lock", from: 3, often: [2, 3], gap: 2.05, walk: true }, caribou: { way: "lock", from: 3, often: [2, 4], gap: 2.0 }, oryx: { way: "lock", from: 3, often: [2, 4], gap: 1.9 }, gazelle: { way: "lock", from: 2.5, often: [2, 4], gap: 1.5 }, pronghorn: { way: "lock", from: 2.5, often: [2, 3], gap: 1.6 }, wildebeest: { way: "lock", from: 3, often: [2, 3], gap: 1.9 },
   bison: { way: "run", from: 8, often: [2, 3], gap: 2.15 }, muskox: { way: "run", from: 15, often: [2, 4], gap: 1.76 }, buffalo: { way: "run", from: 7, often: [2, 3], gap: 2.1 },
   ibex: { way: "rear", from: 3.2, often: [3, 5], gap: 1.5 }, bighorn: { way: "run", from: 11, often: [2, 4], gap: 1.6 }, goat: { way: "rear", from: 2.6, often: [3, 4], gap: 1.35 },
-  "horse-bay": { way: "strike", from: 2.6, often: [2, 4], gap: 2.35 }, "horse-dun": { way: "strike", from: 2.6, often: [2, 4], gap: 2.35 }, "horse-black": { way: "strike", from: 2.6, often: [2, 4], gap: 2.35 }, "horse-grey": { way: "strike", from: 2.6, often: [2, 4], gap: 2.35 }, zebra: { way: "strike", from: 2.4, often: [2, 4], gap: 2.1 },
+  "horse-bay": { way: "strike", from: 2.2, often: [2, 4], gap: 1.9 }, "horse-dun": { way: "strike", from: 2.2, often: [2, 4], gap: 1.9 }, "horse-black": { way: "strike", from: 2.2, often: [2, 4], gap: 1.9 }, "horse-grey": { way: "strike", from: 2.2, often: [2, 4], gap: 1.9 }, zebra: { way: "strike", from: 2, often: [2, 4], gap: 1.7 },
+  bear: { way: "strike", from: 1.3, often: [2, 3], gap: 0.98, hold: 2.4, up: 0.35 }, "bear-white": { way: "strike", from: 1.3, often: [2, 4], gap: 1.05, hold: 2.4, up: 0.35 }, "bear-white-cub": { way: "strike", from: 1.2, often: [3, 5], gap: 0.9, hold: 1.7, up: 0.3 },
   giraffe: { way: "necks", from: 2, often: [4, 6], gap: 0 },
 };
-const FEMALE = /hind|ewe|calf|cow|hen|cub/;
+const FEMALE = /hind|ewe|calf|cow|hen/;
 type Part = "wait" | "meet" | "beside" | "face" | "apart" | "come" | "push" | "rest" | "chase" | "after";
 class Rivals extends Scene0 {
   long: number; two: [Body, Body]; others: { b: Body; home: P2; next: number; way: number }[] = []; private how; private part1: Part = "wait"; private since = 0; private round = 0; private rounds: number; private strong: [number, number]; private loser = -1; private touched = false; private mid: P2; private axis: number; private back = 1; private gave = -1; private swings: [number, number] = [0, 0]; private bout = 2.5;
@@ -35,6 +36,8 @@ class Rivals extends Scene0 {
     if (t >= 0 && this.part1 === "wait") this.to("meet");
     const face = (v: number, limit = 0.5) => { for (const [q, w] of [[a, ab], [b, ba]] as const) q.go(Math.abs(near(q.yaw, w)) < limit ? v : Math.min(v, 0.4), w); };
     const both = (is: Body["is"]) => { a.is = b.is = is; a.eyes = b.mid; b.eyes = a.mid; }, spent = () => this.round >= this.rounds;
+    // (while they are up against each other nobody pushes them apart)
+    a.passes = H.way === "strike" && (this.part1 === "push" || a.busy) ? b : undefined;
     switch (this.part1) {
       case "wait": both("looks"); a.go(0, a.yaw); b.go(0, b.yaw); break;
       case "meet": both("proud"); face(d > gap + H.from + 1 ? a.walks * 1.1 : 0); if (d < gap + H.from + 1.2 && Math.abs(near(a.yaw, ab)) < 0.4 && Math.abs(near(b.yaw, ba)) < 0.4) this.to(H.walk ? "beside" : H.way === "run" ? "apart" : "face"); break;
@@ -46,7 +49,7 @@ class Rivals extends Scene0 {
         else { both(H.way === "strike" ? "proud" : "butts"); a.strain = b.strain = 0; const v = d < far ? -0.9 : 0; a.go(v, ab); b.go(v, ba); if (d >= far - 0.1 || u > 3.5) this.to("come"); } break; }
       case "come": {
         if (H.way === "rear" || H.way === "strike") { // both up on their hind legs, and down (or on) against each other
-          both(H.way === "strike" ? "proud" : "butts"); const on = Math.max(0, (d - gap) / 2); if (d > gap + 1.7) { face(0.9); break; } if (u < 0.35) { face(0, 0.5); break; } if (!a.busy && !b.busy && !this.touched) { const hit = () => { if (this.touched) return; this.touched = true; if (H.way === "rear") { a.jolt(0.8); b.jolt(0.8); this.puff((a.x + b.x) / 2, (a.z + b.z) / 2, 0.4, 0.8); } }; const late = 0.12 * R(); a.rears(H.way === "strike" ? 52 : 46, (H.way === "strike" ? 0.75 : 0.3) + late, H.way === "strike" ? on * 0.5 : on, hit); b.rears(H.way === "strike" ? 48 : 44, (H.way === "strike" ? 0.8 : 0.3) + late, H.way === "strike" ? on * 0.5 : on, hit); this.round++; this.to("push"); } break; }
+          both(H.way === "strike" ? "proud" : "butts"); const on = Math.max(0, (d - gap) / 2); if (d > gap + (H.way === "strike" ? 0.5 : 1.7)) { face(0.9); break; } if (u < 0.35) { face(0, 0.5); break; } if (!a.busy && !b.busy && !this.touched) { const hit = () => { if (this.touched) return; this.touched = true; if (H.way === "rear") { a.jolt(0.8); b.jolt(0.8); this.puff((a.x + b.x) / 2, (a.z + b.z) / 2, 0.4, 0.8); } }; const late = 0.12 * R(), D = a.four.D * a.size, cl = H.way === "strike" ? clamp((d - ((H.up ?? 0.95) * a.size - 0.76 * D)) / 2, 0, 0.95 * a.size) : 0; a.rears(H.way === "strike" ? 52 : 46, (H.way === "strike" ? (H.hold ?? 0.8) : 0.3) + late, H.way === "strike" ? 0 : on, hit, cl); b.rears(H.way === "strike" ? 48 : 44, (H.way === "strike" ? (H.hold ?? 0.8) : 0.3) + late, H.way === "strike" ? 0 : on, hit, cl); this.round++; this.to("push"); } break; }
         if (H.way === "necks") { this.round++; this.bout = 9; this.to("push"); break; }
         both(H.way === "run" ? "charges" : "butts"); const v = H.way === "run" ? Math.min(a.runs * 0.95, 1.2 + 4.2 * u) : 1.5; face(v, 0.7); if (d < gap + 1.9 && H.way === "run") both("butts");
         if (d < gap + (a.v + b.v) * 0.035) { const hard = (a.v + b.v) / 10; a.jolt(clamp(hard, 0.15, 1.3)); b.jolt(clamp(hard, 0.15, 1.3)); if (hard > 0.3) for (let k = 0; k < 4; k++) this.puff((a.x + b.x) / 2 + (R() - 0.5), (a.z + b.z) / 2 + (R() - 0.5), 0.35 + 0.3 * hard, 0.8); this.round++; this.bout = (H.way === "run" ? 1.1 : 2.6) + 2 * R(); this.to("push"); } if (u > 9) this.to("push"); break; }
