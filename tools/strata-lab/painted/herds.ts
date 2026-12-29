@@ -247,6 +247,7 @@ export class Herds {
     ready: (kinds) => kinds.map((k) => this.want(k)).every(Boolean),
     room: (n) => this.bands.filter((b) => !this.all.some((q) => q.band === b)).length >= n + 3,
     sees: (a, b, x, z) => this.seen(a, b, x, z),
+    open: (a, b, x, z) => { const n = Math.max(2, Math.round(Math.hypot(x - a, z - b) / 7)); let k = 0; for (let i = 1; i <= n; i++) if (!this.g.crowns(a + ((x - a) * i) / n, b + ((z - b) * i) / n, 1.6)) k++; return k / n; },
     lives: (kind, x, z) => groupsOf(this.g.film(x, z) ? this.g.here() : this.g.kind(x, z)).some((g) => g.some(([k]) => k === kind)),
     bring: (o, soft) => {
       for (const kind of new Set(o.play.animals.map((a) => a.kind))) {
