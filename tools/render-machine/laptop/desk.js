@@ -2,7 +2,7 @@
 const $ = (id) => document.getElementById(id), el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k != null)); return e; };
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 // (told to Claude with the rest, so that it can see when a new version of this page has come to a computer)
-const APP = 9, LOADED = new Date().toISOString(), LOG = 100000, blob = (id) => "/_blob/" + id;
+const APP = 11, LOADED = new Date().toISOString(), LOG = 100000, blob = (id) => "/_blob/" + id;
 /** When this tab was last in view: its leave to read files lasts some three hours from then (`reach`), and new versions of the page come only then. */
 let seen = document.hidden ? null : LOADED;
 document.addEventListener("visibilitychange", () => { seen = new Date().toISOString(); if (db) beat(); });
@@ -120,13 +120,13 @@ const add = (from) => { const { title, code, parts, packed, minutes, timed } = f
 /** Take jobs away with their files, but no file that another job or a button still uses. The files go first: a job whose files could not all go stays, to be tried again. */
 async function remove(list) {
   if (!assets || !presetsKnown || !ready) return false;
-  const gone = new Set(list.map((j) => j.id)), filesOf = (j) => [j.code, ...partsOf(j), ...(j.results ?? []).map((r) => r.id)].filter(Boolean);
+  const gone = new Set(list.map((j) => j.id)), filesOf = (j) => [j.code, ...partsOf(j), j.parts && `programs/${j.packed}`, ...(j.results ?? []).map((r) => r.id)].filter(Boolean);
   let all = true;
   for (const j of list) {
     // (asked for each anew: a job may have come meanwhile that uses the same)
     const used = new Set([...jobs.filter((x) => !gone.has(x.id)), ...presets].flatMap(filesOf));
     try {
-      for (const id of new Set(filesOf(j))) if (!used.has(id)) await (id.startsWith("code/") ? db.doc(id).delete() : assets.delete(id));
+      for (const id of new Set(filesOf(j))) if (!used.has(id)) await (/^(code|programs)\//.test(id) ? db.doc(id).delete() : assets.delete(id));
       await ref(j.id).delete();
       jobs = jobs.filter((x) => x.id !== j.id);
     } catch (e) { all = false; say(`Not removed: ${e.message ?? e.code}`); if (e.code === "rate_limited" || e.code === "resource_exhausted") break; }
@@ -136,15 +136,46 @@ async function remove(list) {
   return all;
 }
 /** Jobs whose senders have marked them `clear: true` (they have what they wanted of them) go by themselves, some at a time, and not the one that is being looked at. While others are drawn, too: it costs the card nothing, and
- *  when jobs came one upon another there was no "between" for an hour, and the storage ran full (2026-12-25). Only beside a speed test it waits, unless there is little room left. */
+ *  when jobs came one upon another there was no "between" for an hour, and the storage ran full (2026-12-25). Only beside a speed test it waits, unless there is little room left. One that still waits is taken back so (`can`). */
 let sweeping = null, rest = 0;
 const tight = () => room && room.usedMB > 0.8 * room.ofMB;
 function sweep(now = false) {
   if (sweeping || !on || !presetsKnown || !ready || (!now && performance.now() < rest) || (run?.job.timed && !tight() && !now)) return sweeping;
-  const spent = jobs.filter((j) => j.clear === true && ["done", "failed", "stopped"].includes(j.status) && j.id !== shown && j.id !== run?.id).slice(0, 5);
+  const spent = jobs.filter((j) => j.clear === true && ["waiting", "done", "failed", "stopped"].includes(j.status) && j.id !== shown && j.id !== run?.id).slice(0, 5);
   if (!spent.length) return null;
   return (sweeping = remove(spent).then((all) => { if (!all) rest = performance.now() + 60000; }).catch(() => {}).finally(() => (sweeping = null)));
 }
+/** A program that came in parts goes with the last job that used it (`remove`). But a job's document may have been deleted by hand, or none ever came: then it goes two hours after its job went, or after a day if it never had one (its job may still come). What programs there are says
+ *  `programs/HASH` { at, parts, what, and here `job`: one that used it }, which pack.mjs makes and which is sent with the parts (to look through `code` itself would mean to load it all); if it was not sent, it is written here from the job. Programs from before
+ *  2026-12-29 10:00 UTC have none and are not touched: whether they may go is for people to say. Since when a program is without a job is kept here, not read from `at`: it may have been packed long before it was sent. */
+const ALONE = 864e5, LEFT = 72e5, TIDY = 600000;
+const known = async (id, j) => { if (!j.parts || id < "20261229-10") return; const d = db.doc(`programs/${j.packed}`), is = await d.get(); if (!is.exists) await d.set({ at: new Date().toISOString(), parts: j.parts, what: j.title ?? id, job: id }); else if (!is.data().job) await d.update({ job: id }); };
+let tidying = false;
+async function tidy() {
+  if (tidying || !on || !ready || !presetsKnown || sweeping || run?.job.timed) return;
+  tidying = true;
+  try {
+    for (const j of jobs) await known(j.id, j);
+    const s = await Promise.race([db.collection("programs").get(), sleep(15000)]);
+    if (s && !s.metadata.fromCache) {
+      const was = JSON.parse(store.get("desk-alone") ?? "{}"), alone = {};
+      for (const d of s.docs) {
+        const { at, parts, job } = d.data(), key = `${d.id} ${at}`;
+        if ([...jobs, ...presets].some((j) => j.packed === d.id)) continue;
+        alone[key] = was[key] ?? Date.now();
+        if (Date.now() - alone[key] < (job ? LEFT : ALONE)) continue;
+        // (asked for anew: what this page was told of the jobs may be minutes old)
+        const users = await Promise.race([db.collection("jobs").where("packed", "==", d.id).get(), sleep(15000)]);
+        if (!users || users.metadata.fromCache || users.docs.length) continue;
+        for (const p of [...partsOf({ packed: d.id, parts }), `programs/${d.id}`]) await db.doc(p).delete();
+        delete alone[key];
+      }
+      store.set("desk-alone", JSON.stringify(alone));
+    }
+  } catch {} // (next time)
+  tidying = false;
+}
+every(TIDY, tidy);
 /** How much of the storage is used, for the page and, in desk/now, for Claude. */
 async function storage() { try { const { usage } = await assets.list(); room = { usedMB: Math.round(usage.bytes / 1e6), ofMB: Math.round(usage.maxBytes / 1e6) }; state(); } catch {} }
 $("clear").onclick = () => sure($("clear"), "Press again to delete them all", () => void remove(jobs.filter((j) => j.status !== "waiting" && j.status !== "running")));
@@ -172,7 +203,7 @@ async function next() {
     if (on && !elsewhere) for (const j of jobs.filter(can).sort((a, b) => (came.get(a.id) ?? 0) - (came.get(b.id) ?? 0))) {
       if (!(await ref(j.id).acquire({ holder: me, ttlMs: 60000 })).acquired) continue;
       const now = (await ref(j.id).get()).data();
-      if (!now || (now.status ?? "waiting") !== "waiting") continue;
+      if (!now || (now.status ?? "waiting") !== "waiting" || now.clear === true) continue;
       await begin(j.id, now);
       break;
     }
@@ -206,12 +237,14 @@ async function hold(r, how) {
   run = null; if (shown === r.id) show(null);
   state(); beat(); later(ask, 300);
 }
-const can = (j) => j.status === "waiting" && (!shut || !!j.parts);
-every(60000, async () => { if (!shut) return; const how = await reach(); if (how.file === 200) { shut = null; state(); beat(); ask(); } else if (how.file !== shut.file || how.page !== shut.page) { shut = how; beat(); } });
+const can = (j) => j.status === "waiting" && j.clear !== true && (!shut || !!j.parts);
+every(60000, async () => { if (!shut) return; const how = await reach(); if (how.file === 200) { shut = null; state(); beat(); ask(); } else if (how.file !== shut.file || how.page !== shut.page) { shut = how; beat(); }
+  if (shut) for (const j of jobs) if (j.status === "waiting" && !can(j) && j.clear !== true && !j.why) { j.why = "files cannot be read now: send it in parts (packed, parts), or wait until the owner looks at the page"; ref(j.id).update({ why: j.why }).catch(() => {}); }
+});
 async function begin(id, job) {
   const r = (run = { id, job, log: "", results: [], files: Promise.resolve(), now: 0, of: 0, t0: performance.now(), unseen: document.hidden, note: 0, rest: 0, late: [...before] });
-  await ref(id).update({ status: "running", started: new Date().toISOString(), device: device(), tries: (job.tries ?? 0) + 1, error: "", log: "", results: [] });
-  shown = id; state(); beat();
+  await ref(id).update({ status: "running", started: new Date().toISOString(), device: device(), tries: (job.tries ?? 0) + 1, error: "", why: "", log: "", results: [] });
+  shown = id; state(); beat(); known(id, job).catch(() => {});
   let html;
   // (a laptop's network comes and goes)
   for (let i = 0; html === undefined; i++) {
