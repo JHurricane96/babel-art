@@ -95,15 +95,18 @@ function cat(s: Shape, c: Coat): Build {
       [-0.03, 0.012, 0.098, 0.082, 0.1],
       [0.04, 0.02, 0.113, 0.085, 0.117],
       [0.098, 0.014, 0.104, 0.076, 0.118],
-      [0.142, -0.006, 0.08, 0.062, 0.104, mix(c.coat, muzzle, 0.15)],
-      [0.188, -0.018, 0.066, 0.056, 0.092, mix(c.coat, muzzle, 0.45)],
-      [0.236, -0.026, 0.06, 0.047, 0.084, mix(c.coat, muzzle, 0.7)],
-      [0.262, -0.032, 0.05, 0.037, 0.07, muzzle],
-      [0.27, -0.036, 0.033, 0.024, 0.05, muzzle],
+      [0.142, -0.005, 0.086, 0.064, 0.108, mix(c.coat, muzzle, 0.15)],
+      [0.188, -0.017, 0.074, 0.058, 0.098, mix(c.coat, muzzle, 0.45)],
+      [0.236, -0.025, 0.07, 0.052, 0.092, mix(c.coat, muzzle, 0.7)],
+      [0.262, -0.031, 0.062, 0.042, 0.08, muzzle],
+      [0.274, -0.033, 0.047, 0.031, 0.064, muzzle],
+      [0.283, -0.035, 0.026, 0.018, 0.038, muzzle],
     ].map(([f, y, w, a, d, col]) => [h((f as number) > 0.1 ? lerp(0.1, f as number, mz) : (f as number)), h(y as number), h(w as number), h(a as number), h(d as number), (col as V3 | undefined) ?? c.coat]),
     tl = u(s.tail.long),
     tt = u(s.tail.thick);
   const b: Build = {
+    melt: u(0.1),
+    maned: !!c.ruff,
     coat: c.coat,
     under: c.under,
     pale: [-0.3, -0.8],
@@ -112,12 +115,12 @@ function cat(s: Shape, c: Coat): Build {
     trunk,
     shag: c.shag ? () => u(c.shag!) : undefined,
     mark: (_x, up, own) => mix(own, c.back, 0.7 * smooth(0.45, 1, up)),
-    nape: (t, up, own) => (c.ruff ? own : mix(own, c.back, 0.6 * smooth(0.45, 1, up) * smooth(1.2, 0.8, t))),
+    nape: (t, up, own) => (c.ruff ? tone(mix(T.mane, T.maneDark, smooth(0.95, 0.35, t)), 0.92 + 0.1 * Math.sin(t * 19 + up * 7)) : mix(own, c.back, 0.6 * smooth(0.45, 1, up) * smooth(1.2, 0.8, t))),
     // pale cheeks and chin, the forehead as its back
     face: (f, up, own) => {
       const o = mix(mix(own, c.under, 0.85 * smooth(-0.15, -0.6, up) * smooth(h(0.0), h(0.1), f)), c.back, 0.45 * smooth(0.3, 0.9, up) * smooth(h(0.2), h(0.08), f));
       // the nose: dark, on the upper half of the muzzle's end
-      return mix(o, nose, smooth(h(lerp(0.1, 0.24, mz)), h(lerp(0.1, 0.256, mz)), f) * smooth(-0.05, 0.25, up));
+      return mix(o, nose, smooth(h(lerp(0.1, 0.24, mz)), h(lerp(0.1, 0.256, mz)), f) * smooth(0.45, 0.8, up));
     },
     hind,
     fore,
@@ -243,7 +246,7 @@ const rosettes = (gap: number, dark: V3, warm: V3, o: Parameters<typeof places>[
     rest = (d: Dab) => !(d.part === "trunk" && d.a > -48 && d.a < 228 && d.t < 0.93),
     ring = (p: Place, detail: number): Dab[] => {
       const g = gap * S * 0.4 * (o.ring ?? 1) * (0.86 + 0.28 * h1(p.n)),
-        n = detail > 1 ? 3 + Math.floor(h1(p.n + 1) * 1.6) : 2,
+        n = detail > 1 ? 3 + Math.floor(h1(p.n + 1) * 1.6) : 3,
         col = tone(mix(dark, b.coat, o.soft ?? 0), 0.9 + 0.3 * h1(p.n + 7)),
         turn = h1(p.n + 2) * 6.28,
         off = (x: number, y: number) => ({ part: p.part, leg: p.leg, t: p.t + x / p.long, a: p.a + y / p.r / DEG });
@@ -252,7 +255,7 @@ const rosettes = (gap: number, dark: V3, warm: V3, o: Parameters<typeof places>[
       for (let i = 0; i < n; i++) {
         const q = turn + ((i + 0.24 * (h1(p.n + i) - 0.5)) / n) * 6.28,
           half = (g * 2.5) / n;
-        out.push({ ...off(Math.cos(q) * g * 0.8, Math.sin(q) * g * 0.8), along: -Math.sin(q) * half, round: Math.cos(q) * half, wide: g * 0.24, bend: -g * 0.34, pieces: detail > 1 ? 5 : 2, col, over: 1 });
+        out.push({ ...off(Math.cos(q) * g * 0.8, Math.sin(q) * g * 0.8), along: -Math.sin(q) * half, round: Math.cos(q) * half, wide: g * (detail > 1 ? 0.24 : 0.27), bend: -g * (detail > 1 ? 0.34 : 0.12), pieces: detail > 1 ? 5 : 2, col, over: 1 });
       }
       if (o.dot && detail > 1 && p.n % 3) out.push({ ...off(g * 0.1, 0), along: g * 0.24, round: 0, wide: g * 0.18, pieces: 2, col, over: 1 });
       return out;
@@ -314,7 +317,7 @@ const T = {
     ([[-0.42, 0, 0.1, 0.11, 0.2, T.maneDark], [-0.18, -0.02, 0.175, 0.172, 0.32, T.maneDark], [0.2, -0.02, 0.196, 0.185, 0.335, T.maneDark], [0.58, -0.015, 0.19, 0.178, 0.29, mix(T.maneDark, T.mane, 0.6)], [0.86, 0, 0.172, 0.158, 0.225, T.mane], [1.04, 0.005, 0.145, 0.13, 0.17, mix(T.mane, T.lion, 0.45)]] as Slice[]).map(([t, o, w, a, d, col]) => [t, u(o), u(w), u(a), u(d), col]),
   /** And its locks, lying back and down over that. */
   mane = (k: Kit, u: (v: number) => number) => {
-    const n = [18, 48, 110][k.detail];
+    const n = [16, 36, 80][k.detail];
     each(n, (_, i) => {
       // round the neck by the golden angle, from behind the ears (t 0) to the shoulder (1)
       const t = (i + 0.5) / n,
@@ -327,6 +330,13 @@ const T = {
         away = sub(k.N(s - 0.42, high * sa * 1.18 - u(0.05), wide * ca * 1.2), root),
         col = mix(mix(T.lion, T.mane, 0.5 + 0.5 * smooth(0, 0.22, t)), T.maneDark, 0.9 * smooth(0.2, 0.7, t));
       k.lock(root, away, u(lerp(0.13, 0.2, t) * (0.85 + 0.3 * k.R())), u([0.09, 0.062, 0.044][k.detail]), tone(col, 0.88 + 0.26 * h1(i)), u(0.07), 0.3);
+    });
+    // round the face, short and tawny, standing out from the cheeks and the brow
+    each([5, 11, 22][k.detail], (t, i) => {
+      const a = lerp(-245, 65, t) * DEG,
+        [ca, sa] = [Math.cos(a), Math.sin(a)],
+        root = k.H(u(-0.012), u(0.02 + (sa > 0 ? 0.088 : 0.125) * sa), u(0.122 * ca));
+      k.lock(root, sub(k.H(u(-0.16), u(0.02 + (sa > 0 ? 0.17 : 0.26) * sa), u(0.235 * ca)), root), u(0.125 + 0.03 * h1(i)), u([0.1, 0.066, 0.042][k.detail]), tone(mix(T.lion, T.mane, 0.45 + 0.35 * h1(i + 2)), 0.95 + 0.15 * h1(i + 5)), u(0.04), 0.2);
     });
     // under its chest, and at its elbows
     each([4, 10, 22][k.detail], (t, i) => k.lock(k.on(u(lerp(0.2, 0.62, t)), -0.88, i % 2 ? 1 : -1, -0.01), [-0.35, -1, (i % 2 ? 1 : -1) * 0.15], u(0.14 + 0.05 * k.R()), u([0.07, 0.048, 0.034][k.detail]), tone(T.maneDark, 0.9 + 0.4 * k.R()), u(0.08)));

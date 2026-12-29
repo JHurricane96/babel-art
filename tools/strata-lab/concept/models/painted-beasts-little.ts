@@ -10,6 +10,8 @@ const DEG = Math.PI / 180,
 // ---- The red fox, 0.37 m at the shoulder: long and low, great dark ears, white bib and cheeks, black legs, a thick brush with a white tip.
 const FX = { coat: hex("#83502f"), back: hex("#74432a"), white: hex("#d8d0c2"), dark: hex("#231c19") },
   FOX: Build = {
+    light: true,
+    melt: 0.04,
     coat: FX.coat,
     under: mix(FX.coat, FX.white, 0.55),
     pale: [-0.55, -0.85],
@@ -41,6 +43,8 @@ const FX = { coat: hex("#83502f"), back: hex("#74432a"), white: hex("#d8d0c2"), 
 // ---- The hare, half a metre long: a round back over folded hind legs, ears as long as its head with black tips, a white tail. It sits up at the end of `raise`.
 const HA = { coat: hex("#7d694d"), back: hex("#6a583f"), under: hex("#c5b9a4"), dark: hex("#2a221c"), white: hex("#d2ccbf") },
   HARE: Build = {
+    light: true,
+    melt: 0.026,
     coat: HA.coat,
     under: HA.under,
     pale: [-0.45, -0.85],
@@ -84,6 +88,8 @@ function boar(S: number, young: boolean): Build {
     hump = young ? 0.09 : 0,
     leg = (at: [number, number], z: number, len: number[], r: number[][]): Leg => ({ at: [u(at[0]), u(at[1])], z: u(z), len: len.map(u) as Leg["len"], r: r.map(([a, b]): [number, number] => [u(a), u(b)]), low: dark, hoof: BO.dark });
   return {
+    light: true,
+    melt: u(0.1),
     coat,
     under: young ? mix(BO.young, BO.stripe, 0.35) : BO.dark,
     pale: [-0.4, -0.9],

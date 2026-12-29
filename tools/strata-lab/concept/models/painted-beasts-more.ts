@@ -51,6 +51,7 @@ function dog(d: Dog): Build {
     nose = hex("#26211f"),
     paw = tone(d.leg, 0.9);
   return {
+    melt: u(0.1),
     coat: d.coat,
     under: d.pale,
     pale: [-0.3, -0.7],
@@ -84,6 +85,7 @@ const JACKAL = dog({ tall: 0.44, coat: hex("#8a6b4e"), back: hex("#37332f"), pal
 // ---- The spotted hyena, 0.86 m at the shoulder and a fifth lower behind: a sloping back, a neck as thick as its head, round ears.
 const HY = { coat: hex("#8f7c61"), dark: hex("#3b302a"), pale: hex("#a8977c"), mane: hex("#6b5945") },
   HYENA0: Build = {
+    melt: 0.08,
     coat: HY.coat,
     under: HY.pale,
     pale: [-0.5, -0.9],
@@ -115,6 +117,7 @@ const HY = { coat: hex("#8f7c61"), dark: hex("#3b302a"), pale: hex("#a8977c"), m
 const RH = { coat: hex("#77726c"), dark: hex("#55504c"), mud: hex("#8e7f6c"), horn: hex("#4b443d") },
   hide = (own: V3, n: number) => tone(own, 1 + 0.045 * Math.sin(n) + 0.03 * Math.sin(n * 2.3 + 1)),
   RHINO: Build = {
+    melt: 0.17,
     tucks: true,
     coat: RH.coat,
     under: RH.dark,
@@ -123,8 +126,8 @@ const RH = { coat: hex("#77726c"), dark: hex("#55504c"), mud: hex("#8e7f6c"), ho
     // the folds behind the shoulder and before the thigh, dust above
     mark: (x, up, own) => mix(tone(mix(hide(own, x * 11 + up * 4), RH.mud, 0.55 * smooth(0.1, 0.9, up)), 1 - 0.3 * Math.max(smooth(0.07, 0, Math.abs(x - 0.36 - 0.1 * up)), smooth(0.06, 0, Math.abs(x + 0.66 + 0.08 * up)))), own, 0),
     limb: (t, own) => hide(own, t * 46),
-    hind: { at: [-0.94, 1.22], z: 0.28, len: [0.5, 0.46, 0.2, 0.14], r: [[0.27, 0.4], [0.2, 0.27], [0.135, 0.155], [0.125, 0.135], [0.145, 0.16], [0.165, 0.19]], low: RH.dark, hoof: hex("#6b645c"), hock: -10, lean: 0.4 },
-    fore: { at: [0.7, 1.1], z: 0.29, len: [0.4, 0.42, 0.24, 0.13], r: [[0.24, 0.34], [0.18, 0.22], [0.135, 0.15], [0.125, 0.135], [0.145, 0.16], [0.17, 0.195]], low: RH.dark, hoof: hex("#6b645c"), lean: 0.4 },
+    hind: { at: [-0.94, 1.22], z: 0.28, len: [0.5, 0.46, 0.2, 0.14], r: [[0.27, 0.4], [0.2, 0.27], [0.135, 0.155], [0.125, 0.135], [0.145, 0.16], [0.165, 0.19]], low: RH.dark, hoof: hex("#6b645c"), hock: -10, lean: 0.4, soft: true },
+    fore: { at: [0.7, 1.1], z: 0.29, len: [0.4, 0.42, 0.24, 0.13], r: [[0.24, 0.34], [0.18, 0.22], [0.135, 0.15], [0.125, 0.135], [0.145, 0.16], [0.17, 0.195]], low: RH.dark, hoof: hex("#6b645c"), lean: 0.4, soft: true },
     neck: { at: [0.84, 1.24], long: 0.72, lie: 4, r: [[-0.62, -0.02, 0.27, 0.32, 0.36], [-0.2, 0, 0.35, 0.43, 0.44], [0.25, 0.02, 0.33, 0.44, 0.38], [0.65, 0.01, 0.27, 0.33, 0.31], [1, 0, 0.2, 0.2, 0.225]] },
     head: [[-0.14, 0.02, 0.14, 0.15, 0.17], [0, 0.04, 0.215, 0.2, 0.24], [0.2, 0.02, 0.2, 0.15, 0.25], [0.42, -0.03, 0.165, 0.125, 0.2], [0.62, -0.05, 0.165, 0.14, 0.165], [0.76, -0.06, 0.165, 0.12, 0.13], [0.81, -0.06, 0.1, 0.075, 0.08]],
     carry: { walk: [-16, -50], run: [-10, -34], look: [6, -28], graze: -64, stoop: 2, tug: 5 },
@@ -142,6 +145,7 @@ const RH = { coat: hex("#77726c"), dark: hex("#55504c"), mud: hex("#8e7f6c"), ho
 // ---- The hippo, 1.45 m: a barrel on short legs, a head like a trunk of wood, broadest at its muzzle; grey brown, rosy beneath.
 const HP = { coat: hex("#665a59"), pink: hex("#977468"), dark: hex("#4a4142") },
   HIPPO: Build = {
+    melt: 0.17,
     tucks: true,
     coat: HP.coat,
     under: HP.pink,
@@ -149,8 +153,8 @@ const HP = { coat: hex("#665a59"), pink: hex("#977468"), dark: hex("#4a4142") },
     trunk: body([[-1.42, 1.1, 0.78, 0.08], [-1.33, 1.28, 0.6, 0.33], [-1.08, 1.43, 0.42, 0.52], [-0.62, 1.47, 0.34, 0.63], [-0.1, 1.44, 0.3, 0.67], [0.42, 1.42, 0.34, 0.63], [0.78, 1.42, 0.44, 0.52], [1.02, 1.34, 0.56, 0.4], [1.16, 1.18, 0.76, 0.14]]),
     mark: (x, up, own) => tone(hide(own, x * 7 + up * 3), 1 + 0.12 * smooth(0.55, 0.95, up)),
     face: (s, up, own) => mix(own, HP.pink, 0.55 * smooth(-0.1, -0.6, up) + 0.25 * smooth(0.5, 0.7, s)),
-    hind: { at: [-0.98, 0.86], z: 0.33, len: [0.34, 0.32, 0.15, 0.12], r: [[0.27, 0.36], [0.2, 0.25], [0.14, 0.155], [0.13, 0.14], [0.15, 0.165], [0.175, 0.2]], low: HP.dark, hoof: HP.dark, hock: -8, lean: 0.4 },
-    fore: { at: [0.72, 0.8], z: 0.33, len: [0.29, 0.3, 0.16, 0.12], r: [[0.24, 0.3], [0.18, 0.21], [0.14, 0.155], [0.13, 0.14], [0.15, 0.165], [0.175, 0.2]], low: HP.dark, hoof: HP.dark, lean: 0.4 },
+    hind: { at: [-0.98, 0.86], z: 0.33, len: [0.34, 0.32, 0.15, 0.12], r: [[0.27, 0.36], [0.2, 0.25], [0.14, 0.155], [0.13, 0.14], [0.15, 0.165], [0.175, 0.2]], low: HP.dark, hoof: HP.dark, hock: -8, lean: 0.4, soft: true },
+    fore: { at: [0.72, 0.8], z: 0.33, len: [0.29, 0.3, 0.16, 0.12], r: [[0.24, 0.3], [0.18, 0.21], [0.14, 0.155], [0.13, 0.14], [0.15, 0.165], [0.175, 0.2]], low: HP.dark, hoof: HP.dark, lean: 0.4, soft: true },
     neck: { at: [0.88, 0.98], long: 0.46, lie: 4, r: [[-0.9, -0.02, 0.36, 0.34, 0.4], [-0.3, 0, 0.42, 0.4, 0.45], [0.25, 0, 0.38, 0.36, 0.4], [0.7, 0, 0.32, 0.3, 0.34], [1, 0, 0.25, 0.215, 0.255]] },
     head: [[-0.14, 0, 0.17, 0.16, 0.18], [0, 0.03, 0.27, 0.23, 0.27], [0.18, 0.03, 0.255, 0.2, 0.28], [0.38, -0.01, 0.215, 0.165, 0.26], [0.56, -0.03, 0.26, 0.19, 0.25], [0.7, -0.04, 0.275, 0.18, 0.22], [0.78, -0.05, 0.18, 0.11, 0.14]],
     carry: { walk: [-6, -26], run: [0, -16], look: [16, -10], graze: -52, stoop: 2.5, tug: 5 },
@@ -170,6 +174,7 @@ const HP = { coat: hex("#665a59"), pink: hex("#977468"), dark: hex("#4a4142") },
 // ---- The warthog, 0.72 m: a great flat head on a body a size too small, tusks that curl up, a long thin mane, its tail straight up when it runs.
 const WH = { coat: hex("#6d5f55"), dark: hex("#4a3f39"), mane: hex("#7d5a3e"), tusk: hex("#cfc4ad") },
   WARTHOG: Build = {
+    melt: 0.07,
     coat: WH.coat,
     under: WH.dark,
     trunk: body([[-0.52, 0.56, 0.46, 0.03], [-0.48, 0.63, 0.4, 0.105], [-0.36, 0.675, 0.35, 0.15], [-0.14, 0.68, 0.315, 0.17], [0.1, 0.695, 0.3, 0.178], [0.28, 0.72, 0.31, 0.165], [0.4, 0.7, 0.36, 0.125], [0.47, 0.62, 0.46, 0.045]]),
@@ -213,6 +218,7 @@ const moose = (bull: boolean): Build => {
     rr = (r: [number, number][]) => r.map(([a, b]): [number, number] => [a * g, b * g]),
     coat = bull ? MO.coat : mix(MO.coat, MO.warm, 0.5);
   return {
+    melt: 0.18,
     coat,
     under: MO.dark,
     trunk: body([[-1.02, 1.6, 1.4, 0.05], [-0.96, 1.7, 1.26, 0.18], [-0.76, 1.77, 1.12, 0.26], [-0.42, 1.76, 1.06, 0.285], [-0.06, 1.79, 1.0, 0.31], [0.24, 1.9, 0.96, 0.305], [0.46, 1.97, 0.97, 0.265], [0.64, 1.88, 1.07, 0.19], [0.76, 1.68, 1.26, 0.06]], g),

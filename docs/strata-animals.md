@@ -122,7 +122,7 @@ Side by side, not one after the other. Each part can be tried without the others
 | --- | --- | --- |
 | Movements and scenes (3): one skeleton for all four-legged animals, sized to each, as the three have theirs; so what one learns all can do | concept session | films: wolves hunt caribou; musk oxen close a ring |
 | The day's life and the scout (1, 2) | speed programmer | a day as a film on a map; how much one meets, by land and km |
-| The stage (4): beginnings and ends, cost, shadows, mirrors, nothing pops | second programmer ("Details") | stags that lock antlers beside the road, on the trial page |
+| The stage (4): beginnings and ends, cost, shadows, mirrors, nothing pops | second programmer ("Details") | stags that lock antlers beside the road, on the trial page. *Plays since 29 December: the day's own scenes, and where the day has none near the road, others that suit the land; `?wild=0` leaves them out (`painted/README.md`)* |
 | New bodies, a family at a time, hunters first | the animal maker (new) | all the cats side by side |
 | The peacock | asset artist, beside the things for the lands | train down and up |
 | Camera and the three, what is worth a stop; putting it together | lead | |
