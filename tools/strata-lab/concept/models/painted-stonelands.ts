@@ -143,6 +143,6 @@ const boulderpile: Model = (seed, P) => {
 
 /** Triangles, far, middle and near. */
 export const RED_BUDGET: Record<string, number[]> = { rockbridge: [2700, 11000, 34000] };
-export const PLAIN_BUDGET: Record<string, number[]> = { boulderpile: [1700, 6200, 24500] };
+export const PLAIN_BUDGET: Record<string, number[]> = { boulderpile: [1950, 6200, 24800] };
 export const RED_THINGS: Record<string, Model> = { rockbridge };
 export const PLAIN_THINGS: Record<string, Model> = { boulderpile };
