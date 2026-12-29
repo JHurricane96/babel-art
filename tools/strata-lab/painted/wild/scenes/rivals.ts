@@ -14,7 +14,7 @@ const HOW: Record<string, { way: Way; from: number; often: [number, number]; gap
   "horse-bay": { way: "strike", from: 2.2, often: [2, 4], gap: 1.9 }, "horse-dun": { way: "strike", from: 2.2, often: [2, 4], gap: 1.9 }, "horse-black": { way: "strike", from: 2.2, often: [2, 4], gap: 1.9 }, "horse-grey": { way: "strike", from: 2.2, often: [2, 4], gap: 1.9 }, zebra: { way: "strike", from: 2, often: [2, 4], gap: 1.7 },
   bear: { way: "strike", from: 1.3, often: [2, 3], gap: 0.98, hold: 2.4, up: 0.35 }, "bear-white": { way: "strike", from: 1.3, often: [2, 4], gap: 1.05, hold: 2.4, up: 0.35 }, "bear-white-cub": { way: "strike", from: 1.2, often: [3, 5], gap: 0.9, hold: 1.7, up: 0.3 },
   moose: { way: "lock", from: 3, often: [2, 3], gap: 2.2, walk: true }, yak: { way: "run", from: 7, often: [2, 3], gap: 2 }, rhino: { way: "run", from: 6, often: [2, 3], gap: 2.3 }, warthog: { way: "run", from: 5, often: [2, 4], gap: 1.15 }, hippo: { way: "run", from: 4, often: [2, 3], gap: 2 },
-  panda: { way: "strike", from: 1, often: [2, 4], gap: 0.95, hold: 2, up: 0.32 }, marmot: { way: "strike", from: 0.5, often: [3, 6], gap: 0.42, hold: 1.4, up: 0.12 }, "prairie-dog": { way: "strike", from: 0.4, often: [3, 5], gap: 0.32, hold: 1.2, up: 0.1 },
+  panda: { way: "strike", from: 1, often: [2, 4], gap: 0.95, hold: 2, up: 0.32 }, hare: { way: "strike", from: 0.4, often: [3, 6], gap: 0.36, hold: 1.1, up: 0.13 }, fox: { way: "strike", from: 0.5, often: [2, 3], gap: 0.6, hold: 0.8, up: 0.2 }, boar: { way: "run", from: 4, often: [2, 4], gap: 1.3 }, marmot: { way: "strike", from: 0.5, often: [3, 6], gap: 0.42, hold: 1.4, up: 0.12 }, "prairie-dog": { way: "strike", from: 0.4, often: [3, 5], gap: 0.32, hold: 1.2, up: 0.1 },
   giraffe: { way: "necks", from: 2.2, often: [4, 7], gap: 1.2 },
 };
 const FEMALE = /hind|ewe|calf|cow|hen/;
@@ -77,7 +77,7 @@ class Rivals extends Scene0 {
     const w = u - this.bout, T = 2.7, n = Math.floor(w / T), f = (w / T) % 1, who = n % 2 ? b : a, other = who === a ? b : a; who.swing = f < 0.42 ? -sm(0, 0.36, f) : f < 0.62 ? -1 + 2 * sm(0.42, 0.55, f) : 1 - sm(0.66, 0.95, f); other.swing = f > 0.52 && f < 0.8 ? -0.5 * Math.sin(((f - 0.52) / 0.28) * Math.PI) : 0; if (f > 0.55 && this.swings[0] !== n + 1) { this.swings[0] = n + 1; other.jolt(0.25); } if (n >= this.rounds) { a.swing = b.swing = 0; this.round = this.rounds; this.over(); }
   }
 }
-const kinds = Object.keys(HOW).filter((k) => !k.startsWith("horse") && !/panda|marmot|prairie|bear/.test(k));
+const kinds = Object.keys(HOW).filter((k) => !k.startsWith("horse") && !/panda|marmot|prairie|bear|hare|fox/.test(k));
 export const rivals: Scene = {
   name: "rivals", size: "middle", cast: [[["stag", 2, 2], ["hind", 3, 6]], ...kinds.filter((k) => k !== "stag").map((k): [string, number, number][] => [[k, 3, 7]]), [["horse-bay", 3, 6], ["horse-dun", 1, 3]]], room: 26, long: [20, 45], best: 12,
   needs: (p, g) => { let bad = 0; const h0 = g.height(p.x, p.z); for (let i = 0; i < 14; i++) { const a = i * 2.4, r = 14 * Math.sqrt((i + 0.5) / 14), x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r; if (g.deep(x, z) > 0.1 || !g.free(x, z, 1.5) || Math.abs(g.height(x, z) - h0) > 0.35 * r + 0.8) bad++; } return clamp(1 - bad / 3); },
