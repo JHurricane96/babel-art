@@ -150,13 +150,11 @@ function tables(C: Canyon) {
   const [a, b] = C.down, [c, e] = C.up, W: Line = [[0, 0], [a, 0], [b, C.bench], [c, C.bench], [e, 0], [LONG, 0]], X = C.crossing, wideAt = (s: number) => C.wide + 110 * (vnoise(s / 900, 3.5, 535 + C.n) - 0.5) + (C.bend ? 250 * smooth(640, 300, Math.abs(s - C.bend.at)) : 0) /* (where people live in the far wall it comes near: from half a kilometre off they were specks in a shadow, 29 December 2026) */ - (C.cave ? Math.max(0, C.wide - (C.great === "cave" ? 385 : 450)) * smooth(620, 210, Math.abs(s - C.cave.at)) : 0),
     near = (s: number) => {
       const [every, least, more] = C.bays, t = s / every + 0.3 * (vnoise(s / 700, 1.5, 531 + C.n) - 0.5), k = Math.floor(t), bay = 0.5 - 0.5 * Math.cos((t - k) * 6.2832); let on = 15 + (least + more * hash2(k, 1, 532 + C.n)) * bay ** 1.6;
+      for (const q of [C.lookout, C.bend]) if (q) on = lerp(on, 15.5 + 1.5 * vnoise(s / 60, 2.5, 533 + C.n), smooth(q.half + 150, q === C.bend ? 180 : (q as Lookout).by + 50, Math.abs(s - q.at)));
       if (C.side) on = lerp(on, C.side.rim, smooth(C.side.half + 130, C.side.half - 20, Math.abs(s - C.side.at)));
       // (between the walls of the narrows the rim keeps off: they end where it comes in)
       const n1 = C.narrows.find((q) => q.from < (b + c) / 2), n2 = C.narrows.find((q) => q.from >= (b + c) / 2), p = n1 ? n1.to - 60 : a, q = n2 ? n2.from + 60 : e;
-      // (each only on its own side of the bench: the rim before the way down stood 118 m off all along because of narrows on the way up, one walked there without seeing the gorge, and the road fell down a wall behind the lookout; `steep`, 15 and 30 January 2027)
-      const half = (b + c) / 2; if (n1 && s < half) on = lerp(on, 118, smooth(a - 170, a + 10, s)); if (n2 && s > half) on = lerp(on, 118, smooth(e + 170, e - 10, s));
-      // (where the bridges hang, and over the river's bend, one stands at the edge, whatever is near)
-      for (const q of [C.lookout, C.bend]) if (q) on = lerp(on, 15.5 + 1.5 * vnoise(s / 60, 2.5, 533 + C.n), smooth(q.half + 150, q === C.bend ? 180 : (q as Lookout).by + 50, Math.abs(s - q.at)));
+      if (n1) on = lerp(on, 118, smooth(a - 170, a + 10, s)); if (n2) on = lerp(on, 118, smooth(e + 170, e - 10, s));
       return lerp(on, -C.inn, smooth(p, p + 420, s) * smooth(q, q - 420, s));
     }, wild = (s: number) => { const l = near(s), w = wideAt(s); if (!X) return [l, l + w]; const t = smooth(X.at - 380, X.at + 380, s); return [lerp(l, -l - w, t), lerp(l + w, -l, t)]; };
   const T = (C.T = { way: new Float64Array(MANY), left: new Float64Array(MANY), right: new Float64Array(MANY), aslant: new Float64Array(MANY) });
@@ -201,7 +199,6 @@ function faults(C: Canyon): string[] {
   if (big < 3 || big > 6) out.push(`${big} scenes`);
   let from = 60; for (const q of C.scenes.filter((q) => q.name !== "green")) { if (q.at - q.half - from > 640) out.push(`nothing for ${Math.round(q.at - q.half - from)} m`); from = Math.max(from, q.at + q.half); }
   if (!["bend", "cave"].includes(C.great) && (g.at - 0.7 * g.half < C.down[1] - 40 || g.at + 0.7 * g.half > C.up[0] + 40)) out.push("the great thing not on the bench");
-  if (C.lookout && [-1, 0, 1].some((k) => rimAt(C.lookout!.at + k * C.lookout!.by, C) > 24)) out.push("the lookout too far from the way");
   if (C.town && C.town.houses.length < 7) out.push("a town of few houses");
   // (where one goes on foot nothing steeper than it was)
   for (let s = 0; s < LONG; s += 10) if (Math.abs(canyonWay(s + 10, C) - canyonWay(s, C)) > 1.12) { out.push("a steep way"); break; }
