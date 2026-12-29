@@ -8,7 +8,7 @@
 // --shared: another tab draws heavily, first before the job and then in the middle of it: it waits, begins, is held, and goes on once the other is gone. (With --timed it is not held, but marked.)
 // --parts: the jobs come in parts through the database (pack.mjs made them beside JOB.txt), and once the page is loaded no file can be read any more, its own neither.
 // --full: the storage is full till a job marked `clear` has gone, which is there from the beginning: what the job made is kept all the same, and the other goes while it is drawn.
-// --alone: a program in parts goes when it has been without a job for long (6 s here): one whose job never came and one whose job was deleted by hand; not one that is used, nor one there is no line about. A job that is marked
+// --alone: a program in parts goes when it has been without a job for long: one whose job never came (9 s here) and, sooner, one whose job was deleted by hand (2.5 s); not one that is used, nor one there is no line about. A job that is marked
 //   `clear` while it waits is not drawn, and goes.
 // Draws in software, so give it small jobs. The jobs' files, their words and pictures of the page go into OUTDIR.
 import { createServer } from "node:http";
@@ -35,9 +35,9 @@ const server = createServer(async (q, r) => {
   if (at === "/_up") { const c = []; for await (const x of q) c.push(x); const id = `made${blobs.size}`; blobs.set(id, { type: p.searchParams.get("type"), data: Buffer.concat(c) }); return r.end(id); }
   if (parts && loaded && !at.startsWith("/_up") && !at.startsWith("/_gone")) return refused.push(at), r.writeHead(404).end();
   if (at === "/_gone") { gone.push(p.searchParams.get("id")); return r.end(); }
-  if (at.startsWith("/_blob/") && args.includes("--shut") && Date.now() - began < 55000) return r.writeHead(404).end();
+  if (at.startsWith("/_blob/") && args.includes("--shut") && Date.now() - began < 80000) return r.writeHead(404).end();
   if (at.startsWith("/_blob/")) { const b = blobs.get(at.slice(7)); if (!b) return r.writeHead(404).end(); return r.setHeader("content-type", b.type).end(b.data); }
-  try { let d = readFileSync(join(HERE, at)); if (at === "/desk.js" && args.includes("--shared")) d = String(d).replace("LOOK = 20000, CALM = 10000", "LOOK = 1500, CALM = 1000"); if (at === "/desk.js" && args.includes("--alone")) { const t = String(d); d = t.replace("ALONE = 864e5, TIDY = 600000", "ALONE = 6000, TIDY = 1000"); if (d === t) throw new Error("ALONE is written otherwise now"); } if (at === "/index.html") d = String(d).replace("<head>", `<head><script>${claude}</script>`); r.setHeader("content-type", TYPES[extname(at)] ?? "text/plain").end(d); } catch { r.writeHead(404).end(); }
+  try { let d = readFileSync(join(HERE, at)); if (at === "/desk.js" && args.includes("--shared")) d = String(d).replace("LOOK = 20000, CALM = 10000", "LOOK = 1500, CALM = 1000"); if (at === "/desk.js" && args.includes("--alone")) { const t = String(d); d = t.replace("ALONE = 864e5, LEFT = 72e5, TIDY = 600000", "ALONE = 9000, LEFT = 2500, TIDY = 1000"); if (d === t) throw new Error("ALONE is written otherwise now"); } if (at === "/index.html") d = String(d).replace("<head>", `<head><script>${claude}</script>`); r.setHeader("content-type", TYPES[extname(at)] ?? "text/plain").end(d); } catch { r.writeHead(404).end(); }
 });
 await new Promise((f) => server.listen(0, "127.0.0.1", f));
 const { chromium } = createRequire(import.meta.url)("playwright"), browser = await chromium.launch({ channel: "chromium", args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] }), page = await browser.newPage({ viewport: { width: Number(opt("w", 1400)), height: Number(opt("h", 900)) } });
@@ -72,6 +72,7 @@ if (args.includes("--shut")) {
   await page.evaluate((own) => { own.forEach((d, i) => __docs.set(`code/own-${i}`, d)); __docs.set("jobs/in-parts", { title: "In parts", parts: own.length, packed: "own", minutes: 5, status: "waiting", at: "2027" }); }, own);
   await page.waitForTimeout(12000);
   console.log("meanwhile:", await page.evaluate(() => JSON.stringify([__docs.get("jobs/in-parts").status, __docs.get("jobs/0").status, __docs.get("desk/now").shut, document.getElementById("state").textContent])));
+  await page.waitForFunction(() => __docs.get("jobs/0").why || __docs.get("jobs/0").status !== "waiting", null, { timeout: 90000 }); console.log("it says why it waits:", await page.evaluate(() => __docs.get("jobs/0").why));
   await page.evaluate(() => __docs.set("jobs/lost", { title: "Its file is gone", code: "nowhere", minutes: 5, status: "waiting", at: "2027" }));
 }
 let shot = 0;
