@@ -796,19 +796,28 @@ const note = (what: string, ms = 0) => (noted++, notes.push({ frame: ticks, what
 
 /** Layings at work on their shadows; and the sun's own round of them, strip by strip over both grids, while it moves (-1: none under way). */
 let striping = 0,
+  /** Shadows of a laying that are worked out and wait to be shown: till then nothing else may be drawn where they lie. */
+  unshown = 0,
   sweeping = -1,
   swept = -1;
 function sweep() {
   if (swept === frames) return; // (nothing drawn since: a check is walking on)
   swept = frames;
   if (sweeping < 0) {
-    if (striping || laying[0] || laying[1] || light.turning || light.marched.angleTo(light.dir) < 0.0035) return;
+    // (while land is being laid too: it did wait for that, up to half a minute after one had come somewhere, and at 6x the sun may go a degree in three seconds: beside a cliff the shadow of long ago lay on a whole slope)
+    if (striping || unshown || light.turning || light.marched.angleTo(light.dir) < 0.0035) return;
     light.marched.copy(light.dir);
     sweeping = 0;
   }
   const gi = sweeping < STRIPS ? 1 : 0;
-  light.hillsOf(gi, null, sweeping % STRIPS, STRIPS, light.marched);
-  if (++sweeping % STRIPS === 0) light.hillsIn(gi, true);
+  // (some strips at once where the sun goes quickly: at 6x it may turn a degree in three seconds)
+  for (let k = Math.min(lite ? 2 : 4, Math.max(1, Math.ceil(light.marched.angleTo(light.dir) / (lite ? 0.02 : 0.006)))); k > 0; k--) {
+    light.hillsOf(gi, null, sweeping % STRIPS, STRIPS, light.marched);
+    if (++sweeping % STRIPS === 0) {
+      light.hillsIn(gi, true);
+      break;
+    }
+  }
   if (sweeping === 2 * STRIPS) sweeping = -1;
 }
 const STRIPS = 64,
@@ -841,21 +850,28 @@ async function lay(gi: 0 | 1, x: number, z: number) {
       ahead = 40 + going * 8;
     await Promise.all([shape(wood, wood.wanted(T, at, half(), ahead, true)), shape(low, low.wanted(U, at, half(), ahead, true))]);
   } else if (!gi) await Promise.all([grow(wood, T, make), grow(low, U, make)]);
-  await shaded(gi, () => grids.back(gi).tex, s, () => my !== trip);
-  // (what still comes in of the sun's own round is let come in; not for ever, as no time goes by while the walk stands still)
-  for (let k = 0; k < 500 && light.turning && my === trip; k++) await chore(() => {});
+  // (again, if the light was set anew before it could be shown: by a step on or back, which works out the shadows of what is drawn, in the same place)
+  for (let shown = false, stand: [Awaited<ReturnType<typeof sorted>>, Awaited<ReturnType<typeof sorted>>] | undefined; !shown; ) {
+    const sun = resets;
+    unshown++;
+    await shaded(gi, () => grids.back(gi).tex, s, () => my !== trip);
+    if (my !== trip) return;
+    if (!gi) stand = [await sorted(wood, T), await sorted(low, U)];
+    shown = await chore(() => {
+      unshown = Math.max(0, unshown - 1);
+      if (my !== trip || sun !== resets) return my !== trip;
+      grids.swap(gi, s);
+      lies[gi] = "whole";
+      if (!gi) laying0 = undefined;
+      light.hillsIn(gi, false);
+      if (stand) wood.plant(stand[0]), low.plant(stand[1]), (light.stale = true), grass.fresh();
+      grass.again();
+      floorTo = lowest(eye.x + origin.x, eye.z + origin.z, eye.yaw);
+      note(gi ? "middle" : "fine", performance.now() - t);
+      return true;
+    });
+  }
   if (my !== trip) return;
-  const stand = gi ? undefined : [await sorted(wood, T), await sorted(low, U)];
-  await chore(() => {
-    grids.swap(gi, s);
-    lies[gi] = "whole";
-    if (!gi) laying0 = undefined;
-    light.hillsIn(gi, false);
-    if (stand) wood.plant(stand[0]), low.plant(stand[1]), (light.stale = true), grass.fresh();
-    grass.again();
-    floorTo = lowest(eye.x + origin.x, eye.z + origin.z, eye.yaw);
-    note(gi ? "middle" : "fine", performance.now() - t);
-  });
   laying[gi] = false;
 }
 /** What was only sketched for the first picture is laid in full after it, where it lies, a band at a time, those we stand on and beside first: so whoever turns round soon finds the land there as it
@@ -948,14 +964,18 @@ async function complete(p: Spot, farToo: boolean) {
 async function shaded(gi: 0 | 1, tex: () => THREE.Texture[], s: GridSpec, over: () => boolean, then?: () => void) {
   while (sweeping >= 0 && !over()) await chore(() => ((swept = -1), sweep())); // (the sun's own round of them is finished first)
   striping++;
-  for (let k = 0, sun = resets; k < STRIPS && !over(); k++) {
+  let sun = resets;
+  for (let k = 0; k < STRIPS && !over(); k++) {
     if (sun !== resets) (sun = resets), (k = 0);
     // (for where the sun stood when those now shown were worked out, and not for where it is: they change over at once, and whole slopes in a grazing light went from shadow to sun with it: the tester, 2026-12-29. To where it is by then the sun's own round takes them, which comes in slowly)
     await chore(() => light.hillsOf(gi, { tex: tex(), at: grids.at(s) }, k, STRIPS, light.marched));
   }
+  // (what still comes in of the sun's own round is let come in: it would else be cut short, at once. Not for ever, as no time goes by while the walk stands still)
+  for (let k = 0; k < 500 && light.turning && !over(); k++) await chore(() => {});
   if (over()) return;
+  // (a step on or back has worked them all out itself meanwhile)
+  if (then) await chore(() => sun === resets && then());
   striping--;
-  if (then) await chore(then);
 }
 /** All lanes of the day that lie on a grid: the road, those from its places to it, and the one we came by. */
 const lanesIn = (s: GridSpec) => lanes(road1!, s.x0, s.z0, s.cell * s.n, astray && [astray]);
@@ -1217,7 +1237,7 @@ function atThem(p: { x: number; z: number }, [x, z]: number[], want: number) {
 function holding(x: number, y: number, z: number, want: number, tip: number, most: number, /** Which way the way goes. */ ahead: number) {
   const mid = party.mid(), [mx, mz] = onWay(mid), d = Math.max(4, Math.hypot(mx - x, mz - z)), low = Math.atan2(under(mid)(mx, mz) + 1.2 - y, d), az = Math.atan2(mx - x, mz - z), k = escort.beside, [lx, ly, lz] = escort.aim(onWay, mid, (s) => under(s)(...onWay(s))), look = Math.atan2(lx - x, lz - z), tilt = Math.atan2(ly - y, Math.max(3, Math.hypot(lx - x, lz - z))),
     back = d < 40 ? within(az, want, most, ahead) : want;
-  return { yaw: back + turn(look - back) * k, pitch: (d < 40 ? Math.min(tip, low + 0.26) : tip) * (1 - k) + /* (never so high that they are cut off below: on a hillside at a viewpoint it stands 4 m over them) */ Math.max(-0.5, Math.min(tilt, low + 0.24)) * k, k };
+  return { yaw: back + turn(look - back) * k, pitch: (d < 40 ? /* (nor so far down that they are cut off above: at a rest in the gorge, 23 degrees down for 11 s, 20270103, 16.08 km; the tester) */ Math.max(low - 0.07, Math.min(tip, low + 0.26)) : tip) * (1 - k) + /* (never so high that they are cut off below: on a hillside at a viewpoint it stands 4 m over them) */ Math.max(-0.5, Math.min(tilt, low + 0.24)) * k, k };
 }
 const lookout = (m: number) => opensTo(...onWay(alongOf(stones, m)));
 /** The land along the road, for the camera that goes with the three: as it really lies, for it looks further ahead than the fine land is made. */
@@ -1327,7 +1347,7 @@ async function travel(p: Spot, i: number): Promise<boolean> {
   chores = [];
   laying[0] = laying[1] = finding = false;
   laying0 = undefined;
-  striping = 0;
+  striping = unshown = 0;
   sweeping = -1;
   along = going = past = 0;
   way = [[p.x, p.z]];
@@ -1774,9 +1794,11 @@ function about(): Here {
   return { now: time, x, z, yaw: eye.yaw, going, way: walkOn ? Math.atan2(ax - x, az - z) : eye.yaw, biome: Math.max(0, named), hour: moment.hour, origin, up: rise.now, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), crowns: wood.crowns, open: bare, on: walkOn ? (d) => onWay(along + d) : undefined };
 }
 /** And the herds. */
+/** The three at a metre of the road stand on a bridge, or all but: there they do not stop. */
+const bridged = (m: number) => !!road1?.decks?.some((q) => m > q.from - 12 && m < q.to + 6);
 /** How long we shall take from one metre of the way to another (s), as steep and winding as it is. */
 const takes = (from: number, to: number) => { let t = 0.8 * Math.max(0, 1 - going / (WALK * pace)); for (let s = from; s < to; s += 6) t += Math.min(6, to - s) / Math.max(0.2, stridden(s + 3, WALK * pace)); return t; };
-const walker = () => ({ now: time, x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw, along, long: way.length > 1 ? wayEnd() : 0, at: onWay, raw: rawWay, going, want: walkOn ? WALK * pace : 0, would: WALK * pace, takes, half: half(), mark: (s: number) => markOf(stones, s), of: (m: number) => alongOf(stones, m) });
+const walker = () => ({ now: time, x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw, along, long: way.length > 1 ? wayEnd() : 0, at: onWay, raw: rawWay, going, want: walkOn ? WALK * pace : 0, would: WALK * pace, takes, /* (whether the three will stop to look when we are there; they are some way before us) */ stays: (m: number) => !squall.shown && !bridged(m + 20), half: half(), mark: (s: number) => markOf(stones, s), of: (m: number) => alongOf(stones, m) });
 /** One step of everything but the drawing. */
 function advance(dt: number) {
   ticks++;
@@ -1828,7 +1850,7 @@ function advance(dt: number) {
     if (c) c();
     // (after the first picture of a place there is much to be done: a seventh of each frame is for that)
     while (completing && patient && performance.now() - t < Math.min(250, Math.max(3, 0.14 * pulse)) && (chores.length || arrived.length)) (chores.shift() ?? arrived.shift())!();
-    if (sweeping >= 0 || !c) sweep();
+    if (sweeping >= 0 || !c || light.marched.angleTo(light.dir) > 0.02) sweep();
   }
   if (way.length > 1 && !finding && !leaving && wayEnd() - along < 6000 && road1!.to < Math.min(dayEnd(), dayLong + 5000) - 1) void find().catch(fail);
   // (nothing to do for a second, and we stand and look: the next place, then)
@@ -1900,7 +1922,7 @@ function walk(dt: number) {
   // (at a viewpoint all stop and look out; not in a storm, and not at the very end)
   // (what is played beside the way comes before all else: wild/stage.ts; for the great of it they stop, too)
   const calm = !!(them && road1 && lean.on && !squall.shown), look1 = lean.on && !vistas.here ? herds.stage.look(walker(), yaw) : undefined, scene = look1 && !watch.over(look1.id) ? look1 : undefined, m0 = marked(party.mid()),
-    watched = watch.step(time, going, calm ? scene : undefined, !road1?.decks?.some((q) => m0 > q.from - 12 && m0 < q.to + 6)), stop = calm && !watched && (!!vistas.here || !herds.stage.comes(walker(), 330)) && vistas.step(dt, eyes.now, m0, going), vista = stop ? vistas.here : undefined;
+    watched = watch.step(time, going, calm ? scene : undefined, !bridged(m0)), stop = calm && !watched && (!!vistas.here || !herds.stage.comes(walker(), 330)) && vistas.step(dt, eyes.now, m0, going), vista = stop ? vistas.here : undefined;
   if (watched) vistas.rested(m0);
   if (vista) { const [x, z] = pointAt(road1!.way, road1!.at, vista.m), [x1, z1] = pointAt(road1!.way, road1!.at, vista.m + 8), l = Math.hypot(x1 - x, z1 - z) || 1, k = vista.side * 300; party.look = { x: x + ((z1 - z) / l) * k + ((x1 - x) / l) * 170, z: z - ((x1 - x) / l) * k + ((z1 - z) / l) * 170 }; } else party.look = watched && scene ? { x: scene.x, z: scene.z } : watched ? party.look : undefined;
   resting = stop || watched;
@@ -1937,7 +1959,7 @@ function walk(dt: number) {
     aside1.step(dt, eyes.now, eyes.at?.s?.id, eyes.at?.s?.worth, !!show);
     const most = aside1.most, to = holding(me.x + shot.x, cam.position.y, me.z + shot.z, at ? yaw + Math.max(-most, Math.min(most, turn(at.yaw - yaw))) : yaw + turn(up1.az - yaw) * out, at?.pitch ?? tip, Math.max(most, 0.36), yaw);
     // (the three and what is played, both; the look comes some two seconds behind what it follows, so that at 6x a scene slid out of a phone's narrow picture: it goes by where we shall be a little later)
-    if (show) { const [mx, mz] = onWay(party.mid()), k = aside1.wide * (1 - escort.beside), [q0, r0] = onWay(along), [q1, r1] = onWay(along + 1.3 * going), sx = show.x - me.x - shot.x, sz = show.z - me.z - shot.z, near = smooth(6, 20, Math.hypot(sx, sz)); to.yaw += turn(both(Math.atan2(mx - me.x - shot.x, mz - me.z - shot.z), Math.atan2(sx - (q1 - q0) * near, sz - (r1 - r0) * near), half(), /* (a phone held upright shows either the one or the other) */ !watched && half() > 0.45) - to.yaw) * k; }
+    if (show) { const [mx, mz] = onWay(party.mid()), k = aside1.wide * (1 - escort.beside), [q0, r0] = onWay(along), [q1, r1] = onWay(along + 1.3 * going), sx = show.x - me.x - shot.x, sz = show.z - me.z - shot.z, near = smooth(6, 20, Math.hypot(sx, sz)); to.yaw += turn(both(Math.atan2(mx - me.x - shot.x, mz - me.z - shot.z), Math.atan2(sx - (q1 - q0) * near, sz - (r1 - r0) * near), half(), /* (a phone held upright shows either the one or the other) */ !watched && half() > 0.45) - to.yaw) * k; /* (never so far down that they are cut off above: a peacock 13 m off, 32 degrees down, 20261229, 18.58 km) */ to.pitch = Math.max(to.pitch, Math.atan2(under(party.mid())(mx, mz) + 1.2 - cam.position.y, Math.max(4, Math.hypot(mx - me.x - shot.x, mz - me.z - shot.z))) - 0.07); }
     gaze.step(dt, to.yaw, to.pitch, GAZE[0], () => 0, 0.22 + (vista ? 0.14 : watched ? /* (a herd at a gallop was at the picture's edge three seconds after its best moment) */ 0.3 : 0.22 * to.k * smooth(2, 7, going)));
   } else if (on && !show) gaze.step(dt, yaw + on.off, tip - on.down, GAZE[0], () => 0);
   else if (at) {
