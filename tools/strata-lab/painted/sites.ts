@@ -316,7 +316,11 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
       if (g.dry && g.hi - g.lo < 0.5 && clearOfWay(lane, x, z, 2.2) && free(x, z, 0.4)) folk.push({ kind: q.kind, x, z, fx, fz }), taken.push([x, z, 0.4]);
     }
     for (const q of o.m.flocks ?? []) { const [x, z] = o.at(q.u, q.v), g = under(x, z, 3); if (g.dry && g.hi - g.lo < 1.8 && clearOfWay(lane, x, z, 5)) flocks.push({ group: q.group, x, z, ux: 1, uz: 0, along: q.room, across: q.room }); }
-    if (o.w.glade) { const l = Math.hypot(mx - o.x, mz - o.z); for (let d = o.m.r; d < l - 3; d += 7) taken.push([o.x + ((mx - o.x) * d) / l, o.z + ((mz - o.z) * d) / l, 6 + (6 * d) / l]); }
+    // (what faces the water is seen from ahead, and by the time one is nearest one has its back: the gap is where the way sees its front, 90 and 50 m before or after)
+    if (o.w.glade) {
+      const front = ([x, z]: [number, number]) => ((x - o.x) * Math.sin(o.az) + (z - o.z) * Math.cos(o.az)) / Math.hypot(x - o.x, z - o.z), mid = way.length >> 1, ends = o.w.lie === "shore" ? [[0, mid - 8], [way.length - 1, mid + 8]].map((q) => q.map((i) => way[Math.max(0, Math.min(way.length - 1, i))])).sort((p, q) => front(q[0]) - front(p[0]))[0].filter((q) => front(q) > 0.25) : [];
+      for (const [x, z] of ends.length ? ends : [way[mid]]) { const l = Math.hypot(x - o.x, z - o.z); for (let d = o.m.r; d < l - 3; d += 7) taken.push([o.x + ((x - o.x) * d) / l, o.z + ((z - o.z) * d) / l, 6 + (6 * d) / l]); }
+    }
   } else if (kind === "mark") {
     const l = marksOf(of!);
     if (!l?.length) return undefined;
