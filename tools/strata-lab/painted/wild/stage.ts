@@ -49,6 +49,8 @@ export interface Show {
   missed?: boolean;
   /** They live and move: only from near enough to be seen at it (`WAKE`), or once it has begun. Till then they stand as they are, some three points high. */
   awake?: boolean;
+  /** Where to look: `about`, followed softly. */
+  eye?: { x: number; z: number; vx: number; vz: number };
   /** The herds have let them go. */
   over?: boolean;
 }
@@ -57,6 +59,8 @@ export interface Show {
 export interface Sight { id: string; scene: string; size: Planned["size"]; x: number; y: number; z: number; worth: number; stop: boolean; view: number; begun?: number; best: number; ends: number; /** From its beginning to its best (s). */ lead: number }
 const turned = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
+/** The scenes call them by the names they had before the artist made them anew (builds.ts knows both). */
+export const PLAYED: Record<string, string> = { "red-fox": "fox", "brown-hare": "hare", "wild-boar": "boar", "wild-piglet": "piglet" }, played = (k: string) => PLAYED[k] ?? k;
 /** Bodies somebody changes into while a scene plays. */
 const WEARS: Record<string, string[]> = { peacock: ["peacock-dance"] };
 export class Stage {
@@ -87,7 +91,7 @@ export class Stage {
     return this.whose.get(p);
   }
   /** `sure`: it stands where it is to stand; else the best place about there is looked for as we come. */
-  plan(l: Planned[], sure = false) { const own = l.map((p) => ({ ...p, cast: p.cast.filter(([, n]) => n > 0).map(([k, n]): [string, number] => [k.replace(/-lying$/, ""), n]) })); if (sure) for (const p of own) this.placed.add(p); this.planned = [...this.planned, ...own].sort((a, b) => a.s - b.s); }
+  plan(l: Planned[], sure = false) { const own = l.map((p) => ({ ...p, cast: p.cast.filter(([, n]) => n > 0).map(([k, n]): [string, number] => [played(k.replace(/-lying$/, "")), n]) })); if (sure) for (const p of own) this.placed.add(p); this.planned = [...this.planned, ...own].sort((a, b) => a.s - b.s); }
   private placed = new WeakSet<Planned>();
   get all(): readonly Planned[] { return this.planned; }
   /** We are somewhere else: whoever stood there is gone, and may stand there again. */
@@ -127,9 +131,17 @@ export class Stage {
       const of = this.fitted(p, scene);
       if (scene.needs(of, this.house.place) <= 0) { this.had.set(p, w.now); continue; }
       this.had.set(p, 1e9);
-      const o: Show = { p: of, scene, play: scene.make(of, this.house.place, w.now), id: `scene:${p.scene}:${Math.round(p.s)}`, since: w.now, stood: 0 };
+      let play: Played;
+      // (a scene that cannot be made with these: then without it, and the walk goes on)
+      try { play = scene.make(of, this.house.place, w.now); } catch (e) { console.warn(`${p.scene} at ${Math.round(p.s)} m:`, e); continue; }
+      const o: Show = { p: of, scene, play, id: `scene:${p.scene}:${Math.round(p.s)}`, since: w.now, stood: 0 };
       this.on.push(o), this.house.bring(o, Math.hypot(p.x - w.x, p.z - w.z) > 40);
       break; // (one a step)
+    }
+    // (where to look, `about`: it leaps from the whole herd to the one that is run down; the eye goes over)
+    for (const o of this.on) {
+      const a = o.play.about?.() ?? o.play.home, e = (o.eye ??= { x: a.x, z: a.z, vx: 0, vz: 0 }), t = Math.min(dt, 0.1), W = 2.4;
+      for (const [q, vq] of [["x", "vx"], ["z", "vz"]] as const) { const to = e[q] + e[vq] * t, far = clamp(a[q] - to, -14, 14); (e[q] = to + far * Math.min(1, 2 * W * t)), (e[vq] += far * W * W * t); }
     }
     for (const o of this.on) if (!o.awake) o.awake = o.begun !== undefined || Math.hypot(o.p.x - w.x, o.p.z - w.z) < WAKE + o.scene.room;
     // -- whether it is time
@@ -166,7 +178,7 @@ export class Stage {
   sights(w: Goer): Sight[] {
     const v = Math.max(0.3, w.going, w.want ?? 0);
     return this.on.filter((o) => !o.over && !o.missed && (o.begun !== undefined || v < FASTEST) && o.play.done(w.now) < 1).map((o): Sight => {
-      const { on } = this.view(o.p, w), { home } = o.play, begun = o.begun, best = begun !== undefined ? begun + o.scene.best : w.now + Math.max(o.scene.best, (on - w.along) / v);
+      const { on } = this.view(o.p, w), home = o.eye ?? o.play.home, begun = o.begun, best = begun !== undefined ? begun + o.scene.best : w.now + Math.max(o.scene.best, (on - w.along) / v);
       return { id: o.id, scene: o.scene.name, lead: o.scene.best, size: o.scene.size, x: home.x, y: this.house.place.height(home.x, home.z), z: home.z, worth: o.p.worth, stop: !!o.p.stop, view: on, begun, best, ends: best - o.scene.best + (o.scene.long[0] + o.scene.long[1]) / 2 };
     }).sort((a, b) => a.best - b.best);
   }
@@ -176,18 +188,19 @@ export class Stage {
     const { place, sees } = this.house, great = scene.size === "great", m = w.mark ?? ((q: number) => q), least = Math.max(12, scene.near ?? 0), R = (i: number) => { const v = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
     let best: Planned | undefined, most = 0;
     for (let k = 0; k < 90; k++, yield) {
-      const s = clamp(s0 + (R(k) - 0.5) * (was ? 160 : 120), w.along + 30, w.long - 30), side = was && R(k + 100) < 0.8 ? was.side : R(k + 100) < 0.5 ? -1 : 1, off = least + 26 * R(k + 200) ** 1.5 + (great ? 9 : 0), [x0, z0] = w.at(s - 2), [x1, z1] = w.at(s + 2), l = Math.hypot(x1 - x0, z1 - z0) || 1, x = (x0 + x1) / 2 + ((z1 - z0) / l) * off * side, z = (z0 + z1) / 2 - ((x1 - x0) / l) * off * side,
+      const s = clamp(s0 + (R(k) - 0.5) * (was ? 160 : 120), w.along + 30, w.long - 30), side = was && R(k + 100) < 0.8 ? was.side : R(k + 100) < 0.5 ? -1 : 1, off = least + 26 * R(k + 200) ** 1.5 + (great ? 9 : 0), goes = scene.goes ?? 0, [x0, z0] = w.at(s - 2 - goes), [x1, z1] = w.at(s + 2), l = Math.hypot(x1 - x0, z1 - z0) || 1, [xm, zm] = goes ? [x0, z0] : [(x0 + x1) / 2, (z0 + z1) / 2], x = xm + ((z1 - z0) / l) * off * side, z = zm - ((x1 - x0) / l) * off * side,
         [vx, vz] = w.at(Math.max(0, s - clamp(this.back(scene) * off, 16, 90))),
         // (turned so that it is seen from the side it asks to be seen from)
-        face = Math.atan2(vx - x, vz - z) - (scene.from ?? 6.283 * R(k + 300)) + 0.4 * (R(k + 400) - 0.5),
-        eyes = [110, 80, 55, 35, 18].map((b) => w.at(Math.max(0, s - b))), see = eyes.filter(([a, b]) => sees(a, b, x, z)).length / eyes.length;
+        face = goes ? Math.atan2(x1 - x0, z1 - z0) + 0.3 * (R(k + 400) - 0.5) : Math.atan2(vx - x, vz - z) - (scene.from ?? 6.283 * R(k + 300)) + 0.4 * (R(k + 400) - 0.5),
+        tx = x + Math.sin(face) * goes, tz = z + Math.cos(face) * goes,
+        eyes = [110, 80, 55, 35, 18].map((b) => w.at(Math.max(0, s - b))), see = eyes.filter(([a, b]) => sees(a, b, tx, tz) && (!goes || sees(a, b, x, z))).length / eyes.length;
       if (see < 0.6 || this.holds(x, z, 60, was)) continue;
       const casts = scene.cast.filter((c) => c.every(([q]) => this.house.lives(q, x, z))), who = casts.length ? casts : scene.cast,
         cast = was?.cast ?? who[Math.floor(R(1) * who.length)].map(([kind, a, b], i): [string, number] => [kind, a + Math.floor((b - a + 0.99) * R(i + 7))]).filter(([, n]) => n > 0),
         p: Planned = { ends: "", worth: 0.7, seed: seed % 100003, ...was, scene: scene.name, size: scene.size, s: m(s), x, z, face, side: side as 1 | -1, cast, seen: [m(Math.max(0, s - (see > 0.9 ? 130 : 70))), m(Math.min(w.long, s + 20))] },
         fine = scene.needs(p, place) * see * (1.25 - Math.abs(off - (great ? 27 : 16)) / 60);
       // (trees between us and it, on the last of the way there: they hide more than the land does)
-      const v = fine > most ? fine * [eyes[1], eyes[2], eyes[3]].reduce((a, [q, r]) => a + this.house.open(q, r, x, z) ** 3 / 3, 0) : 0;
+      const v = fine > most ? fine * [eyes[1], eyes[2], eyes[3]].reduce((a, [q, r]) => a + this.house.open(q, r, tx, tz) ** 3 / 3, 0) : 0;
       if (v > most) (most = v), (best = p);
     }
     return best;
@@ -226,5 +239,5 @@ export const drawn = (s: Scene, kind: string) => (s.clips ? kind : `${kind}+`);
 /** Those of one kind out of a scene, as the herds have them. */
 export function part(o: Show, kind: string): { animals: Actor[]; home: { x: number; z: number }; live(now: number): void } {
   const animals = o.play.animals.filter((a) => a.kind === kind), home = { x: o.p.x, z: o.p.z };
-  return { animals, home, live(now) { if (o.awake) o.play.live(now); if (animals.length) (home.x = animals.reduce((m, a) => m + a.end.x, 0) / animals.length), (home.z = animals.reduce((m, a) => m + a.end.z, 0) / animals.length); } };
+  return { animals, home, live(now) { /* (who has not taken a step yet may not know where they stand, `end`) */ if (!o.awake) return; o.play.live(now); if (animals.length) (home.x = animals.reduce((m, a) => m + a.end.x, 0) / animals.length), (home.z = animals.reduce((m, a) => m + a.end.z, 0) / animals.length); } };
 }
