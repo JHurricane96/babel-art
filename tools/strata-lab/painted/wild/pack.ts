@@ -29,7 +29,7 @@ export abstract class Scene0 implements Played {
   private part() { const B = this.bodies; for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) { const a = B[i], b = B[j]; if (a.passes === b || b.passes === a) continue; const A = a.mid, C = b.mid, dx = C.x - A.x, dz = C.z - A.z; if (dx * dx + dz * dz > 25) continue;
     // (each a line from hips to shoulders with some breadth: where the two lines are nearest)
     let best = 1e9, nx = 0, nz = 0; const sa = Math.sin(a.lie), ca = Math.cos(a.lie), sb = Math.sin(b.lie), cb = Math.cos(b.lie), la = a.long * 0.62, lb = b.long * 0.62; for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) { const x = dx + sb * lb * v - sa * la * u, z = dz + cb * lb * v - ca * la * u, d = x * x + z * z; if (d < best) (best = d), (nx = x), (nz = z); }
-    const d = Math.sqrt(best) || 0.01, over = a.wide + b.wide - d; if (over <= 0) continue; const k = Math.min(0.055, over * 0.3) / d, m = a.heavy + b.heavy, wa = b.down ? 1 : a.down ? 0 : b.heavy / m; a.shove(-nx * k * wa, -nz * k * wa); b.shove(nx * k * (1 - wa), nz * k * (1 - wa)); } }
+    const d = Math.sqrt(best) || 0.01, over = a.wide + b.wide - d; if (over <= 0) continue; const k = Math.min(0.055 + 0.25 * Math.max(0, over - 0.25), over * 0.3) / d, m = a.heavy + b.heavy, wa = b.down ? 1 : a.down ? 0 : b.heavy / m; a.shove(-nx * k * wa, -nz * k * wa); b.shove(nx * k * (1 - wa), nz * k * (1 - wa)); } }
   /** They go together: each as it wants, held to its neighbours and off them, and inside the room there is. */
   protected flock(H: Body[], mind: (b: Body, i: number) => Mind, room: number) {
     const V = H.map((b) => { const m = b.mid; return { x: m.x, z: m.z, vx: Math.sin(b.yaw) * b.v, vz: Math.cos(b.yaw) * b.v }; });
