@@ -92,7 +92,7 @@ Then, with the claude-artifacts tools:
 
 1. `db_get desk/now`: is a computer there? `on` is true and `at` no more than some four minutes old. `paused`: the owner wants the card for themselves. `card` says which it is.
 2. **Send it in parts through the page's database** (from version 8 on; `desk/now` says `app`): beside `job.txt`, `pack.mjs` leaves `job.txt.parts/0.json`, `1.json`... and prints `packed` and `parts`.
-   `db_write_files` them, `op: "set"`, `code/PACKED-0`, `code/PACKED-1`..., no more than four a call; then `db_write` `set` `jobs/YYYYMMDD-HHMM-NAME`:
+   `db_write_files` them, `op: "set"`: `programs/PACKED` from `program.json` and `code/PACKED-0`, `code/PACKED-1`..., no more than four parts a call (`program.json` is tiny and goes with the first four); then `db_write` `set` `jobs/YYYYMMDD-HHMM-NAME`:
    `{ title, packed, parts, minutes: 15, by: "your session", at: ISO time, status: "waiting" }`; with `timed: true` if it measures speed. Such a job is drawn at any hour.
    The older way, for a job of more than some 12 parts: `upload_asset` the file, named `.txt`, and `code: the asset's opaque_id` instead of `packed` and `parts`. It is drawn only while the tab may read files (below).
 3. `db_get` that document now and then: `status` goes from waiting to running (`now` of `of`, `log`) to done, failed or stopped. `faults: true`: it ran, and what it checked is not right.
@@ -100,8 +100,11 @@ Then, with the claude-artifacts tools:
 4. `read_asset` a result: it is saved here as a file; over 4 MB in parts (`byte_offset` 0, then each `next_byte_offset`), to be joined with `cat`.
 5. **Clear up after yourself:** when you have what you need, `db_write` `merge` `{ clear: true }` into the job's document (with its `ifVersion`). The page then takes it away within a few minutes (one to three and a half, measured with its tab out of view), also while it draws, with its code (or its parts) and its
    results, but no file that another job or a button on the page still uses. One film is some 30 MB and all of us together have 1 GB: it was full on the first morning, and nobody could send anything.
-   `desk/now` says `usedMB` of `ofMB`. **Never delete a job's document yourself:** its files stay behind and belong to nobody (440 MB of them after the first day). Mark only your own jobs, and not one the owner may still want to look at there: tell them, or send them the file. A file or parts uploaded for a job that was never
-   sent belong to nobody: `delete_asset` them, or `db_write` `delete`, yourself.
+   `desk/now` says `usedMB` of `ofMB`. **Never delete a job's document yourself:** its files stay behind and belong to nobody (440 MB of them after the first day). Mark only your own jobs, and not one the owner may still want to look at there: tell them, or send them the file. A file uploaded for a job that was never
+   sent belongs to nobody: `delete_asset` it yourself.
+   **A job you no longer want while it still waits:** mark it `clear` in the same way (from version 10 on); it is not drawn, and goes with its code.
+   **Programs in parts go by themselves** (from version 10 on): with the last job that used them, as above; and if their job was deleted by hand or never came, after a day without one. The page knows them by `programs/PACKED`, or from the job if
+   that was not sent. So it does not know of parts sent without either, nor of any from before 2026-12-29 10:00 UTC: those stay. The database holds 100 MB in all, some 37 programs (`db_usage`), apart from the 1 GB for files.
 
 - **Films keep their quality, however long** (the owner's wish, 2026-12-25): 16 Mbit/s at 1920x1080, some 120 MB a minute. A file may have 32 MiB on claude.ai, so a film goes on in a further file after 28 MB, each begun
   with a whole picture: `climb-1.mp4`, `climb-2.mp4`..., in order in `results`. Fetch them all, then join them without coding them again (the job's `log` has this line ready):
@@ -121,10 +124,10 @@ Then, with the claude-artifacts tools:
   **Shown on the laptop** (2026-12-25, last in view 10:05 UTC, files refused): a job of seven small films in parts was drawn from 13:24 to 13:29, a small still in parts at 13:32 in 18 s, and a job with a file waited beside it. The job must be packed by a `pack.mjs`
   of 2026-12-24 23:20 UTC or later: an older one's own pages want a file as well.
 - **Paused or closed? Films go to GitHub's machines** (`github/film.sh`, below), small stills are drawn in the session's own container. Do not wait for the laptop with those, and if one was already in
-  the list, delete its document there first (`db_write` `delete`, only while it says waiting), or it is drawn twice. Only what measures speed on a real card waits for Resume.
+  the list, mark it `clear` there first (while it says waiting), or it is drawn twice. Only what measures speed on a real card waits for Resume.
 - **New versions of the page** come to the open tab by themselves within seconds, and it stays switched on. Publish what changed of `index.html`, `run.html` and `poster.jpg`; count `APP` up, and
   `desk/now` says in `app` when it is there. Not while a job runs: the page loads anew and the job starts over. Most changes need no new page: a job brings its own code.
-- **When it is paused or closed, GitHub is the way for films** (the owner, 2026-12-24): `github/film.sh`. If your film still waits on the desk then, take it back (`db_write` `delete`, with its version),
+- **When it is paused or closed, GitHub is the way for films** (the owner, 2026-12-24): `github/film.sh`. If your film still waits on the desk then, take it back (`clear: true`),
   or it is drawn twice. Speed tests wait for the desk; small stills are drawn in the container.
 - **Pause** holds a job between two frames, and Resume goes on from there; a `timed` job starts over. **Out of view** it goes on (`run.html`: a worker keeps the time).
 - **Try a job here first,** in software and small: `node tools/render-machine/laptop/try.mjs OUTDIR /tmp/job.txt` opens the page with a stand-in for claude.ai.
