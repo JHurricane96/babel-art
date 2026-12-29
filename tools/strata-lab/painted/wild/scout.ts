@@ -84,7 +84,8 @@ export function scout(R: Range, H: Hours, life: Lived, seed: number, more: { bus
     if (!best) return undefined;
     // (across the picture rather than toward us or away: of the way it went and the way back, that which goes more across, turned a little where neither does)
     const view = Math.atan2(best.x - R.at(best.seen[0])[0], best.z - R.at(best.seen[0])[1]), across = Math.sin(m.face - view);
-    best.face = Math.round((Math.abs(across) > 0.45 ? m.face : view + (across < 0 ? -1 : 1) * (1.2 + 0.6 * r())) * 100) / 100;
+    const f = Math.abs(across) > 0.45 ? m.face : view + (across < 0 ? -1 : 1) * (1.2 + 0.6 * r());
+    best.face = Math.round(Math.atan2(Math.sin(f), Math.cos(f)) * 100) / 100;
     best.worth = OF[m.size].worth * (DEAR[m.what] ?? 1) * most;
     return best;
   };
@@ -126,14 +127,14 @@ export function scout(R: Range, H: Hours, life: Lived, seed: number, more: { bus
   const by = () => planned.sort((a, b) => a.s - b.s);
   by();
   // (the same stretch is never asked twice: `mid` only goes on)
-  const LONG = 500 / busy, small = DOES.filter((D) => D.size === "small" && D.rain !== true && (more.bodies || !D.awaits));
+  const LONG = 500 / busy, small = DOES.filter((D) => D.size === "small" && D.rain !== true && !D.with);
   for (let mid = 230 / busy; mid < end - 150; mid += 110 / busy) {
     let before = 0, next = end;
     for (const p of planned) p.s <= mid ? (before = p.s) : p.s < next && (next = p.s);
     if (next - before < LONG || mid - before < 250 / busy || next - mid < 200 / busy) continue;
     const [x, z] = R.at(mid), h = H.hour(mid);
     // (whoever is within some 900 m at that hour, by the day's own book)
-    const who = life.groups.map((g) => { let k = 0; while (k < g.track.length - 1 && g.track[k + 1].hour < h) k++; const q = g.track[k]; return { g, d: Math.hypot(q.x - x, q.z - z) }; }).filter((q) => q.d < 900 && (more.bodies || !WAYS[kindOfName(q.g.of[0][0])].awaits)).sort((a, b) => a.d - b.d).slice(0, 5);
+    const who = life.groups.map((g) => { let k = 0; while (k < g.track.length - 1 && g.track[k + 1].hour < h) k++; const q = g.track[k]; return { g, d: Math.hypot(q.x - x, q.z - z) }; }).filter((q) => q.d < 900).sort((a, b) => a.d - b.d).slice(0, 5);
     let left = 6;
     for (const { g } of who) {
       const kind = kindOfName(g.of[0][0]), n = g.of.reduce((a, q) => a + q[1], 0), l = small.filter((D) => D.of.includes(kind) && (D.least ?? 1) <= n).map((D) => [D, (seen.get(D.what) ?? 0) * (0.5 + r()) + r()] as const).sort((a, b) => a[1] - b[1]);
