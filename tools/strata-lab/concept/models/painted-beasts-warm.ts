@@ -80,9 +80,9 @@ const MONKEY: Build = {
       const t = (i - 0.5) / n,
         a = lerp(lerp(118, 74, smooth(0, 0.35, t)) + 175 * smooth(0.25, 1, t), 158 + 40 * Math.sin(4 * t), run) * DEG,
         q = pts[i - 1];
-      pts.push([q[0] + (Math.cos(a) * long) / n, q[1] + (Math.sin(a) * long) / n, q[2] + (side * 2.4 * t * long) / n]);
+      pts.push([q[0] + (Math.cos(a) * long) / n, Math.max(0.025, q[1] + (Math.sin(a) * long) / n), q[2] + (side * 2.4 * t * long) / n]);
     }
     k.rod(pts, pts.map((_, i) => 0.0185 * (i > n - 2 ? 1.15 : 1) * (i === n ? 0.4 : 1)), (i) => mix(MK.back, MK.pale, smooth(0.8, 1, i / n)), 0.2, [4, 5, 7][k.detail]);
   },
 };
-export const WARM_BEASTS: Record<string, Build> = { crocodile: CROC, monkey: MONKEY };
+export const WARM_BEASTS: Record<string, Build> = { crocodile: CROC, monkey: MONKEY, "monkey-sitting": { ...MONKEY, sits: 0.27 } };
