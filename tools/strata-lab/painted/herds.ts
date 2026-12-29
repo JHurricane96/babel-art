@@ -62,6 +62,8 @@ export interface Ground {
   crowns: (x: number, z: number, r: number) => number;
   /** The same of what stands low: rocks, bushes, reeds. */
   low: (x: number, z: number, r: number) => number;
+  /** How high the top of what is built there is (works.ts). */
+  built: (x: number, z: number, r: number) => number;
   /** How high one treads there, which on a bridge is not the ground; and how far to the side of the way people may go at a place along it (0: not at all). */
   tread: (x: number, z: number) => number;
   narrow: (s: number, side: number) => number;
@@ -244,7 +246,7 @@ export class Herds {
       height: (x, z) => this.g.height(x, z),
       // (a rice field or a flat is a hand deep, whatever the land has under it: peacocks and herons stood five metres down in there, 20261229, 23.75 km)
       deep: (x, z) => (this.g.kind(x, z) !== 255 ? 0 : this.g.film(x, z) ? 0.1 : this.g.deep(x, z)),
-      free: (x, z, r) => this.free(x, z) && !this.g.field(x, z) && !(r > 2.2 && this.g.crowns(x, z, r)) && !(this.g.low(x, z, 0.4) > this.g.height(x, z) + 0.7) && !this.g.homes().some((o) => Math.hypot(o.x - x, o.z - z) < 24 + r),
+      free: (x, z, r) => this.free(x, z) && !this.g.field(x, z) && !(this.g.built(x, z, r + 0.5) > this.g.height(x, z) + 0.5) && !(r > 2.2 && this.g.crowns(x, z, r)) && !(this.g.low(x, z, 0.4) > this.g.height(x, z) + 0.7) && !this.g.homes().some((o) => Math.hypot(o.x - x, o.z - z) < 24 + r),
       // (`Lane` knows it for some hundred metres before us, and to 16 m from it)
       road: (x, z) => { const s = this.lane.by(x, z, 16); if (s === undefined || !this.way) return 40; let d = 40; for (let q = s - 6; q <= s + 6; q += 1.5) { const [a, b] = this.way.at(q); d = Math.min(d, Math.hypot(a - x, b - z)); } return d; },
       ours: (x, z, r, t) => this.lane.ours(x, z, r, t),
@@ -256,7 +258,7 @@ export class Herds {
     open: (a, b, x, z) => {
       const n = Math.max(2, Math.round(Math.hypot(x - a, z - b) / 5)), y0 = this.g.height(a, b) + 3, y1 = this.g.height(x, z) + 0.9; let k = 0;
       // (over a bush near us one looks; a boulder before them hides them)
-      for (let i = 1; i <= n; i++) { const u = a + ((x - a) * i) / n, v = b + ((z - b) * i) / n; if (!this.g.crowns(u, v, 1.6) && !(this.g.low(u, v, 0.6) > y0 + ((y1 - y0) * i) / n)) k++; }
+      for (let i = 1; i <= n; i++) { const u = a + ((x - a) * i) / n, v = b + ((z - b) * i) / n; const y = y0 + ((y1 - y0) * i) / n; if (!this.g.crowns(u, v, 1.6) && !(this.g.low(u, v, 0.6) > y) && !(this.g.built(u, v, 0.5) > y)) k++; }
       return k / n;
     },
     lives: (kind, x, z) => groupsOf(this.g.film(x, z) ? this.g.here() : this.g.kind(x, z)).some((g) => g.some(([k]) => (PLAYED[k] ?? k) === kind)),

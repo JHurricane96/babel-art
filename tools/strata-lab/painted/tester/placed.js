@@ -2,12 +2,12 @@
 // from: so far before each it is come to by a jump (m, 640 as one who walks there; 270 as one who jumps right before it). pace: 6. at: [1, 4]: only these of the list. Told of each: where it was put, why there or why nowhere (`Stage.why`), when it began, how far off it was at its best, and how far to the side of the picture (1: its edge).
 const o = { from: [640], pace: 6, names: undefined, at: undefined, secs: 130, wait: 110, ...O }, out = [], st = P.herds.stage, cam = P.parts.cam, g = P.parts.grids, r = (v) => Math.round(v), v3 = cam.position.clone();
 const ch = new MessageChannel(), calls = []; ch.port1.onmessage = () => calls.shift()?.(); const rest = async (n = 0) => { const t = performance.now(); do await new Promise((f) => { calls.push(f); ch.port2.postMessage(0); }); while (performance.now() - t < n); };
-const all = [...st.planned].filter((p) => (o.names ? o.names.includes(p.scene) : p.stop || st.of(p)?.size === "great")).sort((a, b) => a.s - b.s), some = o.at ? o.at.map((i) => all[i]) : all; let well = 0, n0 = 0;
+const all = [...st.planned].filter((p) => (o.names ? o.names.includes(p.scene) : p.stop || st.of(p)?.size === "great")).sort((a, b) => a.s - b.s), some = o.at ? o.at.map((i) => all[i]) : all; let well = 0, n0 = 0, /* (metres of the day's walk are not those of the road) */ by0 = 0;
 for (const p of some) { const was = { ...p }; for (const from of o.from) {
   // (as if we had never been here)
   for (const q of st.on) if (q.p.seed === p.seed) q.over = true; P.step(1e-3); for (const k of Object.keys(p)) if (!(k in was)) delete p[k]; Object.assign(p, was), st.placed.delete(p), st.had.delete(p);
-  const s0 = p.s, to = Math.max(20, s0 - from); let km = to, there = false; P.walk(false, o.pace);
-  for (let n = 0; n < 3; n++) { const t0 = performance.now(); there = false; void P.seek(km); for (let k = 0; performance.now() - t0 < o.wait * 1000; k++) { await rest(5); if (k > 4 && P.ready() && P.aim() === undefined && Math.abs(P.where().day - km) < 250) { there = true; break; } } const by = to - P.mark(); if (!there || Math.abs(by) < 40) break; km += by; }
+  const s0 = p.s, to = Math.max(20, s0 - from); let km = to + by0, there = false; P.walk(false, o.pace);
+  for (let n = 0; n < 4; n++) { const t0 = performance.now(); there = false; void P.seek(km); for (let k = 0; performance.now() - t0 < o.wait * 1000; k++) { await rest(5); if (k > 4 && P.ready() && P.aim() === undefined && Math.abs(P.where().day - km) < 250) { there = true; break; } } const by = to - P.mark(); if (!there) { km -= 400; continue; } by0 = P.where().day - P.mark(); if (Math.abs(by) < 40) break; km += by; }
   const name = `${p.scene} (${p.cast.map(([k, n]) => `${n} ${k}`).join(", ")}) ${(s0 / 1000).toFixed(2)} km, from ${from} m`; if (!there) { out.push(`NOT there ${name}`); continue; }
   for (let k = 0; k < 400 && (P.busy() || k < 40); k++) (P.step(1e-3), await rest(8));
   P.walk(true, o.pace); let s, best, why = "", placed; n0++;
