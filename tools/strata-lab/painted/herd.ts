@@ -116,6 +116,10 @@ function gone(a: Go, t: number): [number, number] {
 export interface Land {
   /** Whether an animal may stand there: dry, not steep, no tree. */
   free: (x: number, z: number) => boolean;
+  /** Whether it may run over that place, though it may not stay there: the way (lane.ts). Not said: as `free`. */
+  over?: (x: number, z: number) => boolean;
+  /** Whether somebody may be there then whom it must not run into. */
+  ours?: (x: number, z: number, t: number) => boolean;
 }
 /** Numbers that seem to come by chance, the same ones each time. */
 const chance = (seed: number) => {
@@ -326,9 +330,9 @@ export class Herd {
     return this.animals.reduce((m, a) => Math.max(m, Math.hypot(a.end.x - this.home.x, a.end.z - this.home.z)), 0);
   }
   /** Whether an animal can go straight from one place to another: every four metres of it, so that no stream is leapt over unseen. */
-  private open(x0: number, z0: number, x1: number, z1: number) {
+  private open(x0: number, z0: number, x1: number, z1: number, free = this.land.free) {
     const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 4));
-    for (let i = 1; i <= n; i++) if (!this.land.free(x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n)) return false;
+    for (let i = 1; i <= n; i++) if (!free(x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n)) return false;
     return true;
   }
   /** The next grass for one of them: a few steps on, not where another stands or goes, and not away from the rest. */
@@ -359,17 +363,19 @@ export class Herd {
   private dry(a: Animal) {
     const { last } = a;
     if (last.is !== "go") return true;
+    const free = last.vm > 3 ? this.land.over ?? this.land.free : this.land.free;
     for (let s = 2.5; s < last.way.long + 2.9; s += 3) {
       const [x, z] = along(last.way, s);
-      if (!this.land.free(x, z)) return false;
+      if (!free(x, z)) return false;
     }
-    return true;
+    return this.land.free(a.end.x, a.end.z);
   }
   /** How near others may come to one while it goes (m, middle to middle). */
   private clear = (a: Animal, among = this.animals, from = a.last.t0, room = 0.5) => {
     if (!this.dry(a)) return false;
     for (let t = from; t < a.last.t1 + 1; t += 0.2) {
       const p = a.at(t);
+      if (this.land.ours?.(p.x, p.z, t)) return false;
       for (const b of among) {
         if (b === a) continue;
         const q = b.at(t);
@@ -400,7 +406,7 @@ export class Herd {
     if (this.called) return false;
     const l = Math.hypot(dx, dz) || 1,
       ahead = (a: Animal) => (a.end.x * dx + a.end.z * dz) / l,
-      ok = this.animals.filter((a) => this.open(a.end.x, a.end.z, a.end.x + dx, a.end.z + dz)).length;
+      ok = this.animals.filter((a) => this.open(a.end.x, a.end.z, a.end.x + dx, a.end.z + dz, this.land.over) && this.land.free(a.end.x + dx, a.end.z + dz)).length;
     if (ok < this.animals.length * 0.6) return false;
     const left = [...this.animals].sort((a, b) => ahead(b) - ahead(a));
     this.called = { dx, dz, at: now + 0.7 + left.length / 30, front: ahead(left[0]), left, gone: [] };
@@ -420,7 +426,7 @@ export class Herd {
         x = was.end.x + dx + (dz / l) * side,
         z = was.end.z + dz - (dx / l) * side,
         from = Math.max(now + 0.05, at + Math.min(3, back * 0.1) + 0.5 * a.R() + Math.floor(k / 5) * 1.1);
-      if (!this.open(was.end.x, was.end.z, x, z)) continue;
+      if (!this.open(was.end.x, was.end.z, x, z, this.land.over) || !this.land.free(x, z)) continue;
       a.go(x, z, l > 25, from);
       if (this.clear(a, stay, from, 0.45)) return void gone.push(a);
       a.back(was);

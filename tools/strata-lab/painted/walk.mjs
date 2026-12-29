@@ -146,7 +146,7 @@ if (opt("as", "")) {
   // (what a check reckons with and that version did not have yet goes along, to be used on that version's own land)
   for (const f of readdirSync(join(HERE, "sums"))) if (!existsSync(join(from, "sums", f))) copyFileSync(join(HERE, "sums", f), join(from, "sums", f));
 }
-execFileSync("node", [join(from, "build.mjs"), join(dir, "p.html"), "--standalone", ...(what.includes("show") || what.includes("astray") || opt("show") ? ["--test", ...(opt("diagnose") ? ["--diagnose"] : [])] : [])]);
+execFileSync("node", [join(from, "build.mjs"), join(dir, "p.html"), "--standalone", ...(opt("trial", "") ? [`--trial=${opt("trial")}`] : []), ...(what.includes("show") || what.includes("astray") || opt("show") ? ["--test", ...(opt("diagnose") ? ["--diagnose"] : [])] : [])]);
 // (the day's world is made once, and kept for the next check: it takes 12 s. --make: by the page itself)
 let day = "";
 if (existsSync(join(from, "worlds.mjs")) && !args.includes("--make") && !/make|land=old/.test(opt("with", ""))) {
@@ -2047,7 +2047,7 @@ try {
       const r = await page.evaluate(async ([pace, fps, secs, at, blind]) => {
         const P = painted, rest = () => new Promise((f) => setTimeout(f, 0)), ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a || 1e-9))); return t * t * (3 - 2 * t); }, out = { frames: 0, followed: 0, gone: {}, came: {}, ways: [], km: 0, hidden: 0 },
           // (by how much the land stands over the line from the eye to a thing's top, at the most (m): more than 0 and it is behind a hill. The page leaves out what is, a tile of 64 m at a time, and that may come and go as it likes)
-          over = (x, top, z) => { const e = P.parts.cam.position, o = P.origin(), ex = e.x + o.x, ez = e.z + o.z, n = Math.ceil(Math.hypot(x - ex, z - ez) / 1.5); let most = -1e9; for (let i = 2; i < n - 1; i++) { const k = i / n; most = Math.max(most, P.parts.grids.land(ex + (x - ex) * k, ez + (z - ez) * k) - (e.y + (top - e.y) * k)); } return most; };
+          over = (x, top, z) => { const e = P.parts.cam.position, o = P.origin(), ex = e.x + o.x, ez = o.z - e.z, n = Math.ceil(Math.hypot(x - ex, z - ez) / 1.5); let most = -1e9; for (let i = 2; i < n - 1; i++) { const k = i / n; most = Math.max(most, P.parts.grids.land(ex + (x - ex) * k, ez + (z - ez) * k) - (e.y + (top - e.y) * k)); } return most; };
         for (const km of at.length ? at : [undefined]) {
           if (km !== undefined) await P.stand(km * 1000);
           for (let k = 0; P.busy() && k < 4000; k++) P.step(0), await rest();

@@ -17,11 +17,13 @@ import { pack, settled, unpack } from "./pack";
 import { climbs } from "./climb";
 import { eased } from "./eased";
 import { type Road, dams, dayOf, firstTo, gorge, plots, road, spur } from "./road";
+import { sewn } from "./motion/cloth";
 import { posesOf } from "./poses";
 import { REGIONS, countries as laid, placed, shapeOf, withTables } from "./regions";
 import { LONG } from "./newlands";
 import { countries, show } from "./show";
 import { WAITING, site } from "./sites";
+import { lasting, plainerOf } from "./plainer";
 import { grown } from "./trees";
 import { WADE, coarser, farther } from "./wade";
 import { filler } from "../concept/stage/stormfill";
@@ -213,7 +215,13 @@ function work(job: any) {
     // (a house on a floating island stands on that; the island itself, and a bridge, over the land)
     const make = () => site(job.way, job.seed, job.kind, false, job.nth, job.lane),
       o = /^(isle|ropes|stones)\b/.test(job.kind ?? "") ? make() : onTop(make);
-    post({ site: o }, o ? [o.near, o.far, ...o.turns.map((t) => t.built)].flatMap((b) => [b.pos.buffer, b.nor.buffer, b.col.buffer, b.more.buffer, b.idx.buffer]) : []);
+    // (what is seen from kilometres off, once more with fewer triangles: works.ts)
+    if (o && lasting(o)) o.plainer = plainerOf(o.near);
+    post({ site: o }, o ? [o.near, o.far, ...(o.plainer ?? []).map((p) => p.built), ...o.turns.map((t) => t.built)].flatMap((b) => [b.pos.buffer, b.nor.buffer, b.col.buffer, b.more.buffer, b.idx.buffer]) : []);
+  } else if (job.type === "cloth" && !job.parts) post({ ok: true });
+  else if (job.type === "cloth") {
+    const d = sewn(job);
+    post({ sewn: d }, [d.Q.buffer, d.is.buffer, ...d.kept.map((k) => k.P.buffer)] as ArrayBuffer[]);
   } else if (job.type === "beast") {
     const b = posesOf(job.kind, job.detail);
     post({ beast: b }, [b.p.buffer, b.f.buffer, b.pos.buffer, b.col.buffer, b.flow.buffer, b.idx.buffer]);
