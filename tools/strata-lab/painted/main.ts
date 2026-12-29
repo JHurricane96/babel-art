@@ -1890,7 +1890,7 @@ function walk(dt: number) {
   // (what is played beside the way comes before all else: wild/stage.ts; for the great of it they stop, too)
   const calm = !!(them && road1 && lean.on && !squall.shown), scene = lean.on && !vistas.here ? herds.stage.look(walker(), yaw) : undefined, m0 = marked(party.mid()),
     watched = watch.step(time, going, calm ? scene : undefined, !road1?.decks?.some((q) => m0 > q.from - 12 && m0 < q.to + 6)), stop = calm && !watched && vistas.step(dt, eyes.now, m0, going), vista = stop ? vistas.here : undefined;
-  if (watched) vistas.rested();
+  if (watched) vistas.rested(m0);
   if (vista) { const [x, z] = pointAt(road1!.way, road1!.at, vista.m), [x1, z1] = pointAt(road1!.way, road1!.at, vista.m + 8), l = Math.hypot(x1 - x, z1 - z) || 1, k = vista.side * 300; party.look = { x: x + ((z1 - z) / l) * k + ((x1 - x) / l) * 170, z: z - ((x1 - x) / l) * k + ((z1 - z) / l) * 170 }; } else party.look = watched && scene ? { x: scene.x, z: scene.z } : watched ? party.look : undefined;
   resting = stop || watched;
   eyes.calm = 2.4;
@@ -1902,7 +1902,7 @@ function walk(dt: number) {
     // (their cloaks blow in the wind that is in the grass and the trees, a storm's too)
     party.wind = 0.45 + 0.95 * AIR.gust.value;
     party.step(time + dt, dt, along, going, wayEnd(), calls);
-    escort.step(dt, marked(along), marked(party.mid()), going, road1?.decks, free, lookout, scout(), eye.up, vista, herds.passers(9 + 6 * (going + 1.5)), near && (turn(Math.atan2(near.x - eye.x - origin.x, near.z - eye.z - origin.z) - yaw) > 0 ? 1 : -1), !!near?.stop && !roofs?.near(eye.x + origin.x, eye.z + origin.z, 25));
+    escort.step(dt, marked(along), marked(party.mid()), going, road1?.decks, free, lookout, scout(), eye.up, vista, herds.passers(9 + 6 * (going + 1.5)), near && (turn(Math.atan2(near.x - eye.x - origin.x, near.z - eye.z - origin.z) - yaw) > 0 ? 1 : -1), /* (only for what is some way off: with cheetahs 20 m before us it looked down at the grass) */ !!near?.stop && Math.hypot(near.x - eye.x - origin.x, near.z - eye.z - origin.z) > (escort.up > 1 ? 38 : 45) && !roofs?.near(eye.x + origin.x, eye.z + origin.z, 25));
   } else if (escort.right || escort.on) escort.step(dt, 0, 0, going, undefined, free, () => 0);
   herds.party = them ? mates : undefined;
   struck.step(time + dt, party.struck, origin);

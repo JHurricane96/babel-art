@@ -101,9 +101,7 @@ export const canyonbrow: Model = (_s, P: Params) => {
 /** What falls: out of the mouth into the pool, over the four banks, and from the edge down to the river. And what grows and hangs where it is wet. */
 export const canyonfalls: Model = (_s, P: Params) => {
   const fine = Number(P.detail ?? 1), [s0, d0, h0] = SITS.spring(), P0 = CAN.spring!, S = (ds: number) => P0.at + P0.k * ds, at = from(s0, d0, h0), base = zero(s0), pd = P0.pool[1], m = new Mesh("solid"), green = new Mesh("foliage"),
-    white = hex("#f4fafa"), blue = hex("#a9c4c8"), falls: [V3, V3, number][] = [
-      [[S(5), pd - 14, P0.mouth], [S(5), pd - 2, P0.top - 0.3], 9], [[S(9), pd - 14, P0.mouth], [S(10), pd - 3, P0.top - 0.3], 5],
-    ],
+    white = hex("#f4fafa"), blue = hex("#a9c4c8"), falls: [V3, V3, number][] = P0.sheets.map(([a, wide], i): [V3, V3, number] => [[S(a), pd - 14, P0.mouth], [S(a + 0.4 * i), pd - 2 - 0.5 * (i % 3), P0.top - 0.3], wide]),
     runs: Sheet[] = [], outward = (() => { const a = at(s0, d0, h0), b = at(s0, d0 + 10, h0), l = Math.hypot(b[0] - a[0], b[2] - a[2]); return norm([(b[0] - a[0]) / l, 0.7, (b[2] - a[2]) / l]); })(),
     w = springWater((s, d) => { const o = inCanyon(s, d)!; return ground(o.x, o.z) - base; });
   // over a bank it runs down the bank itself, broken white by it, no thicker than a hand
@@ -150,7 +148,7 @@ export const canyonfalls: Model = (_s, P: Params) => {
     { from: -19, to: 21, y: (u) => lip - 0.6 + dip(3, 0.8)(u), long: long(14, 0, 20) },
     { from: -29, to: -9, y: (u) => lip - 13 + dip(5, 3)(u), long: long(10, -16, 14) },
     { from: 9, to: 31, y: (u) => lip - 10 + dip(7, 3)(u), long: long(12, 15, 16) },
-  ], { seed: 3, detail: fine, bare: (u, y) => Math.abs(u) < 6 && y < lip + 1, full: (u) => smooth(26, 8, Math.abs(u)), sunk: 0.7 }); // (thick by the water, thinner away from it; its edges in the rock)
+  ], { seed: 3, detail: fine, bare: (u, y) => P0.sheets.some(([a, w]) => Math.abs(u + 6 - a) < w / 2 + 1.5) && y < lip + 1, full: (u) => smooth(26, 8, Math.abs(u)), sunk: 0.7 }); // (thick by the water, thinner away from it; its edges in the rock)
   hangings(green, wall(browAt), [{ from: -13, to: 13, y: (u) => P0.brow.foot + 2.6 + dip(9, 1)(u), long: long(6, 2, 15) }], { seed: 4, detail: fine, full: () => 0.8, sunk: 0.5 });
   // (it runs: works.ts, `POURS`)
   return [m.done(), green.done(), running(runs)].filter((q): q is MeshData => q.positions.length > 0);

@@ -20,15 +20,15 @@ const steps = (a: number, b: number, n: number) => Array.from({ length: n + 1 },
 const SINTER = colours("#b9ab93", "#dccfb8", "#efe6d4"),
   DRY = colours("#8f887c", "#aca496", "#c4bcad");
 /** Water by its heat, from the source (0) to the last and coolest (1): what the deep of a bowl looks like, and its shoal along the rim. Hot water is clear and blue; what lives in it, the cooler the more, makes it green, gold and rust. */
-const DEEP = [hex("#0f4a86"), hex("#137f9e"), hex("#2f9c8c"), hex("#7d9a4a"), hex("#b07a2e"), hex("#8f4a26")],
-  SHOAL = [hex("#2ba6c4"), hex("#4fbfae"), hex("#8fbf6a"), hex("#d3a93a"), hex("#cf7a28"), hex("#a94a28")],
+const DEEP = [hex("#0f4a86"), hex("#137f9e"), hex("#2f9c8c"), hex("#7f9455"), hex("#a5783f"), hex("#84492e")],
+  SHOAL = [hex("#2ba6c4"), hex("#4fbfae"), hex("#8fbf6a"), hex("#c6a552"), hex("#a96f43"), hex("#844a38")],
   /** What lies round a bowl at the water's edge. */
-  MAT = [hex("#d9bd74"), hex("#d89f3e"), hex("#c5752a"), hex("#a64f24"), hex("#7d3820")],
+  MAT = [hex("#d6c08a"), hex("#c9a162"), hex("#ad7a4c"), hex("#8a5340"), hex("#663c32")],
   part = (cs: V3[], t: number) => ramp(cs, clamp(t));
 interface Basin { c: V3; a: number; /** Half as far across, and half as far out. */ w: number; q: number; deep: number; k: number; dry: boolean; id: number; /** 0 where the water comes up, 1 where it has cooled. */ cool: number }
 /** The measures of one: how many steps and how high each, how far round and how far out they go, how much has run dry, lived by or not. (Few, broad and low: one comes by with one's eyes 4 to 5 m up, and it is the water one is to see, not the walls.) */
 export function springPlan(seed: number, P: Params = {}) {
-  const R = rng(Math.floor(seed) * 7919 + 31), n = Math.round(num(P.steps, 3.5 + R() * 1.25)), drop = num(P.drop, r_(R, 0.42, 0.7)), H = drop * (n - 1) + 0.4, out = num(P.out, r_(R, 4.2, 5.6)), top = r_(R, 4.2, 6), half = num(P.round, r_(R, 0.85, 1.25)), side = num(P.side, r_(R, -0.3, 0.3)),
+  const R = rng(Math.floor(seed) * 7919 + 31), n = Math.round(num(P.steps, 3.5 + R() * 1.25)), drop = num(P.drop, r_(R, 0.36, 0.54)), H = drop * (n - 1) + 0.36, out = num(P.out, r_(R, 4.2, 5.6)), top = r_(R, 4.2, 6), half = num(P.round, r_(R, 0.85, 1.25)), side = num(P.side, r_(R, -0.3, 0.3)),
     age = num(P.age, R() ** 1.5 * 0.14), lived = num(P.lived, R() < 0.45 ? 1 : 0) > 0.5, ph = R() * 9, basins: Basin[] = [], off = (a: number) => Math.abs(Math.atan2(Math.sin(a - side), Math.cos(a - side)));
   /** How far out a step goes toward `a`, in shares: long tongues here, short ones there. */
   const far = (a: number) => 1 + 0.13 * Math.sin(2 * a + ph) + 0.1 * Math.sin(3 * a + ph * 2.3), at = (a: number, lev: number): number => top + out * lev * (1 + 0.07 * lev) * far(a), height = (lev: number) => H - drop * lev;
@@ -62,7 +62,7 @@ const springs: Model = (seed, P) => {
   // ---- The mound, and the crust it has laid over the ground: thin, pale, running out in tongues, gold and rust where warm water still creeps over it
   const E = yard(seed, P), na = [30, 72, 150][D], tongue = (a: number) => (2.4 + 0.3 * S.out + 2 * Math.max(0, Math.sin(a * 5 + ph * 3 + 0.9 * Math.sin(a * 3))) + 1.1 * Math.sin(a * 9 + ph * 2) + (D > 1 ? 0.5 * Math.sin(a * 23 + ph) : 0)) * lerp(0.7, 1.15, S.front(a));
   sheet(E.m, steps(0, TAU, na), [...steps(0.12, 1, [7, 15, 30][D]), ...[0.25, 0.5, 0.75, 1, 1.3].map((v) => 1 + v)], (a, v) => {
-    const e = S.end(a), r = v <= 1 ? e * v : e + tongue(a) * (v - 1), y1 = 0.2; return [Math.cos(a) * r, v <= 1 ? Math.max(0.2, S.mound(a, r)) : lerp(y1, -0.1, (v - 1) ** 0.7) + (v > 2.1 ? -0.5 : 0.03 * Math.sin(a * 37 + v * 5) * (2 - v)), Math.sin(a) * r];
+    const e = S.end(a), r = v <= 1 ? e * v : e + tongue(a) * (v - 1), y1 = 0.2; return [Math.cos(a) * r, v <= 1 ? Math.max(0.2, S.mound(a, r)) : lerp(y1, -0.1, (v - 1) ** 0.7) + (v > 2.1 ? -1 : 0.03 * Math.sin(a * 37 + v * 5) * (2 - v)), Math.sin(a) * r];
   }, () => UP, (p, a, v) => {
     // (streaks run from the middle outward, as the water did)
     const run = 0.5 + 0.5 * Math.sin(a * 23 + ph + 1.7 * Math.sin(a * 9 + ph * 2) + 0.12 * v), run2 = 0.5 + 0.5 * Math.sin(a * 7 + ph * 3 + Math.sin(a * 17)), f = S.front(a), low = smooth(0.55, 1.2, v), old = mix(ramp(DRY, 0.35 + 0.5 * run2), ramp(SINTER, 0.3 + 0.5 * run), 0.35 + 0.4 * f), warm = part(MAT, 0.25 + 0.6 * low + 0.25 * (run - 0.5)),
@@ -89,19 +89,19 @@ function basin(Y: Yard, W: Yard, b: Basin, S: ReturnType<typeof springPlan>, fal
     prof = (v: number, t: number): [number, number] => {
       const hi = brim * (0.34 - 0.2 * spill(t)) * (1 + 0.25 * Math.sin(t * lap + ps[5]));
       if (v <= 1) { const q = v * Math.PI * 0.86; return [-brim * 0.62 * Math.cos(q) - 0.18 * brim, hi * Math.sin(q) - 0.02 * (1 - v)]; }
-      const d = v - 1, bell = 0.55 * S.drop * (0.75 * Math.sin(Math.min(1, d * 1.25) * Math.PI * 0.5) + 0.75 * d ** 3), fold = (0.11 + 0.045 * size) * Math.sin(t * lap + ps[5]) * smooth(0, 0.35, d) + 0.05 * Math.sin(t * lap * 2.3 + ps[0]) * smooth(0.1, 0.5, d);
+      const d = v - 1, bell = 0.55 * S.drop * (0.75 * Math.sin(Math.min(1, d * 1.25) * Math.PI * 0.5) + 0.75 * d ** 3), fold = (D > 1 ? 1 : 0.5) * (0.11 + 0.045 * size) * Math.sin(t * lap + ps[5]) * smooth(0, 0.35, d) + 0.05 * Math.sin(t * lap * 2.3 + ps[0]) * smooth(0.1, 0.5, d);
       return [0.38 * brim + bell + fold, 0.4 * hi - 0.02 * v - d ** 0.92 * b.deep];
     };
   const pale = b.dry ? DRY : SINTER, vs = [[0, 0.6, 1.15, 2], [0, 0.35, 0.7, 1, 1.18, 1.45, 1.72, 2], [0, 0.2, 0.4, 0.6, 0.8, 1, 1.1, 1.25, 1.42, 1.6, 1.8, 2]][D];
   sheet(Y.m, steps(0, TAU, N), vs, (t, v) => { const [o, h] = prof(v, t); return P(t, o, y + h); }, (t, v) => { const c = Math.cos(t), s = Math.sin(t); return norm(along(along(along([0, 0, 0], O, c), T, s), UP, v < 1 ? 1.6 : 0.2)); }, (p, t, v) => {
     const f = 0.5 + 0.5 * Math.sin(t * lap + ps[5]), run = spill(t) * (0.45 + 0.55 * smooth(0.25, 0.8, 0.5 + 0.5 * Math.sin(t * lap * 0.5 + ps[1]))), c = ramp(pale, 0.6 + 0.35 * f - 0.25 * smooth(1.1, 2, v)), stain = part(MAT, 0.12 + 0.75 * b.cool + 0.25 * (f - 0.5));
-    return tone(mix(c, stain, b.dry ? 0.06 : clamp(0.3 + 0.75 * run * smooth(0.45, 1.2, v) + 0.3 * b.cool)), mottle(p, 0.9, S.ph) * lerp(1.03, 0.86, smooth(1, 2, v)) * lerp(1, 0.74 + 0.26 * f, smooth(0.9, 1.4, v)));
+    return tone(mix(c, stain, b.dry ? 0.06 : clamp(0.3 + 0.75 * run * smooth(0.45, 1.2, v) + 0.3 * b.cool)), mottle(p, 0.9, S.ph) * lerp(1.03, 0.86, smooth(1, 2, v)) * lerp(1, 0.84 + 0.16 * f, smooth(0.9, 1.4, v)));
   }, { open: (p) => lerp(0.6, 1, smooth(y - b.deep, y - 0.1, p[1])) });
   // what stands in it, or the cracked floor of one that has run dry
   const ks = [[1, 0.6], [1, 0.88, 0.66, 0.34], [1, 0.93, 0.82, 0.66, 0.45, 0.22]][D], M = b.dry ? Y.m : W.m, edge = (t: number) => prof(0.08, t)[0], tint = (k: number, t: number): V3 => {
     if (b.dry) return tone(ramp(DRY, 0.55 + 0.4 * (h1(Math.round(t * 7) * 3.1 + k * 17 + b.id) - 0.5)), 1);
     // (rings: the shoal along the rim takes the color of what is cooler, inward it goes deep)
-    const c = clamp(b.cool + (b.k ? 0.12 : 0.62) * smooth(0.55, 1, k + 0.05 * Math.sin(5 * t + ps[1]))), d = smooth(0.97, 0.4, k + 0.06 * Math.sin(3 * t + ps[2])); return mix(part(SHOAL, c), part(DEEP, clamp(c - 0.05)), d);
+    const c = clamp(b.cool + (b.k ? 0.12 : 0.62) * smooth(0.74, 1, k + 0.05 * Math.sin(5 * t + ps[1]))), d = smooth(0.97, 0.4, k + 0.06 * Math.sin(3 * t + ps[2])); return mix(part(SHOAL, c), part(DEEP, clamp(c - 0.05)), d);
   };
   const level = y + (b.dry ? -0.16 : 0.02), w = ks.map((k) => Array.from({ length: N }, (_, i) => { const t = (i / N) * TAU, q = P(t, edge(t), level); return M.v([lerp(b.c[0], q[0], k), level - (b.dry ? 0.1 * (1 - k) : 0), lerp(b.c[2], q[2], k)], tint(k, t), UP, 0, 1); })), mid = M.v([b.c[0], level - (b.dry ? 0.1 : 0), b.c[2]], tint(0, 0), UP, 0, 1);
   for (let j = 0; j + 1 < w.length; j++) for (let i = 0; i < N; i++) M.quad(w[j][(i + 1) % N], w[j][i], w[j + 1][i], w[j + 1][(i + 1) % N]);

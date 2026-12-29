@@ -147,8 +147,8 @@ export class Vistas {
   constructor(private see: (m: number, off: number) => Generator<unknown, number | undefined> | number | undefined) {}
   /** Somewhere else at once: not there, and not for a while. */
   land() { this.now = this.at = undefined; this.quiet = 0; this.last = -1e9; }
-  /** They have just stood and looked at something else. */
-  rested() { this.quiet = 0; }
+  /** They have just stood and looked at something else there: not again so soon (the viewpoint for which they were about to stop, too: they stood again after five seconds). */
+  rested(m: number) { (this.quiet = 0), (this.last = m); if (this.at === undefined) this.now = undefined; }
   /** The road is another, or goes on further: what was seen from it is asked again. */
   anew() { this.much.clear(), (this.work = undefined); }
   /** How much more there is to a side of a place than ahead: more than 0 on the right, less on the left. */
