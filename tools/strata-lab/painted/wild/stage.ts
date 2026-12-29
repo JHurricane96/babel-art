@@ -121,11 +121,14 @@ export class Stage {
   /** (A great one goes on over all the land before us: that is seen from nearer by, or they are specks.) */
   private back(scene?: Scene) { return scene?.size === "great" ? 0.9 : BACK; }
   /** So far before the place it is seen from (m): the small ones from nearer by, or the grass hides them. */
-  private before(scene: Scene | undefined, off: number, cast?: readonly (readonly [string, ...unknown[]])[]) { return tiny(scene, cast) ? clamp(1.1 * off, 8, 60) : clamp(this.back(scene) * off, 13, 60); }
+  private before(scene: Scene | undefined, off: number, cast?: readonly (readonly [string, ...unknown[]])[]) { const little = tiny(scene, cast), back = little ? 1.1 : this.back(scene);
+    // (a phone held upright sees half as much to the sides, and the camera turns only so far: there from farther off, where it lies less aside)
+    return clamp(off / Math.tan(Math.min(Math.atan(1 / back), 0.7 * this.half + 0.22)), little ? 8 : 13, 90); }
+  private half = 0.63;
   private metre(m: number, w: Goer) { return w.of ? w.of(m) : m; }
   step(w: Goer, dt: number) {
     if (this.off) return;
-    (this.along = w.along), (this.now = w.now);
+    (this.along = w.along), (this.now = w.now), (this.half = w.half);
     if (w.long > 60) this.searching(w), this.byHand(w);
     const v = Math.max(w.going, w.want ?? 0), quick = v > FASTEST;
     // -- who is put there
@@ -284,7 +287,7 @@ export class Stage {
     const a = play.about?.() ?? play.home; let s = s0, off = 1e9;
     for (let q = Math.max(0, s0 - 90); q <= Math.min(w.long, s0 + 90); q += 2) { const [x, z] = w.at(q), d = Math.hypot(a.x - x, a.z - z); if (d < off) (off = d), (s = q); }
     const [x0, z0] = w.at(Math.max(0, s - 2)), [x1, z1] = w.at(s + 2), l = Math.hypot(x1 - x0, z1 - z0) || 1, right: [number, number] = [(z1 - z0) / l, -(x1 - x0) / l], side = (a.x - (x0 + x1) / 2) * right[0] + (a.z - (z0 + z1) / 2) * right[1] < 0 ? -1 : 1,
-      on = s - this.before(scene, off, p.cast), eyes = [on, on + 7, on - 14].map((q) => w.at(Math.max(0, q))), see = eyes.filter(([x, z]) => sees(x, z, a.x, a.z)).length / 3, free = eyes.reduce((v, [x, z]) => v + open(x, z, a.x, a.z) ** 3 / 3, 0), good = 20,
+      on = s - this.before(scene, off, p.cast), eyes = [on, on + 7, on - 14].map((q) => w.at(Math.max(0, q))), see = eyes.filter(([x, z]) => sees(x, z, a.x, a.z)).length / 3, free = eyes.reduce((v, [x, z]) => v + open(x, z, a.x, a.z) ** 3 / 3, 0), good = 18,
       // (and beside the picture nobody sees it, where the way bends off just then)
       [[vx, vz], [ux, uz]] = eyes, aside = Math.abs(turned(Math.atan2(a.x - vx, a.z - vz) - Math.atan2(ux - vx, uz - vz)));
     // (as we want it: on its own side of the way, some twenty metres off)
