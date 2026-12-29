@@ -3,7 +3,7 @@
 // where walkers come by. **One day is lived, once** (the owner, 2026-12-29); so it is rich by how it is begun (`settle`): water, passes, crossings and the shower lie where the road goes by, and the need for them is greatest at the hour one is there. Then it runs freely. What came about is written down (`Met`); the scout (scout.ts) chooses from that. Arithmetic only, the same for page and Node; under 2 s.
 import { BIOMES, ZONE } from "../../../../engine/strata/biomes";
 import type { Doing, Group, Life, Meeting, Size, Weather } from "./kinds";
-import { ALSO, AWAITS, DOES, type Does, FOLK, kindOfName, WAYS, type Way } from "./ways";
+import { ALSO, AWAITS, DOES, type Does, FOLK, kindOfName, WAYS, type Way, wayOf } from "./ways";
 import { G } from "../../vista/land";
 import { cellOf, ground, middle, open, type Range, warmth } from "./range";
 import { BY, WHO, ZONES } from "./who";
@@ -92,7 +92,7 @@ export function live(R: Range, H: Hours, weather: Weather[], seed: number, { bus
     rains = (g: { x: number; z: number }, hour: number) => { const c = cellOf(R, g.x, g.z), s = c < 0 ? -1e9 : R.near[c]; return weather.find((w) => (w.is === "rain" || w.is === "storm") && hour >= w.from && hour <= w.to + (w.is === "storm" ? 0.1 : 0) && s > w.s[0] && s < w.s[1]); };
   // -- who lives where. Near the road (where one can see them) so many to a kilometre of it, further off so many to a square kilometre, and few
   const pick = (c: number, hunters = false) => {
-      const key = R.is[c] === 1 || R.is[c] === 2 ? landKey(R.biome[c]) : "", own = (BY[key] ?? []).filter((g) => !FOLK.test(g[0][0]));
+      const key = R.is[c] === 1 || R.is[c] === 2 ? landKey(R.biome[c]) : "", own = (BY[key] ?? []).filter((g) => !FOLK.test(g[0][0]) && wayOf(g[0][0]));
       const l: [[string, number, number][], number][] = [...own.map((g) => [g, WAYS[kindOfName(g[0][0])]?.hunts ? 0.6 : 1] as [typeof g, number]), ...(ALSO[key] ?? []).map(([g, k]) => [g, k * Math.max(3, own.length)] as [typeof g, number])];
       const known = bodies ? l : l.filter(([g]) => !AWAITS.has(kindOfName(g[0][0])));
       const some1 = hunters ? known.filter(([g]) => Object.values(WAYS[kindOfName(g[0][0])]?.hunts ?? {}).some((v) => v >= 0.35) && WAYS[kindOfName(g[0][0])].big > 1) : known;

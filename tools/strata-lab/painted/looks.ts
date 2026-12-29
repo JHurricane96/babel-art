@@ -37,6 +37,13 @@ export class Looks {
     if (this.at?.s) this.seen.set(this.at.s.id, [this.now, 0]);
     (this.at = undefined), (this.free = Math.max(this.free, this.now + secs));
   }
+  /** Something is played there (wild/stage.ts): that is what one looks at, whatever else there is, till it is said no more. */
+  hold(s?: Thing) {
+    if (s) this.at = { s, off: 0, since: this.held === s.id ? this.at?.since ?? this.now : this.now, until: 1e9 };
+    else if (this.held && this.at?.s?.id === this.held) this.seen.set(this.held, [this.now, 0]), (this.at = undefined), (this.last = this.now), (this.free = this.now + 3);
+    this.held = s?.id;
+  }
+  private held?: string;
   /** What a thing is worth just now: nothing if it cannot be looked at for a while, or was just now. */
   private value(s: Thing, w: Looker) {
     const dx = s.x - w.x, dz = s.z - w.z, d = Math.hypot(dx, dz), b = turned(Math.atan2(dx, dz) - w.az), aside = d * Math.abs(Math.sin(b)), on = d * Math.cos(b);

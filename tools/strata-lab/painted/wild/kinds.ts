@@ -60,6 +60,10 @@ export interface Place {
   free: (x: number, z: number, r: number) => boolean;
   /** Metres to the day's road. */
   road: (x: number, z: number) => number;
+  /** May we, or the three who walk before us, be within `r` metres of that place at that moment? Whoever crosses the road asks before. (On the page only: the scout does not know when we come.) */
+  ours?: (x: number, z: number, r: number, t: number) => boolean;
+  /** How a kind goes (its stride in metres, before its size, and how long that takes), how large the page has it, and how far before its middle its nose is. (On the page only.) */
+  gaits?: (kind: string) => { walk: { stride: number; seconds: number }; run: { stride: number; seconds: number }; size: number; front: number };
 }
 export interface Actor {
   kind: string;
@@ -91,12 +95,16 @@ export interface Scene {
   /** How much level, open room it takes round its middle (m), and which way it is best seen from (radians from its `face`; undefined: any). */
   room: number;
   from?: number;
+  /** What of the scout's it plays (ways.ts, `DOES`), if that has another name than its own. */
+  as?: string;
+  /** Its animals go by the clips of beasts.ts; else they hang on the skeleton (rig.ts), and the card has them as `wolf+`. */
+  clips?: boolean;
+  /** Its middle lies no nearer to the road than that (m). */
+  near?: number;
   /** From `begin` to its end (s): the shortest and longest; and when its best moment comes. */
   long: [number, number];
   best: number;
   /** Is the place good for it? 0: no; 1: as good as can be. */
   needs(p: Planned, g: Place): number;
-  /** Its animals go by the clips the artists have made (`Moment.clip`, `u`, `to`), not on the skeleton. */
-  clips?: boolean;
   make(p: Planned, g: Place, now: number): Played;
 }
