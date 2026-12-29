@@ -346,4 +346,6 @@ const scene: Stage = {
     },
   },
 };
+/** For another picture of the same street (scenes/lands-d.ts). */
+export { at as streetAt, axes as streetAxes, y as streetGround, colour as streetColour };
 export default scene;

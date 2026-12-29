@@ -42,7 +42,10 @@ export interface Wader {
   pecks?: number;
   more: (k: Bird) => void;
 }
-interface Bird {
+export interface Bird {
+  /** What it is all built onto, and its `seen` (beast-kit.ts): for parts of their own making. */
+  m: Mesh;
+  seen: (s: number, id: number) => void;
   B: (x: number, y: number, z?: number) => V3;
   N: (s: number, up: number, z?: number) => V3;
   H: (f: number, up: number, z?: number) => V3;
@@ -53,7 +56,7 @@ interface Bird {
 }
 const between = (a: Hold, b: Hold, t: number): Hold => ({ neck: a.neck.map((v, i) => lerp(v, b.neck[i], t)) as Hold["neck"], bill: lerp(a.bill, b.bill, t), tilt: lerp(a.tilt, b.tilt, t) });
 
-function wade(b: Wader, clip: ClipName, u: number, detail: number): Posed {
+export function wade(b: Wader, clip: ClipName, u: number, detail: number): Posed {
   const w = u * TAU,
     m = new Mesh("solid", true),
     flow: number[] = [],
@@ -162,7 +165,7 @@ function wade(b: Wader, clip: ClipName, u: number, detail: number): Posed {
       rod([e, mix(e, tip, 0.5), tip], [t3, t3 * 0.7, t3 * 0.25], tone(c, 0.92), 0, few);
     }
   });
-  b.more({ B, N, H, R, detail, lock, rod });
+  b.more({ m, seen, B, N, H, R, detail, lock, rod });
   seen(0, 0);
   return { mesh: m.done(true), flow: Float32Array.from(flow), short };
 }

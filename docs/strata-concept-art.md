@@ -349,9 +349,42 @@ New for them: `night.ts` (fire, fireflies, a veil of light along a way, rings of
 beasts that fade (`beasts`, `glow` and `Now.fade`), and a stag. Weak: the herd is small for its first five seconds and bunches as it climbs; little happens among the
 fireflies but the wave; the mountains look like folded cloth. Learned: big soft lights crowd a picture at once, small ones do not; and film on the card before showing,
 since a sum that goes wrong only there (a power of a number just under 0) burnt a white bar into the water that no still from here showed.
-**To come back to** (the owner, 2026-12-22, "we can return to later"): "the embers from the fire flicker oddly". Probably `fire` in `night.ts`: each spark's size
-swings some four times a second, which strobes at 30 frames, and the smallest are near what the brushes paint out.
+**The embers** (the owner, 2026-12-22): "the embers from the fire flicker oddly". Made anew on 2026-12-23 in `night.ts`: each spark is now a small streak that keeps its size, drifts and cools; before, its size
+and place jumped with noise. Sent again, not yet judged.
 [The recipe](../tools/strata-lab/concept/stage/recipes/night-lake.md).
+
+## Four new places (2026-12-23)
+
+The owner, for the night: "make a bunch of films for concept art so I can review when I wake up ... these films need to be very high quality." Four, each with its own light, each with one great thing in it.
+
+| film | what it shows | light | weak |
+| --- | --- | --- | --- |
+| `scenes/mist.ts`, 20 s, [recipe](../tools/strata-lab/concept/stage/recipes/walking-giant.md) | a flooded wood at daybreak; some of the trunks are a giant's legs, and it walks over the four on their islet | low sun in thick mist, three tones | plain toes; it is seen to be an animal early on |
+| `scenes/coast.ts`, 18 s, [recipe](../tools/strata-lab/concept/stage/recipes/sea-cliffs.md) | cliffs, a swell that breaks on rock, white birds that dive, and the whale that drove the fish up | sun through the tops of the waves | small bursts on the far cliffs |
+| `scenes/aloft.ts`, 20 s, [recipe](../tools/strata-lab/concept/stage/recipes/loose-hills.md) | loose hills over a sea of cloud: a village, mills, a spring, a way to walk from one to the next, a stream one can follow; great rays come up through the cloud | sunrise, rose over blue shadow | plain undersides; the cloud is one surface |
+| `scenes/pass.ts`, 20 s, [recipe](../tools/strata-lab/concept/stage/recipes/white-wall.md) | a file of shaggy beasts on a crest; an avalanche opposite, which at the end stands up behind them | hard cold sun from behind | at the end single heaps can be told apart |
+
+**What they would need of the land** (`recipes/four-places.ts` counts, over 40 km of walk on three days): the cloud sea and the white wall can be had on most days; the giant and the coast never, as the day's
+walk keeps away from lakes and the sea. The night lake's count was wrong until now: it had taken rivers for lakes.
+
+**The owner** (2026-12-23): "walker looks fine"; "loose hills is a great setting. The clouds seem to discontinuosly pop though"; "in the sea one there's probably too many birds. When birds dive it looks like they're dying. The
+whale seems a bit flat, I think making it more 'painting'like would help"; "white wall is a bit plain. Suggest ways to make it more interesting, though I'm also fine as it is." The two night films "look good now, embers are much better".
+Mended the same day: the clouds, the birds (240 down to 49, and those that dive come up again and fly off), the whale. All seven drawn again (2026-12-24, on [GitHub's machines](../tools/strata-lab/concept/films/README.md), about 50 minutes for all) without the pale line in the sky along edges (`looks.ts`, `clear`).
+
+**Learned:** `jumps.py` looks at the whole picture and passed a film whose clouds jumped every 2.5 s; `pops.py` looks at every corner by itself. An animal that only falls looks dead: what makes it alive is what it does before and after. It also found what nobody had seen, a pale flash in the night lake
+for one frame at a time: a thin sheet seen edge on, whose shader left its range (`night.ts`, `veil`).
+
+**Countries that lack something** (2026-12-23). The owner, through the lead: "Might also be worth it to generate concept art for biomes with issues." Eleven painted stills, each with a light of its own, numbered as the owner got them; what each needs is in its recipe.
+
+| | country | the ideas | recipe |
+| --- | --- | --- | --- |
+| 1-3 | sand dunes, "too plain" | rings of stone along a crest at evening; a caravan with lamps coming down a great dune at night; a green lake and a town of mud in the hollow, morning | [dunes](../tools/strata-lab/concept/stage/recipes/dunes.md) |
+| 4-6 | blue ice, the same | a whale under clear ice; a storm that froze as it broke; a ship held fast under northern lights | [ice](../tools/strata-lab/concept/stage/recipes/ice.md) |
+| 7-8 | golden plains, bushes "like tiny trees" and "copy pasted" | heaps of granite like islands, a herd in lit dust; a line of fire at dusk. **Nothing is sprinkled:** what grows stands together where there is a reason | [plains](../tools/strata-lab/concept/stage/recipes/plains.md) |
+| 9-11 | borders, "a bit more polish" | flower hills to plain at a stream; plain to red desert at a broken edge; giant forest to snow by height. **A border is a place of its own,** its grounds meet in crisp tongues | [borders](../tools/strata-lab/concept/stage/recipes/borders.md) |
+
+The owner has not chosen yet.
+Thrown snow and white water want to be made of hundreds of round heaps, small near us; one displaced surface turns to ice, spikes to a dandelion.
 
 ## Everyday wildlife: a dry canyon and a brook (2026-12-22)
 
@@ -367,11 +400,16 @@ etc. A bunch of wildlife basically. Can also add fish". Both are made of small t
 art style"; the trails "a bit excessive", and to be "somewhat proportional to animal speed"; the lizards "don't read as lizards. They look like they're doing pushups"; and "it pays to pay attention
 to details, the concept art needs to be very good". What was wrong: clips put end to end (a goat's whole body jumped a metre in one frame, from 1.8 to 7 m/s), trails that took no notice of speed, and
 lizards seen edge-on. Made anew: one unbroken movement worked out from where the feet are (`steps.ts`), trails by speed, a new lizard on a rock that leans towards us (`lizard.ts`), and a check that
-finds snaps (`smooth.ts`). **The brook's animals snap in the same way and wait for the same work.**
+finds snaps (`smooth.ts`). **The brook** was made again the same way (2026-12-23): rabbits, squirrel, deer and fox each planned from their feet and their weight (`hops.ts`), and a story for its second half, a fox that stalks a fish and misses.
 
 **Then:** "Looks better. The goats jumping look a bit weightless though, maybe your animation is only kinematic without properly considering forces?" It was. Two reasons, both measurable: they fell at a
 little over half the speed a goat falls (drawn a third too large, filmed at 0.85), and they went over each pillar at 3.7 to 4.4 m/s without braking, with a landing that came from nothing in one frame.
 Now each landing and each push is planned as a force (`steps.ts`, `bear`), and how deep they sink and how long they take is what comes of it.
+
+**The owner on the brook** (2026-12-23): "I was expecting fish swimming in the river. The jumping animation looks a bit strange, and the frequency of jumps is also a bit weird. Fish also seems a bit too
+big. Fox jumping needs to be more fluid and graceful." Made anew: a shoal that swims (`trout.ts`) in water one sees into, two leaps in place of eleven, smaller fish, and a fox whose leap is one line from the
+gather to the landing (`steps.ts`: `gather`, `alight`, the shape of its body in the air). The owner: "much better, though I think the fox fluiditity can be improved, and the pounce seems a bit forced: it seems like a big action to cover a small distance." It was: 1.3 m up to go 2 m on, and
+stopped dead. Now a dart of 0.42 s, 1.8 m on and no higher than it must; its hind feet swing in past the fore feet and what speed is left goes into a second jab (`steps.ts`: `deep`, `past`).
 
 New for them: `wild.ts`, eight animals. Learned: a dark animal against light leaves reads, one lit like the leaves does not; and one alarm that all of them answer,
 each a little later than the last, makes a picture out of many small things. [The canyon's recipe](../tools/strata-lab/concept/stage/recipes/dry-canyon.md) and

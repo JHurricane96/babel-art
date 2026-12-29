@@ -1,15 +1,23 @@
 {
- "at": "2026-12-26T16:39:35.277Z",
- "parts": 7,
- "frames": 7,
- "fps": 1,
- "limit": 1100,
- "commit": "38dca3037abd2d697d7da642b3d685162746d16e",
+ "at": "2026-12-28 20:32:51",
+ "parts": 8,
+ "frames": 240,
+ "fps": 30,
+ "limit": 600,
+ "commit": "99c0c9c6fd173284ec45442050cad7691b9ea674",
  "run": [
-  "../tools/strata-lab/painted/fan.mjs",
-  "part",
-  "--n={from}",
-  "--file={out}",
-  "--list=WyJ3YWxrLm1qcyBhc3RyYXkgLS1zZWVkPTIwMjYxMjI1IC0tdz03MzYgLS1oPTM3NiBcIi0td2l0aD0mZnVydGhlcj0yLjQmZmluZT0xXCIgXCItLWdvPTMuNDZrbTsrMTYwOzQuNzRrbTsxMi42a21cIiAtLW91dD13b3JzdC5qcGciLCJ3YWxrLm1qcyBhc3RyYXkgLS1zZWVkPTIwMjYxMjI1IC0tdz03MzYgLS1oPTM3NiBcIi0td2l0aD0mZnVydGhlcj0yLjQmZmluZT0xXCIgXCItLWdvPUdpYW50IGZvcmVzdDsrMzAwOzI1LjlrbVwiIC0tcGFjZT02IC0tdXA9MS43IC0tb3V0PXdvcnN0LmpwZyIsIkxBTkRTPW5ldyB3YWxrLm1qcyBhc3RyYXkgLS1zZWVkPTIwMjYxMjI3IC0tdz03MzYgLS1oPTM3NiBcIi0td2l0aD0mZnVydGhlcj0yLjQmZmluZT0xXCIgXCItLWdvPTNrbTs4LjVrbTsrMTYwOzE1a21cIiAtLW91dD13b3JzdC5qcGciLCJMQU5EUz1uZXcgd2Fsay5tanMgYXN0cmF5IC0tc2VlZD0yMDI2MTIyNyAtLXc9NzM2IC0taD0zNzYgXCItLXdpdGg9JmZ1cnRoZXI9Mi40JmZpbmU9MVwiIFwiLS1nbz0yNGttOzM3a207KzE2MFwiIC0tcGFjZT02IC0tdXA9OCAtLW91dD13b3JzdC5qcGciLCJ3YWxrLm1qcyBibGFua3MgLS1wYXRpZW50IC0tbGl0ZSAtLXBhY2U9MzAgLS1zZWVkPTIwMjYxMjI0Iiwid2Fsay5tanMgYmxhbmtzIC0tcGF0aWVudCAtLXBhY2U9MzAgLS1zZWVkPTIwMjYxMjI1IC0tYXQ9My40Iiwid2Fsay5tanMgZ3Jhc3MgLS1zZWVkPTIwMjYxMjI0IC0tYXQ9MTQuMiwxNS40Il0="
+  "tools/strata-lab/painted/walk.mjs",
+  "film",
+  "--seed=20261223",
+  "--w=1920",
+  "--h=1080",
+  "--skip={from}",
+  "--s={secs}",
+  "--crf=6",
+  "--out={out}",
+  "--weather=noon",
+  "--at=0.6",
+  "--pace=1",
+  "--up=45"
  ]
 }

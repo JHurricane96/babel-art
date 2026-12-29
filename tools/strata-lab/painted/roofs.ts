@@ -1,7 +1,7 @@
 // How high the eye may go where rock hangs over the way: in the tunnel through the glowing caves, and in the canyon's town. The land knows nothing of either, for it has one height at a place (caves.ts, newlands.ts); the view that rises over the way by
 // itself, or by hand, went up through the roof and stood in the rock for a while (the owner, 2026-12-26: "The entry had an overhead camera angle which meant we clipped through the tunnel top"). It comes down in good time before a roof, and goes up again behind it.
 import { CAVE, caveLine, caveRoof } from "./caves";
-import { TOWN, canyonWay, townRoof } from "./newlands";
+import { CAN, canyonWay, townRoof } from "./lands/canyon";
 import { placed, told } from "./regions";
 
 type Height = (x: number, z: number) => number;
@@ -13,14 +13,14 @@ const ROUND4 = [[3, 1], [-1, 3], [-3, -1], [1, -3]];
 export class Roofs {
   private all: Roof[] = [];
   constructor(ground: Height) {
-    const way = placed("Glowing caves", 700, 0), town = placed("Great canyon", TOWN.s, 0);
+    const way = placed("Glowing caves", 700, 0), T = CAN?.town, town = T && placed("Great canyon", T.at, 0);
     if (way) {
       const zero = ground(way.x, way.z) - 0.1;
       this.add("Glowing caves", CLEAR[0], CAVE.mouth - 40, CAVE.out + 40, caveLine, (s, d, x, z) => zero + (caveRoof(s, d, x, z)?.under ?? Infinity));
     }
-    if (town) {
-      const zero = ground(town.x, town.z) - canyonWay(TOWN.s);
-      this.add("Great canyon", CLEAR[1], TOWN.s - TOWN.half - 10, TOWN.s + TOWN.half + 10, () => 0, (s, d) => zero + (townRoof(s - TOWN.s, d)?.under ?? Infinity));
+    if (T && town) {
+      const zero = ground(town.x, town.z) - canyonWay(T.at);
+      this.add("Great canyon", CLEAR[1], T.at - T.half - 10, T.at + T.half + 10, () => 0, (s, d) => zero + (townRoof((s - T.at) * T.k, d * T.hand)?.under ?? Infinity));
     }
   }
   private add(land: string, clear: number, from: number, to: number, line: Roof["line"], at: Roof["at"]) {

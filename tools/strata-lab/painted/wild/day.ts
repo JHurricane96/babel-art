@@ -50,10 +50,15 @@ export function weatherOf(seed: number, H: Hours, end: number, biome: (s: number
   const r = dice(seed * 31 + 7), out: Weather[] = [], first = H.hour(0), last = H.hour(end);
   if (H.storm !== undefined && H.storm < last) { const s = H.at(H.storm); out.push({ from: H.storm, to: H.storm + 0.06, s: [s - 400, s + 700], is: "storm" }); }
   const wet = (h: number) => { const z = BIOMES[biome(H.at(h))]?.zone ?? -1, k = landKey(biome(H.at(h))); return ALSO[k]?.some((q) => q[0][0][0] === "peacock") ? 1 : z === ZONE.OCEANIC || z === ZONE.RAINFOREST || z === ZONE.MONSOON ? 0.5 : z === ZONE.CONTINENTAL || z === ZONE.BOREAL || z === ZONE.SAVANNA ? 0.25 : 0; };
-  for (let k = 0, n = 1 + Math.floor(3 * r()); k < 60 && n > 0; k++) {
-    const h = first + 0.8 + (last - first - 1.6) * r(), long = 0.25 + 0.3 * r();
-    if (r() > wet(h + long / 2) || out.some((w) => h < w.to + 1 && h + long > w.from - 1)) continue;
-    out.push({ from: h, to: h + long, s: [H.at(h) - 900, H.at(h + long) + 900], is: "rain" }), n--;
+  for (let k = 0, n = 1 + Math.floor(3 * r()); k < 120 && n > 0; k++) {
+    const h = first + 0.8 + (last - first - 1.6) * r(), long = 0.25 + 0.3 * r(), all = [h, h + long / 2, h + long].every((q) => wet(q) === 1);
+    // (the first one where peacocks live, if we come through such a land: they dance in it)
+    if ((!out.some((w) => w.is === "rain") && k < 40 ? !all : r() > wet(h + long / 2)) || out.some((w) => h < w.to + 1 && h + long > w.from - 1)) continue;
+    const s: [number, number] = [Math.round(H.at(h) - 350), Math.round(H.at(h + long) + 350)];
+    // (none before a cave or in it: there it would rain through the roof)
+    let roof = false; for (let a = s[0] - 300; a < s[1] + 300; a += 100) roof ||= BIOMES[biome(Math.max(0, Math.min(end, a)))]?.name === "Glowing caves";
+    if (roof) continue;
+    out.push({ from: h, to: h + long, s, is: "rain" }), n--;
   }
   return out.sort((a, b) => a.from - b.from);
 }
@@ -95,8 +100,8 @@ export function live(R: Range, H: Hours, weather: Weather[], seed: number, { bus
     },
     /** Where the way to the water ends from a square, and how far that is. */
     spring = (c: number) => { let k = 0; while (R.toWater[c] >= 0 && R.toWater[c] !== c && k++ < 60) c = R.toWater[c]; return R.water[c] === 0 ? c : -1; },
-    settle = (x0: number, z0: number, wide: number, near: boolean, hunters = false) => {
-      const c0 = cellOf(R, x0, z0), g = c0 < 0 ? undefined : pick(c0, hunters), way = g && WAYS[kindOfName(g[0][0])];
+    settle = (x0: number, z0: number, wide: number, near: boolean, hunters = false, who?: [string, number, number][]) => {
+      const c0 = cellOf(R, x0, z0), g = c0 < 0 ? undefined : (who ?? pick(c0, hunters)), way = g && WAYS[kindOfName(g[0][0])];
       if (!g || !way) return;
       // (of some places the best: in the open to those who walk by, its water within their sight, good grass)
       let best: [number, number, number] | undefined, most = 0;
@@ -143,6 +148,8 @@ export function live(R: Range, H: Hours, weather: Weather[], seed: number, { bus
   const end = R.near.reduce((a, b) => Math.max(a, b), 0);
   for (let s = 60; s < end; s += (150 + 140 * r()) / busy) { const [x, z] = R.at(s); settle(x, z, 520, true); }
   // (and in every land that has hunters some of them every few kilometres, when those they hunt are there)
+  // (and peacocks where a shower comes over their land as we go through it)
+  for (const w of weather) if (w.is === "rain") for (let s = w.s[0] + 350; s < w.s[1] - 300; s += 420) { const c = cellOf(R, ...R.at(s)), g = c < 0 ? undefined : ALSO[landKey(R.biome[c])]?.find((q) => q[0][0][0] === "peacock"); if (g) settle(...R.at(s), 170, true, false, g[0]); }
   for (let s = 900 + 900 * r(); s < end; s += (1900 + 900 * r()) / busy) { const [x, z] = R.at(s); settle(x, z, 700, true, true); }
   const TILE = 25;
   for (let j = 0; j < R.h; j += TILE) for (let i = 0; i < R.w; i += TILE) {
