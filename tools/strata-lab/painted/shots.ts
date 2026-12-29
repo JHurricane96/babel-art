@@ -68,6 +68,8 @@ export function held(az: number, want: number, most: number, way: number): numbe
   const t = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), k = smooth(1.5, 0.9, Math.abs(t(az - way)));
   return want + t(az + Math.max(-most, Math.min(most, t(want - az))) - want) * k;
 }
+/** Where to look while something is played beside the way: at the three and at it, so that neither is out of the picture; and where it lies too far round for both, at it. `az`: the three, `to`: the scene; `half`: half of what is seen (radians). */
+export function both(az: number, to: number, half: number) { const e = Math.atan2(Math.sin(to - az), Math.cos(to - az)), a = Math.abs(e); return az + Math.sign(e) * (a < 1.4 * half ? 0.64 * a : a - 0.504 * half); }
 /** Whether the three are with us. They are only as long as we go no faster than they can run, and never behind us: after 30x, two seconds of it, the page still went at 40 m/s when they were put before it; it ran past them, waited for them at a crawl for most of a minute, and
  * looked round at them all the while (the owner's mark, 2026-12-26; `sums/lag.ts`). */
 export class Apart {
@@ -89,9 +91,9 @@ export class Aside {
   private on = "";
   private since = 0;
   /** `id`, `worth`: what one looks at just now (looks.ts), if anything. */
-  step(dt: number, now: number, id?: string, worth = 0) {
-    if (this.on && (this.on !== id || now - this.since > 11)) (this.on = ""), (this.last = now);
-    if (!this.on && id && worth >= 1.5 && now - this.last > 100) (this.on = id), (this.since = now);
+  step(dt: number, now: number, id?: string, worth = 0, /** Something is played there: all the way, for as long as it is on. */ played = false) {
+    if (this.on && (this.on !== id || (now - this.since > 11 && !played))) (this.on = ""), (this.last = now);
+    if (!this.on && id && (played || (worth >= 1.5 && now - this.last > 100))) (this.on = id), (this.since = now);
     this.wide += ((this.on ? 1 : 0) - this.wide) * (1 - Math.exp(-dt / 1.3));
   }
   land(now: number) { (this.wide = 0), (this.on = ""), (this.last = now - 60); }
@@ -187,7 +189,7 @@ export class Shots {
   land() { this.on = this.right = this.up = this.beside = this.x = this.z = this.vx = this.vz = this.lift = this.lifts = 0; this.v.fill(0); this.look = { on: 0, right: 0, up: 1.2 }; this.deck = this.shot = undefined; this.hand = 1; this.kept = 99; this.quiet = 9; }
   /** `us`, `them`: how far along the road we and the middle of them are (m); `v`: how fast we go; `free`: how far to a side (1: right) of a place of the road the camera may go without running into something (m); `open`: to which side of a place of the
    * road there is more to see. `high`: how high the walk has the camera over the road (m). */
-  step(dt: number, us: number, them: number, v: number, decks: Deck[] | undefined, room: (m: number, side: number, most: number, /** So much higher than now it may go for it (m). */ lift?: number) => number, open: (m: number) => number, scout?: Scout, high = 4.6, /** They stand at a viewpoint. */ vista?: Vista, /** Who comes toward us, or stands there. */ folk: Passer[] = []) {
+  step(dt: number, us: number, them: number, v: number, decks: Deck[] | undefined, room: (m: number, side: number, most: number, /** So much higher than now it may go for it (m). */ lift?: number) => number, open: (m: number) => number, scout?: Scout, high = 4.6, /** They stand at a viewpoint. */ vista?: Vista, /** Who comes toward us, or stands there. */ folk: Passer[] = [], /** Something is played beside the way, to this side of it (wild/stage.ts): it stays behind them then, on the other side of the way, so that they and it are in one picture. */ played?: 1 | -1) {
     // (two metres of air between it and what stands there: beside the last gap of the islands it went by a rock with none, and sailed 27 m up over it)
     const free = (m: number, side: number, most: number) => Math.min(most, Math.max(0, room(m, side, most + 3) - 2));
     const early = 2.2 * v, d = decks?.find((q) => q.to - q.from > 12 && them > q.from - early && them < q.to - Math.min(4, 0.1 * (q.to - q.from))), pace = Math.max(0.5, v);
@@ -207,6 +209,9 @@ export class Shots {
       // (once it must come in, because the other side is near, it comes in for good)
       if (far < 0.75 * want && them > d.mid) this.back = true;
       if (far > 2 && !this.back) (right = this.side * far), /* (behind them all the same, and behind us if need be: over the stones we wait for them, and were level with them for 20 s) */ (on = q * Math.max(-10, them - us - 1.4 * far)), (up = -0.9 * q), (beside = q);
+    } else if (played) {
+      (this.shot = undefined), (this.quiet = 0);
+      if (this.hand === played && this.kept > 5) (this.hand = -played), (this.kept = 0);
     } else {
       const next = decks?.find((q) => q.to - q.from > 12 && q.from > them)?.from ?? 1e9;
       this.quiet += dt;

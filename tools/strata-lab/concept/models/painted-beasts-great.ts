@@ -9,6 +9,7 @@ const DEG = Math.PI / 180,
 // ---- The brown bear, 1.1 m at the shoulder and higher at its hump: heavy, low headed, grizzled over the back.
 const BR = { coat: hex("#50463e"), dark: hex("#332c28"), grizzle: hex("#81735f"), nose: hex("#242120"), muzzle: hex("#756657") };
 const bear = (BR: Record<"coat" | "dark" | "grizzle" | "nose" | "muzzle", V3>, ear = 1): Build => ({
+  melt: 0.13,
   coat: BR.coat,
   under: BR.dark,
   trunk: [
@@ -182,6 +183,7 @@ function trunk(k: Kit) {
   k.rod(pts, r, (i) => folds(i * 2.2, mix(EL.coat, EL.dark, 0.3 * (i / n))), 0.1, [6, 8, 12][k.detail]);
 }
 const ELEPHANT: Build = {
+  melt: 0.3,
   coat: EL.coat,
   under: tone(EL.coat, 0.84),
   pale: [-0.3, -0.95],
@@ -199,9 +201,9 @@ const ELEPHANT: Build = {
   mark: (x, up, own) => mix(folds(x * 13 + 3 * up, own), EL.dust, 0.5 * smooth(0.1, 0.95, up + 0.12 * Math.sin(x * 7))),
   nape: (s, up, own) => mix(own, EL.dust, 0.4 * smooth(0.2, 0.9, up) * smooth(1.2, 0.2, s)),
   limb: (t, own) => folds(t * 44, own),
-  hind: { at: [-1, 1.72], z: 0.36, len: [0.76, 0.66, 0.22, 0.17], r: [[0.33, 0.44], [0.25, 0.3], [0.18, 0.2], [0.168, 0.18], [0.185, 0.2], [0.21, 0.225]], low: tone(EL.coat, 0.9), hoof: EL.nail, hock: -4, lean: 0.3 },
+  hind: { at: [-1, 1.72], z: 0.36, len: [0.76, 0.66, 0.22, 0.17], r: [[0.33, 0.44], [0.25, 0.3], [0.18, 0.2], [0.168, 0.18], [0.185, 0.2], [0.21, 0.225]], low: tone(EL.coat, 0.9), hoof: EL.nail, hock: -4, lean: 0.3, soft: true },
   tall: 0.03,
-  fore: { at: [0.7, 1.74], z: 0.36, len: [0.66, 0.6, 0.4, 0.17], r: [[0.3, 0.37], [0.225, 0.255], [0.185, 0.2], [0.168, 0.18], [0.185, 0.2], [0.215, 0.23]], low: tone(EL.coat, 0.9), hoof: EL.nail, lean: 0.3 },
+  fore: { at: [0.7, 1.74], z: 0.36, len: [0.66, 0.6, 0.4, 0.17], r: [[0.3, 0.37], [0.225, 0.255], [0.185, 0.2], [0.168, 0.18], [0.185, 0.2], [0.215, 0.23]], low: tone(EL.coat, 0.9), hoof: EL.nail, lean: 0.3, soft: true },
   neck: { at: [0.98, 2.3], long: 0.56, lie: 8, r: [[-0.25, 0, 0.42, 0.54, 0.56], [0.3, 0, 0.42, 0.5, 0.54], [0.7, 0, 0.4, 0.44, 0.48], [1, 0, 0.37, 0.38, 0.42]] },
   head: [
     [-0.34, 0.04, 0.2, 0.2, 0.24],

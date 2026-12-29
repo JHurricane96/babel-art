@@ -148,7 +148,7 @@ const fishing = (o: Own): Folk => {
 
 /** Bent over a pit in the snow, sawing a block out of its side with a long blade: three strokes, a stop; they draw it out, ease their back and look
  * at what is cut, then bend and set it in again. */
-const cutting = (o: Own): Folk => {
+export const cutting = (o: Own): Folk => {
   const at = (u: number): Doing => {
       // the blade, 1 up and -1 down; how far they have straightened; the look aside
       const y = beats(u, [0.9, -1, 0.75, -1, 1, -0.8, -0.8, 1.25, 1.4, 1.4, 1.05, 0.9]),

@@ -2,6 +2,7 @@
 // ones before it lead one to expect. Deflated, a day is some 0.4 MB. A world made in the browser goes through the same rounding (`settled`), so that the land is the same to the last
 // bit however one came by it.
 import type { LandData } from "../vista/land";
+import type { Doing, Life, Planned } from "./wild/kinds";
 import { type Plot, type Road, shut, unshut } from "./road";
 import type { Spot } from "./survey";
 
@@ -12,7 +13,16 @@ export interface Day {
   /** Its road and what is built along it. */
   road?: Road;
   plots?: Plot[];
+  /** What will be seen of its animals along the road, by the metre of it (wild/scout.ts); and those that live near it at the hour we are there (wild/plan.ts, `shown`). */
+  scenes?: Planned[];
+  life?: Life;
+  /** How long its walk is (m), as the hours go by it. */
+  long?: number;
 }
+const DOING: Doing[] = ["graze", "rest", "drink", "bathe", "trek", "watch", "hunt", "feed", "flee", "court", "fight", "shelter"],
+  /** A group's day as a row of whole numbers, each point told by how far it is from the one before. */
+  short = (l: Life) => ({ ...l, groups: l.groups.map((g) => [g.id, g.of, g.track.flatMap((q, i) => { const p = g.track[i - 1] ?? { hour: 0, x: 0, z: 0 }; return [Math.round(q.hour * 1000) - Math.round(p.hour * 1000), Math.round(q.x) - Math.round(p.x), Math.round(q.z) - Math.round(p.z), DOING.indexOf(q.doing), Number(q.needs.map((v) => Math.min(9, Math.round(v * 9))).join(""))]; })]) }),
+  unshort = (l: ReturnType<typeof short>): Life => ({ ...l, groups: l.groups.map((q) => { const [id, of, n] = q as [number, [string, number][], number[]], track: Life["groups"][number]["track"] = []; let h = 0, x = 0, z = 0; for (let i = 0; i < n.length; i += 5) (h += n[i]), (x += n[i + 1]), (z += n[i + 2]), track.push({ hour: h / 1000, x, z, doing: DOING[n[i + 3]], needs: [...String(n[i + 4]).padStart(5, "0")].map((c) => Number(c) / 9) as [number, number, number, number, number] }); return { id, of, track }; }) });
 /** The floats: the smallest difference that is kept, and whether there are places without a value (-1e9). */
 const FLOATS = { h: [1 / 64, false], wet: [1 / 64, true], rough: [1 / 4096, false] } as const,
   BYTES = ["sea", "biome", "zone", "rock", "region"] as const,
@@ -70,7 +80,7 @@ export function pack(d: Day): Uint8Array {
   const way = L.route?.coarse ?? [],
     w = [0, 1].map((c) => Int32Array.from(way, (p) => Math.round(p[c] / FINE)));
   for (const a of w) parts.push(planes(a.map((v, i) => v - (i > 1 ? 2 * a[i - 1] - a[i - 2] : i ? a[i - 1] : 0))));
-  const head = new TextEncoder().encode(JSON.stringify({ seed: L.seed, n, cell: L.cell, places: L.places, climbs: L.climbs, gorge: L.gorge, dams: L.dams, eased: L.eased, route: L.route && { from: L.route.from, parts: L.route.parts, ...(L.route.led && { led: L.route.led }) }, spots, road: d.road && shut(d.road), plots: d.plots, sizes: parts.map((p) => p.length) })),
+  const head = new TextEncoder().encode(JSON.stringify({ seed: L.seed, n, cell: L.cell, places: L.places, climbs: L.climbs, gorge: L.gorge, dams: L.dams, eased: L.eased, scores: L.scores, route: L.route && { from: L.route.from, parts: L.route.parts, ...(L.route.led && { led: L.route.led }) }, spots, road: d.road && shut(d.road), plots: d.plots, scenes: d.scenes, life: d.life && short(d.life), long: d.long, sizes: parts.map((p) => p.length) })),
     out = new Uint8Array(4 + head.length + parts.reduce((s, p) => s + p.length, 0));
   new DataView(out.buffer).setUint32(0, head.length);
   out.set(head, 4);
@@ -79,11 +89,11 @@ export function pack(d: Day): Uint8Array {
 }
 export function unpack(b: Uint8Array): Day {
   const size = new DataView(b.buffer, b.byteOffset).getUint32(0),
-    { seed, n, cell, places, climbs, gorge, dams, eased, route, spots, road, plots, sizes } = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + size)));
+    { seed, n, cell, places, climbs, gorge, dams, eased, scores, route, spots, road, plots, scenes, life, long, sizes } = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + size)));
   let o = 4 + size,
     k = 0;
   const next = () => b.subarray(o, (o += sizes[k++])),
-    land = { seed, n, cell, places, ...(climbs?.length && { climbs }), ...(gorge && { gorge }), ...(dams?.length && { dams }), ...(eased?.length && { eased }) } as LandData;
+    land = { seed, n, cell, places, ...(climbs?.length && { climbs }), ...(gorge && { gorge }), ...(dams?.length && { dams }), ...(eased?.length && { eased }), ...(scores && { scores }) } as LandData;
   for (const f of Object.keys(FLOATS) as Floats[]) {
     const [step, holes] = FLOATS[f],
       q = whole(next()),
@@ -108,7 +118,7 @@ export function unpack(b: Uint8Array): Day {
     for (let i = 1; i < coarse.length; i++) coarseAt.push(coarseAt[i - 1] + Math.hypot(coarse[i][0] - coarse[i - 1][0], coarse[i][1] - coarse[i - 1][1]));
     land.route = { ...route, coarse, coarseAt };
   }
-  return { land, spots, road: road && unshut(road), plots };
+  return { land, spots, road: road && unshut(road), plots, ...(scenes && { scenes }), ...(life && { life: unshort(life) }), ...(long && { long }) };
 }
 /** A world as it would come out of its file. */
 export const settled = (land: LandData): LandData => unpack(pack({ land, spots: [] })).land;

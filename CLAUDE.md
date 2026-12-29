@@ -34,6 +34,9 @@ to be sped up again and again. Keep them fast from the start:
   does.
 - **For a new class of problem, write a dedicated check** in `harness/checks/` and add it to the
   README's table, rather than repeating slow whole runs.
+- **Aim checks at what changed; sweep rarely.** (The owner, 2026-12-29, to save tokens and the render desk.) While something is being made: only the checks, places and days that the change can
+  touch, asked for by whoever made it. The full round (tester, whole list, speed old against new) comes once for a batch, just before it goes to the integration page. Queue on the desk
+  whatever gets you on faster ("I only want to help increase your iteration speed and the final quality of Vista"); several questions in one job, cleared when read.
 - **Time checks** (`run.mjs` prints timings). If one takes more than a minute or two, make it faster
   before running it again.
 

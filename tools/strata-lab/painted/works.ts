@@ -338,7 +338,7 @@ export class Works {
       w.u.siteAt.value.set(w.site.x - o.x, w.site.y, o.z - w.site.z);
       for (const m of [w.near, w.far, ...w.turns, ...w.plainer.map((p) => p.mesh), w.caster]) m?.geometry.boundingSphere!.center.copy(m.userData.middle as THREE.Vector3).add(w.u.siteAt.value);
     }
-    this.smoke.from(this.all.flatMap((w) => w.site.smoke.map(([x, y, z]) => new THREE.Vector3(x, y, z).add(w.u.siteAt.value))));
+    this.smoke.from(this.all.flatMap((w) => w.site.smoke.map(([x, y, z, steam]) => Object.assign(new THREE.Vector3(x, y, z).add(w.u.siteAt.value), { steam: !!steam }))));
   }
   /** `mark`: how far along the road one is, so many metres along the way; `of`: the other way about. */
   step(w: { now: number; x: number; z: number; along: number; long: number; /** The way as it lies, without what `straight` does to it: what is laid by it must not depend on what is there already. */ raw: (s: number) => [number, number]; mark: (s: number) => number; of: (m: number) => number }, origin: { x: number; z: number }) {
@@ -416,9 +416,9 @@ export class Works {
   }
 }
 
-/** Smoke from chimneys: soft puffs that rise, drift off with the wind, grow and thin out. */
+/** Smoke from chimneys: soft puffs that rise, drift off with the wind, grow and thin out. And steam from hot water: the same, white, broad and slow (told by a number less than nothing in `fire.w`). */
 const PUFFS = 22,
-  FIRES = 14;
+  FIRES = 24;
 class Smoke {
   mesh: THREE.Mesh;
   private g = new THREE.InstancedBufferGeometry();
@@ -434,21 +434,21 @@ class Smoke {
         transparent: true,
         depthWrite: false,
         uniforms: { windT: AIR.windT, blow: AIR.blow, gust: AIR.gust, low: SKY.low, top: SKY.top, sc: SKY.sc },
-        vertexShader: `attribute vec4 fire; uniform float windT, gust; uniform vec2 blow; varying vec2 q; varying float age, who;
+        vertexShader: `attribute vec4 fire; uniform float windT, gust; uniform vec2 blow; varying vec2 q; varying float age, who, steam;
           // (a puff is drawn out along the way it goes, as far as to the next one: blown fast they would be a row of dots)
-          void main() { float life = 11.0, i = fire.w; who = fract(i * 0.6180339); age = fract(windT / life + i / ${PUFFS.toFixed(1)}); float t = age * life; q = position.xy;
-            vec3 c = fire.xyz + vec3(blow.x, 0.0, blow.y) * (0.5 + 2.4 * gust) * t * (0.35 + 0.65 * smoothstep(0.0, 5.0, t)) + vec3(0.0, 1.15 * t * (1.0 - 0.035 * t), 0.0) + 0.35 * age * vec3(sin(t * 0.9 + who * 20.0), 0.6 * sin(t * 1.3 + who * 9.0), cos(t * 0.8 + who * 14.0));
-            float r = 0.22 + 0.24 * t * (0.8 + 0.4 * who); vec3 v = vec3(blow.x, 0.0, blow.y) * (0.5 + 2.4 * gust) * (0.35 + 0.65 * smoothstep(0.0, 5.0, t)) + vec3(0.0, 1.15 * (1.0 - 0.07 * t), 0.0); vec2 way = (viewMatrix * vec4(v, 0.0)).xy; float go = length(way); way = go > 1e-3 ? way / go : vec2(0.0, 1.0);
+          void main() { steam = step(fire.w, -0.5); float life = mix(11.0, 17.0, steam), i = abs(fire.w) - steam; who = fract(i * 0.6180339); age = fract(windT / life + i / ${PUFFS.toFixed(1)}); float t = age * life; q = position.xy;
+            vec3 c = fire.xyz + vec3(blow.x, 0.0, blow.y) * (0.5 + 2.4 * gust) * t * (0.35 + 0.65 * smoothstep(0.0, 5.0, t)) + vec3(0.0, mix(1.15, 0.62, steam) * t * (1.0 - mix(0.035, 0.022, steam) * t), 0.0) + mix(0.35, 1.3, steam) * age * vec3(sin(t * 0.9 + who * 20.0), 0.6 * sin(t * 1.3 + who * 9.0), cos(t * 0.8 + who * 14.0));
+            float r = mix(0.22 + 0.24 * t * (0.8 + 0.4 * who), 1.1 + 0.3 * t * (0.7 + 0.6 * who), steam); vec3 v = vec3(blow.x, 0.0, blow.y) * (0.5 + 2.4 * gust) * (0.35 + 0.65 * smoothstep(0.0, 5.0, t)) + vec3(0.0, 1.15 * (1.0 - 0.07 * t), 0.0); vec2 way = (viewMatrix * vec4(v, 0.0)).xy; float go = length(way); way = go > 1e-3 ? way / go : vec2(0.0, 1.0);
             vec4 p = viewMatrix * vec4(c, 1.0); p.xy += way * position.y * max(r, 1.15 * go * life / ${PUFFS.toFixed(1)}) + vec2(-way.y, way.x) * position.x * r; gl_Position = projectionMatrix * p; }`,
-        fragmentShader: `uniform vec3 low, top, sc; varying vec2 q; varying float age, who; void main() { float d = length(q); float a = smoothstep(1.0, 0.1, d) * 0.6 * smoothstep(0.0, 0.05, age) * pow(1.0 - age, 1.5); if (a < 0.004) discard; gl_FragColor = vec4(mix(low, top, 0.55) * (0.5 + 0.16 * q.y) + sc * 0.012, a); }`,
+        fragmentShader: `uniform vec3 low, top, sc; varying vec2 q; varying float age, who, steam; void main() { float d = length(q); float a = smoothstep(1.0, 0.1, d) * 0.6 * smoothstep(0.0, 0.05, age) * pow(1.0 - age, 1.5); if (a < 0.004) discard; gl_FragColor = vec4(mix(mix(low, top, 0.55) * (0.5 + 0.16 * q.y) + sc * 0.012, mix(low, top, 0.3) * (0.92 + 0.12 * q.y) + sc * 0.03, steam), a * mix(1.0, 0.62, steam)); }`,
       }),
     );
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 12;
   }
-  from(fires: THREE.Vector3[]) {
+  from(fires: (THREE.Vector3 & { steam?: boolean })[]) {
     const n = Math.min(FIRES, fires.length);
-    for (let i = 0; i < n; i++) for (let k = 0; k < PUFFS; k++) this.at.set([fires[i].x, fires[i].y, fires[i].z, k + i * 0.37], (i * PUFFS + k) * 4);
+    for (let i = 0; i < n; i++) for (let k = 0; k < PUFFS; k++) this.at.set([fires[i].x, fires[i].y, fires[i].z, fires[i].steam ? -1 - k - i * 0.37 : k + i * 0.37], (i * PUFFS + k) * 4);
     this.g.instanceCount = n * PUFFS;
     this.g.getAttribute("fire").needsUpdate = true;
     this.mesh.visible = n > 0;

@@ -1,6 +1,7 @@
 // What people have built beside the way, and what floats over it: the artist's houses, boats and rocks (../concept/models), chosen by the country and stood on the land by rule,
 // each site one mesh. Made by the worker; works.ts draws it. World metres: x east, z north.
 import { marksOf } from "./marks";
+import { crewAt, wonderAt } from "./wonders";
 import { towerFire } from "../concept/models/painted-headland";
 import { lightFire } from "../concept/models/painted-lighttower";
 import type { Tied } from "./kites";
@@ -46,7 +47,10 @@ export interface Site {
   /** Where nothing may grow: x, z, r. */
   clear: [number, number, number][];
   /** Chimneys, from the middle. */
-  smoke: [number, number, number][];
+  /** (With a 1 at its end: steam.) */
+  smoke: [x: number, y: number, z: number, steam?: number][];
+  /** What it is worth to look at, and from how far off (looks.ts), if that is not told by its kind. */
+  worth?: [number, number];
   /** Kites that are tied to a post here (kites.ts), from the middle. */
   kites?: Tied[];
   /** It hangs in the air. */
@@ -263,7 +267,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
     zone = BIOMES[biome]?.zone ?? -1,
     parts: Part[] = [],
     taken: [number, number, number][] = [],
-    smoke: [number, number, number][] = [],
+    smoke: Site["smoke"] = [],
     folk: Site["folk"] = [],
     flocks: Site["flocks"] = [],
     mown: Site["mown"] = [],
@@ -271,7 +275,8 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
   // (a floating rock is a wonder: two or three a day. It finds room anywhere, the others do not, so it is drawn far more often than its share of the tries)
   // ("hamlet:ger": one of that kind, wherever it is, to look at it)
   let of: string | undefined;
-  if (kind) [kind, of] = kind.split(":");
+  // (at its first colon only: what comes after may have more of them, as the great things and the lookouts have)
+  if (kind) { const at = kind.indexOf(":"); if (at > 0) (of = kind.slice(at + 1)), (kind = kind.slice(0, at)); }
   // (by the water boats come before anything else)
   const banks = kind === undefined || kind === "boats" ? shores(mx, mz, R) : [];
   if (kind === undefined && banks.length >= 2 && R(4) < 0.9) kind = "boats";
@@ -287,6 +292,31 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
     const [q, az, x, z] = of!.split(":").slice(1).map(Number);
     parts.push({ model: "painted-lookout", seed: q, params: {}, x, y: ground(x, z), z, fx: Math.sin(az), fz: Math.cos(az), fine: 2 });
     taken.push([x, z, 2.4]);
+  } else if (kind === "mark" && of!.startsWith("crew:")) {
+    // (a row of people at work, and nothing built: wonders.ts, `crewsOn`)
+    for (const h of crewAt(of!.slice(5))) if (clearOfWay(lane, h.x, h.z, 1.6)) folk.push(h);
+    if (!folk.length) return undefined;
+    // (and the baskets the young rice comes in, behind them)
+    { const [, , az, x, z] = of!.split(":").map(Number), bx = x - 3.2 * Math.sin(az), bz = z - 3.2 * Math.cos(az); parts.push({ model: "creels", seed: 1 + (seed % 900), params: {}, x: bx, y: ground(bx, bz) - 0.03, z: bz, fx: Math.sin(az), fz: Math.cos(az) }), taken.push([bx, bz, 1]); }
+  } else if (kind === "mark" && of!.startsWith("wonder:")) {
+    // (a country's great thing: wonders.ts says where, and of what pieces)
+    const o = wonderAt(of!.slice(7)); if (!o) return undefined;
+    const turned = (t: number): [number, number] => [Math.sin(o.az + t), Math.cos(o.az + t)];
+    for (const [i, q] of o.m.pieces.entries()) {
+      const [x, z] = o.at(q.u, q.v), size = q.size ?? 1, r = q.r * size, g = under(x, z, r), [fx, fz] = turned(q.turn ?? 0);
+      if (q.deep && !(deep(x, z) > q.deep[0] && deep(x, z) < q.deep[1])) continue;
+      const level = q.level === undefined ? undefined : (([a, b]) => ground(a, b) + deep(a, b))(o.at(q.u + q.level, q.v));
+      if (i && ((!g.dry && !q.wet) || g.hi - g.lo > (q.up ?? 0.5 * r + 0.4) || !clearOfWay(lane, x, z, r + 2) || !free(x, z, 0.8 * r))) continue;
+      parts.push({ model: q.model, seed: q.seed, params: q.params ?? {}, x, y: (level ?? (q.mid ? ground(x, z) : g.lo * 0.7 + g.hi * 0.3)) - (q.sink ?? 0), z, fx, fz, fine: q.fine ?? (i ? 1 : 2), size });
+      taken.push([x, z, r]);
+    }
+    if (parts[0]) for (const [a, b, c] of o.m.smoke ?? []) smoke.push([parts[0].x + a * parts[0].fx + c * parts[0].fz, parts[0].y + b, parts[0].z + a * parts[0].fz - c * parts[0].fx, o.m.steam ? 1 : 0]);
+    for (const q of o.m.folk ?? []) {
+      const [x, z] = o.at(q.u, q.v), g = under(x, z, 0.6), [fx, fz] = turned(q.turn);
+      if (g.dry && g.hi - g.lo < 0.5 && clearOfWay(lane, x, z, 2.2) && free(x, z, 0.4)) folk.push({ kind: q.kind, x, z, fx, fz }), taken.push([x, z, 0.4]);
+    }
+    for (const q of o.m.flocks ?? []) { const [x, z] = o.at(q.u, q.v), g = under(x, z, 3); if (g.dry && g.hi - g.lo < 1.8 && clearOfWay(lane, x, z, 5)) flocks.push({ group: q.group, x, z, ux: 1, uz: 0, along: q.room, across: q.room }); }
+    if (o.w.glade) { const l = Math.hypot(mx - o.x, mz - o.z); for (let d = o.m.r; d < l - 3; d += 7) taken.push([o.x + ((mx - o.x) * d) / l, o.z + ((mz - o.z) * d) / l, 6 + (6 * d) / l]); }
   } else if (kind === "mark") {
     const l = marksOf(of!);
     if (!l?.length) return undefined;
@@ -693,8 +723,9 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
       m++;
     }
   }
-  const x = parts.reduce((a, p) => a + p.x, 0) / parts.length,
-    z = parts.reduce((a, p) => a + p.z, 0) / parts.length,
+  const all = parts.length ? parts : folk,
+    x = all.reduce((a, p) => a + p.x, 0) / all.length,
+    z = all.reduce((a, p) => a + p.z, 0) / all.length,
     y = ground(x, z),
     r = parts.reduce((a, p) => Math.max(a, Math.hypot(p.x - x, p.z - z)), 0) + 6,
     still = parts.filter((p) => !p.on),
@@ -711,7 +742,8 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
       return { built: made([p], () => 1), at: [p.x - x + ax, p.y - y + at[1], -(p.z - z) + az], axis: [dx, axis[1], dz], speed: (p.model === "windsails" ? 0.55 : 0.42) * (0.85 + 0.3 * hash2(p.seed, 3, 811)) };
     }),
     clear: taken.map(([a, b, c]) => [a, b, c + 1.2]),
-    smoke: smoke.map(([a, b, c]) => [a - x, b - y, -(c - z)]),
+    smoke: smoke.map(([a, b, c, d]) => [a - x, b - y, -(c - z), d]),
+    ...(kind === "mark" && of!.startsWith("wonder:") && { worth: [2.6, 900] as [number, number] }),
     kites: parts.filter((p) => p.model === "kitepost").map((p) => ({ at: [p.x - x, p.y - y, -(p.z - z)], seed: p.seed, long: Number(p.params?.long ?? 42), size: p.size ?? 1 })),
     floats: kind === "skystone",
     still: kind === "isle" || undefined,

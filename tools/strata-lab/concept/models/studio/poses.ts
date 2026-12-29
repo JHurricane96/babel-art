@@ -21,6 +21,8 @@ const args = process.argv.slice(2),
   SUN: V3 = [-0.55, 0.62, 0.56],
   COLS = 8,
   CH = Math.round(PX * 0.8);
+/** (what swims lies under y 0, out of the picture: it is lifted into it) */
+const lifted = <M extends { positions: Float32Array }>(m: M, b: { middle: number; front: number; rear: number }) => (b.middle < 0 ? { ...m, positions: m.positions.map((v, i) => (i % 3 === 1 ? v - b.middle + 0.5 * (b.front - b.rear) : v)) } : m);
 let bad = 0;
 const fault = (s: string) => (bad++, console.log("  FAULT " + s));
 for (const name of names) {
@@ -42,7 +44,7 @@ for (const name of names) {
         short = Math.max(short, p.short);
         tris[detail] = p.mesh.indices!.length / 3;
       }
-      if (short > 0.012 * b.middle) fault(`${name} ${c}: a foot that should be down is ${(short * 100).toFixed(1)} cm off its place`);
+      if (short > 0.012 * Math.abs(b.middle)) fault(`${name} ${c}: a foot that should be down is ${(short * 100).toFixed(1)} cm off its place`);
       if (low < -0.035 * b.middle - 0.01 - ((b as { under?: number }).under ?? 0)) fault(`${name} ${c}: ${(-low * 100).toFixed(1)} cm under the ground`);
     }
     const most = (b.budget ?? beastBudget)[detail];
@@ -53,7 +55,7 @@ for (const name of names) {
     let ok = 0,
       all = 0;
     for (const turn of [0, 0.7, 1.5]) {
-      const [a, z] = [d + 1, d].map((q) => shot([b.pose("walk", 0.1, q).mesh], 200, 160, Math.min(130 / (b.front - b.rear), 145 / b.top), turn, SUN).z.map((v) => (v > -1e8 ? 1 : 0))),
+      const [a, z] = [d + 1, d].map((q) => shot([lifted(b.pose("walk", 0.1, q).mesh, b)], 200, 160, Math.min(130 / (b.front - b.rear), b.middle < 0 ? 999 : 145 / b.top), turn, SUN).z.map((v) => (v > -1e8 ? 1 : 0))),
         near = (m: Float32Array, i: number) => {
           for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (m[i + y * 200 + x]) return 1;
           return 0;

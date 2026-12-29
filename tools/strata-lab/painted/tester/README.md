@@ -12,9 +12,11 @@ node tools/strata-lab/painted/tester/run.mjs sweep '{"at":[1.7,5,10.2]}' --pack=
 | `sweep.js` | walks on at places, with the camera held still a few frames at a time; what changes at once (`spikes`), what has changed most within one stand of the camera (`slow`), and small pictures of the way (`stills`) |
 | `angles.js` | where the camera looks on the walk with everything on: ahead, a little aside, to the side, back; whether the three are ever behind or the walk crawls; each viewpoint, with a picture as it holds (`"rush":15`: 30x for two seconds after 15) |
 | `herds.js` | each herd round a place from several distances: how much is seen of its bodies and of its reflections, and a picture (`"wet":true`: only those that stand in water; `"far":[0]`: from the way; `"lie":true`: how the land lies between) |
+| `caught.js` | the animals' scenes (`../wild/stage.ts`) on a stretch, walked as it is: did each begin, was its best moment in the picture, how far off, how high, how much of the picture is really they (drawn with and without them), for how much of its length; whoever came or went in view; pictures at its best and at `more` seconds: `{"at":[[35.2,6,100]],"more":[4,20]}` |
 | `feet.js` | one animal of a herd from near by, its sharp shadow drawn as it is, without bias, and finer: where a gap between feet and shadow comes from |
 | `arriving.js` | herds that have just come, at a quarter, a half, three quarters of their coming, large: solid or hollow, and whether they come in view |
 | `turn.js` | the view turned quickly: what comes into it late |
+| `sand.js` | do the streams of sand on the wind go on evenly, or do they jump? (over the dunes: those on the ground and what blows off the crests; the sand alone, looking four ways, one thing moving at a time; `"up":45` from above; about 25 s a way) |
 | `pair.js` | is something faster than it was: old and new in turn on one page, so that the card's heat is the same for both (`place-time.js` times whole versions, one after the other) |
 | `trim.js` | is anything missing now that only what lies inside the picture is drawn (trees, low things, tufts of grass): the same moment drawn so and whole, value for value |
 | `spots.js` | a picture from places of the day toward places of the world, as `shores.ts` names them; from 60 m up too |
