@@ -64,8 +64,10 @@ const lostcity: Model = (seed, P) => {
   for (let i = 0; i < [10, 34, 90][D] * (0.3 + left); i++) { const a = h1(i * 2.3 + ph) * TAU, x = Math.cos(a) * (t0.a + 0.4 + 5 * h1(i * 3.9) ** 2), z = Math.sin(a) * (t0.b + 0.4 + 5 * h1(i * 5.3) ** 2), inside = i % 3 === 0, px = inside ? x * 0.62 : x * 1.02, pz = inside ? z * 0.62 : z * 1.02, y = S.at(px, pz), s = 0.22 + 0.5 * h1(i * 7.7) ** 2; if (Math.abs(pz) < stairW + 0.9 && px > 0) continue; chunk(m, [px, y + s * 0.25, pz], [s * 1.35, s * 0.8, s], i + ph, col([px, y, pz], [0, 0.4, 0], i), D < 2); }
   if (S.fig) fig(Y, S, seed);
   // ---- Trees that have seeded themselves on it: a stout foot on an edge, and roots that run down over the stone to the ground
+  // (each city its own corner; a second tree stands across from the first)
+  const turn = Math.floor(4 * h1(ph * 1.7 + 0.9)), deep = h1(ph * 2.3 + 4.1) < 0.4 ? 3 : 2;
   for (let i = 0; i < S.trees; i++) {
-    const k = i === 0 ? Math.max(0, S.n - 2) : Math.floor(R() * S.n) , t = tiers[k], sx = i % 2 ? -1 : 1, sz = (i % 4) < 2 ? 1 : -1, x = sx * (t.a - r_(R, 0.7, 1.3)), z = sz * lerp(stairW + 2.2, t.b - 0.9, R() ** 0.6), y = t.y1, h = r_(R, 8, 15), g = 0.34 + 0.03 * h;
+    const k = i === 0 ? Math.max(0, S.n - deep) : Math.floor(R() * S.n), t = tiers[k], sx = (turn < 2 ? 1 : -1) * (i % 2 ? -1 : 1), sz = (turn % 2 ? 1 : -1) * (i % 2 ? -1 : 1), x = sx * (t.a - r_(R, 0.7, 1.3)), z = sz * lerp(stairW + 2.2, t.b - 0.9, R() ** 0.6), y = t.y1, h = r_(R, 8, 15), g = 0.34 + 0.03 * h;
     into(Y, [PAINTED.oak(seed * 7 + i, { h, detail: D })].flat().map((q) => (q.kind === "foliage" ? { ...q, colors: q.colors.map((v, e) => v * [0.72, 0.9, 0.7][e % 3]) } : q)), (p) => [p[0] + x, p[1] + y - 0.1, p[2] + z]);
     const nr = [3, 5, 10][D]; for (let q = 0; q < nr; q++) { const a = Math.atan2(sz * (q % 3 === 2 ? 1 : 0.25), sx) + (h1(q * 3.7 + i * 5 + ph) - 0.5) * 2.7, th = g * r_(R, 0.24, 0.46); creep(Y, S, x + Math.cos(a) * g, z + Math.sin(a) * g, a, th, r_(R, 3.2, 7.5) + (y > 3 ? 3 : 0), q * 1.7 + i * 23 + ph, [[x + Math.cos(a) * g * 0.3, y + g * 2.4, z + Math.sin(a) * g * 0.3]], [th * 1.15]); }
   }
