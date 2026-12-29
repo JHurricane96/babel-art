@@ -59,14 +59,13 @@ export interface Show {
 /** What the camera and the three are told of a scene: where it is now (`y` over the ground there), what it is worth (0 to 1), whether one should stop for it, and by the page's clock when it began, when its best moment is and when it is over. `view`: the metre of
  * the way from which it is seen best. Not begun: `best` is when it would be if we went on so. */
 export interface Sight { id: string; scene: string; size: Planned["size"]; x: number; y: number; z: number; worth: number; stop: boolean; view: number; begun?: number; best: number; ends: number; /** From its beginning to its best (s). */ lead: number }
-/** (A hare is to be seen, too: the small ones stand nearer to the road.) */
-const tiny = (s?: Scene, cast?: readonly (readonly [string, ...unknown[]])[]) => !!s && !!cast?.length && s.size !== "great" && !s.near && cast.every(([q]) => /fox|hare|marmot|prairie|otter|meerkat|squirrel|jackal|caracal|badger|heron|egret/.test(q));
 const turned = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** The scenes call them by the names they had before the artist made them anew (builds.ts knows both). */
 export const PLAYED: Record<string, string> = { "red-fox": "fox", "brown-hare": "hare", "wild-boar": "boar", "wild-piglet": "piglet" }, played = (k: string) => PLAYED[k] ?? k;
-/** Who is lost in high grass: it is kept short where they play (`mown`). */
-const LOW = /^(heron|egret|hare|fox|marmot|meerkat|prairie-dog|otter|beaver|peacock|peahen|owl|lynx|caracal|jackal|coyote|piglet|monkey|panda|vulture|eagle|crab|badger|squirrel)$/;
+/** Who is lost in high grass, and a speck from thirty metres: they play nearer to us, where it is kept short (`mown`); and it is short where vultures and eagles come down. */
+const LOW = /^(heron|egret|hare|fox|marmot|meerkat|prairie-dog|otter|beaver|peacock|peahen|owl|lynx|caracal|jackal|coyote|piglet|monkey|panda|badger|squirrel|crab)$/, SHORT = /^(vulture|eagle)$/;
+const tiny = (s?: Scene, cast?: readonly (readonly [string, ...unknown[]])[]) => !!s && s.size !== "great" && !s.near && LOW.test(cast?.[0]?.[0] ?? ""), mows = (p: Planned) => LOW.test(p.cast[0]?.[0] ?? "") || SHORT.test(p.cast[0]?.[0] ?? "");
 /** Bodies somebody changes into while a scene plays. */
 const WEARS: Record<string, string[]> = { peacock: ["peacock-dance"], vulture: ["vulture-flying", "gazelle"], eagle: ["eagle-flying"] };
 export class Stage {
@@ -146,7 +145,7 @@ export class Stage {
       try { play = scene.make(of, this.house.place, w.now); } catch (e) { console.warn(`${p.scene} at ${Math.round(p.s)} m:`, e); continue; }
       const o: Show = { p: of, scene, play, id: `scene:${p.scene}:${Math.round(p.s)}`, since: w.now, stood: 0 };
       this.on.push(o), this.house.bring(o, Math.hypot(p.x - w.x, p.z - w.z) > 40);
-      if (LOW.test(p.cast[0]?.[0] ?? "")) this.mow();
+      if (mows(p)) this.mow();
       break; // (one a step)
     }
     // (where to look, `about`: it leaps from the whole herd to the one that is run down; the eye goes over)
@@ -179,7 +178,7 @@ export class Stage {
   /** Told when that changes. */
   changed?: () => void;
   private mow() {
-    this.mown = this.on.filter((o) => LOW.test(o.p.cast[0]?.[0] ?? "")).flatMap(({ p, scene }): [number, number, number, number][] => { const r = Math.min(13, 6 + 0.6 * scene.room), a = p.face + 0.7; return [[p.x, p.z, r, 0.84], [p.x + 0.6 * r * Math.sin(a), p.z + 0.6 * r * Math.cos(a), 0.7 * r, 0.8]]; });
+    this.mown = this.on.filter((o) => mows(o.p)).flatMap(({ p, scene }): [number, number, number, number][] => { const r = Math.min(13, 6 + 0.6 * scene.room), a = p.face + 0.7; return [[p.x, p.z, r, 0.84], [p.x + 0.6 * r * Math.sin(a), p.z + 0.6 * r * Math.cos(a), 0.7 * r, 0.8]]; });
     this.changed?.();
   }
   /** Not more of them than there may be: of each kind so many fewer, but one. */
@@ -222,7 +221,7 @@ export class Stage {
         [ax, az] = w.at(Math.max(0, s - this.before(scene, off, few) + 7)), aside = Math.abs(turned(Math.atan2(x - vx, z - vz) - Math.atan2(ax - vx, az - vz))),
         fine = scene.needs(p, place) * see * (1.25 - Math.abs(off - (great ? 23 : little ? 10 : scene.near ? scene.near + 4 : 14)) / 50) * clamp(1 - (aside - 0.5) / 0.5, 0.05, 1);
       // (trees between us and it, on the last of the way there: they hide more than the land does)
-      const v = fine > most ? fine * [eyes[1], eyes[2], eyes[3]].reduce((a, [q, r]) => a + this.house.open(q, r, tx, tz) ** 3 / 3, 0) : 0;
+      const v = fine > 0.5 * most ? fine * [eyes[1], eyes[2], eyes[3]].reduce((a, [q, r]) => a + this.house.open(q, r, tx, tz) ** 3 / 3, 0) : 0;
       if (v > 0.35 * most) good.push([v, p]), (most = Math.max(most, v));
     }
     // (rather none than one that nobody sees)
@@ -232,7 +231,7 @@ export class Stage {
     // (a hunt runs where it likes, and the land has its say: so the great ones are gone through beforehand, unseen, and that one is taken whose best moment comes before us)
     let best: Planned | undefined, top = 0; const said = new Set<number>();
     for (const [v, p] of good) {
-      if (said.size > 3 || top > 0.7 || this.left(p, w) < 300) break;
+      if (said.size > 3 || top > 0.7 || (said.size && this.left(p, w) < 300)) break;
       // (another place, not the same one three steps on)
       const at = Math.round(p.s / 12) + 1e5 * p.side; if (said.has(at)) continue; said.add(at);
       for (let q: Planned = p, n = 0; n < 2; n++) {
