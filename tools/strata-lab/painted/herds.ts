@@ -971,7 +971,7 @@ export class Herds {
   }
   /** Tell the card (each frame that is drawn). */
   tell(now: number) {
-    this.thrown.tell(this.stage.on.flatMap((o) => o.play.marks?.(now) ?? []), this.g.origin, this.g.height, (x, z) => snowy(BIOMES[this.g.kind(x, z)]), (x, z) => earthy(BIOMES[this.g.kind(x, z)].earth));
+    this.thrown.tell(this.stage.on.flatMap((o) => o.play.marks?.(now) ?? []), this.g.origin, this.g.height, /* (where the land is not laid yet it has no kind: 255) */ (x, z) => { const b = BIOMES[this.g.kind(x, z)]; return !!b && snowy(b); }, (x, z) => earthy((BIOMES[this.g.kind(x, z)] ?? BIOMES[0]).earth));
     for (const h of this.all) {
       const come = h.soft ? 1 - Math.min(1, (now - h.since) / 3) : 0,
         go = h.until === undefined ? 0 : Math.min(1, (now - h.until) / 1.5),
