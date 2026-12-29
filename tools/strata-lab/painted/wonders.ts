@@ -11,12 +11,13 @@ import { springFoot, springSteam } from "../concept/models/painted-fire";
 import { stairFoot } from "../concept/models/painted-rice";
 import { towerFoot } from "../concept/models/painted-salt";
 import { highFoot } from "../concept/models/painted-high";
+import { bridgeFoot, bridgePlan, pileFoot } from "../concept/models/painted-stonelands";
 
 /** One piece of it: metres from its middle, `u` along the way it faces, `v` to the right of that; `turn`: radians from there. Each stands on the ground where it is; what finds none that is even enough (`up`, m under its `r`) or dry is left out, but the first, without which there is nothing. */
 export interface Piece { model: string; seed: number; params?: Params; u: number; v: number; turn?: number; r: number; up?: number; size?: number; sink?: number; /** It may stand in water. */ wet?: boolean; /** In how much detail near by (2 for the first, 1 for the others). */ fine?: number; /** It stands by its middle and not by the lowest of its ground. */ mid?: boolean }
 /** One of them, made: how far all of it reaches (m), how high it is, its pieces; what smokes or steams (metres of its first piece, up from its ground); who is about and what they keep, as in sites.ts. */
 export interface Made {
-  r: number; tall: number; pieces: Piece[]; smoke?: [number, number, number][];
+  r: number; tall: number; pieces: Piece[]; /** It has an opening so wide (m) along its front, large enough for the way itself to go through. */ through?: number; smoke?: [number, number, number][];
   folk?: { kind: string; u: number; v: number; turn: number }[]; flocks?: { group: [string, number, number][]; u: number; v: number; room: number }[];
 }
 export interface Wonder {
@@ -66,6 +67,14 @@ export const WONDERS: Record<string, Wonder[]> = {
     const seed = any(R, 1), foot = highFoot(seed), r = foot.r;
     return { r, tall: foot.h, pieces: [{ model: "highhouse", seed, params: { lit: 0.8 }, u: 0, v: 0, r, sink: 0.6 }, ...round(R, 100, some(R, 3, 2, 4), r + 3, r + 22, (k) => ({ model: "flagmast", seed: any(R, k), r: 2, up: 2.4, turn: 6.283 * R(k + 1), mid: true }))] };
   } }],
+  "Red rock towers": [{ name: "rockbridge", up: 6, off: [18, 130], lie: "level", make(R) {
+    const seed = any(R, 1), foot = bridgeFoot(seed), r = foot.r;
+    return { r, tall: foot.h, through: foot.clear > 12 && bridgePlan(seed).holes.length === 1 ? foot.clear : undefined, pieces: [{ model: "rockbridge", seed, u: 0, v: 0, r, fine: 1 }, ...round(R, 100, some(R, 3, 1, 3), r + 14, r + 60, (k) => ({ model: "hoodoo", seed: any(R, k), r: 4, up: 3, turn: 6.283 * R(k + 1) })), ...round(R, 200, some(R, 4, 2, 5), r + 5, r + 40, (k) => ({ model: "ledgejuniper", seed: any(R, k), r: 1.6, up: 2, turn: 6.283 * R(k + 1) }))] };
+  } }],
+  "Golden plains": [{ name: "boulderpile", up: 5, off: [26, 150], lie: "level", make(R) {
+    const seed = any(R, 1), foot = pileFoot(seed), r = foot.r;
+    return { r, tall: foot.h, pieces: [{ model: "boulderpile", seed, u: 0, v: 0, r }, ...round(R, 100, some(R, 3, 2, 5), r + 6, r + 42, (k) => ({ model: "boulder-granite", seed: any(R, k), r: 2.4, up: 1.6, turn: 6.283 * R(k + 1), size: 0.8 + 1.1 * R(k + 2) }))] };
+  } }],
 };
 const of = (seed: number) => (k: number) => hash2(seed, k, 887);
 export const wonderOf = (name: string) => Object.values(WONDERS).flat().find((w) => w.name === name);
@@ -95,6 +104,14 @@ export function wondersOn(R: { way: [number, number][]; at: number[] }, seed: nu
 }
 function place(R: { way: [number, number][]; at: number[] }, w: Wonder, from: number, to: number, seed: number, free: (s: number, x: number, z: number, r: number) => boolean): Found | undefined {
   const rnd = of(seed), m = w.make(rnd), { r, tall } = m; let best: Found | undefined;
+  // (the way goes through it, wherever it lies straight enough for that; then nothing else is asked)
+  if (m.through) for (let s = from; s < to; s += 20) {
+    const [x, z] = pointAt(R.way, R.at, s), [ax, az] = pointAt(R.way, R.at, s - 14), [bx, bz] = pointAt(R.way, R.at, s + 14), l = Math.hypot(bx - ax, bz - az) || 1, dx = (bx - ax) / l, dz = (bz - az) / l, g = lies(x, z, r * 0.8); if (!g.dry || g.hi - g.lo > w.up) continue;
+    let off = 0, turn = 0; for (let q = -r - 10; q <= r + 10; q += 5) { const [px, pz] = pointAt(R.way, R.at, s + q); off = Math.max(off, Math.abs((px - x) * dz - (pz - z) * dx)); } for (let q = 30; q <= 210; q += 30) { const [px, pz] = pointAt(R.way, R.at, Math.max(0, s - q)); turn = Math.max(turn, Math.abs((px - x) * dz - (pz - z) * dx) / q); }
+    if (off > 0.5 * m.through - 4.5 || !free(s, x, z, -1)) continue; const worth = 9 + 3 * (1 - Math.min(1, turn)) - (g.hi - g.lo) / w.up + 0.5 * rnd(Math.round(s)), face = Math.atan2(-dx, -dz);
+    if (!best || worth > best.worth) best = { s: Math.round(s * 4) / 4, as: `mark:wonder:${w.name}:${seed}:${face.toFixed(3)}:${x.toFixed(2)}:${z.toFixed(2)}`, x, z, r, worth, name: w.name };
+  }
+  if (best) return best;
   for (let s = from; s < to; s += Math.max(24, (to - from) / 60)) {
     const [px, pz] = pointAt(R.way, R.at, s), [ax, az] = pointAt(R.way, R.at, s - 12), [bx, bz] = pointAt(R.way, R.at, s + 12), l = Math.hypot(bx - ax, bz - az) || 1, dx = (bx - ax) / l, dz = (bz - az) / l;
     for (const side of [1, -1]) for (let k = 0; k < 5; k++) {

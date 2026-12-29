@@ -233,7 +233,7 @@ function tunnel(R: Road) {
   if (!p || !q) return;
   const a = nearestOn(R, ...p, 12), b = nearestOn(R, ...q, 12);
   if (a === undefined || b === undefined || b < a) return;
-  lay(R, a, b, [pointAt(R.way, R.at, a), ...Array.from({ length: 53 }, (_, i) => at(CAVE.mouth - 40 + ((CAVE.out - CAVE.mouth + 80) * i) / 52)!), pointAt(R.way, R.at, b)], []);
+  lay(R, a, b, [pointAt(R.way, R.at, a), ...Array.from({ length: 1 + Math.round((CAVE.out - CAVE.mouth + 80) / 20) }, (_, i, l = Math.round((CAVE.out - CAVE.mouth + 80) / 20)) => at(CAVE.mouth - 40 + ((CAVE.out - CAVE.mouth + 80) * i) / l)!), pointAt(R.way, R.at, b)], []);
 }
 /** Leads the road along another path between two metres of it, which goes over decks: `at` says by which of its points each begins, has its middle and ends. */
 function lay(R: Road, a: number, b: number, path: Way, over: { is: Pick<Deck, "kind" | "site" | "half" | "pace" | "stones">; at: [number, number, number]; line: [number, number, number][] }[]): (k: number) => number {
@@ -564,7 +564,7 @@ export function plots(R: Road, places: Spot[], seed: number): Plot[] {
   });
   // (and what each of the older countries has that is great: where it is seen best. Not on a climb nor by a deck, and not right before one of the day's places)
   for (const w of wondersOn(R, seed, (s, x, z, r) => !R.climbs?.some((c) => s > c.from - 60 && s < c.to + 60) && !held(R).some(([a, b]) => s > a - 90 && s < b + 90) && places.every((p) => Math.hypot(p.x - x, p.z - z) > r + 45) &&
-    out.every((q) => Math.hypot(q.x - x, q.z - z) > r + q.r + 60) && clearOf(R, s).every(([a, b]) => Math.hypot(a - x, b - z) > r + 4))) out.push({ s: w.s, seed: 1 + out.length, nth: 0, kind: "mark", as: w.as, x: w.x, z: w.z, r: w.r });
+    out.every((q) => Math.hypot(q.x - x, q.z - z) > r + q.r + 60) && (r < 0 || clearOf(R, s).every(([a, b]) => Math.hypot(a - x, b - z) > r + 4)))) out.push({ s: w.s, seed: 1 + out.length, nth: 0, kind: "mark", as: w.as, x: w.x, z: w.z, r: w.r });
   const marks = out.length;
   let s = 160 + 200 * hash2(seed, 1, 827),
     nth = Math.floor(5 * hash2(seed, 3, 827)),

@@ -16,11 +16,11 @@ const EARTH = ["#efdcb4", "#e2bf92", "#f2e2c2", "#d9a987"];
 /** What lies or stands on a ledge beside the path: metres on, metres toward the gorge (less than 0: by the wall), turned how, how large. */
 const RESTS: [string, number, number, number, number, Params?][][] = [
   [["shrine", 0, -8.4, 0, 1.2], ["folk-sit", 4.6, -7.6, 0.4, 1]],
-  [["onetree", 0, -10, 0, 1, { kind: "ledgejuniper", h: 5.4 }]],
+  [["ledgejuniper", 0, -10, 0, 1, { h: 5.4 }]],
   [["cairn", 0, 7.4, 0, 1.2]],
   [["handcart", 0, -7.4, 0.3, 1.1], ["crates", 3.4, -8.4, 1, 1], ["folk-tea", -3.6, -7.8, 0.3, 1]],
   [["polelantern", 0, -7.4, 0, 1, { lit: 1 }], ["pots", 2.4, -8.2, 0.7, 1.1]],
-  [["onetree", 0, 8, 0, 1, { kind: "ledgejuniper", h: 4 }], ["folk-sit-2", 4, 6.8, 3.2, 1]],
+  [["ledgejuniper", 0, 8, 0, 1, { h: 4 }], ["folk-sit-2", 4, 6.8, 3.2, 1]],
   [["ruin", 0, -13, 0.4, 0.8]],
 ];
 export function canyonMarks(): Piece[][] {

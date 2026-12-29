@@ -2,7 +2,7 @@
 // know where they want them: `s` metres into the land (0 to 5000), `d` metres to the side its sea or gorge lies on. The road takes them up among all that is built (road.ts, `plots`).
 import { G, ground } from "../vista/land";
 import type { Params } from "../concept/models/types";
-import { CAPS, CAVE, HUTS, LAMPS } from "./caves";
+import { CAVE, caveLine } from "./caves";
 import { canyonMarks } from "./lands/canyon-things";
 import { floodMarks } from "./lands/flood";
 import { moorMarks } from "./lands/moor";
@@ -69,19 +69,19 @@ const MARKS: Record<string, () => Piece[][]> = {
   "Flooded forest": floodMarks,
   // (the roof over the caves lies by the ground in the middle of their hall: cavern.ts)
   "Glowing caves": () => [
-    [{ model: "caveroof", s: (CAVE.hall[0] + CAVE.hall[1]) / 2, d: 0, to: "world" }],
-    [{ model: "cairn", seed: 1, s: 980, d: 9 }, { model: "polelantern", seed: 0, params: { lit: 1 }, s: CAVE.mouth - 8, d: 9 }, { model: "polelantern", seed: 1, params: { lit: 1 }, s: CAVE.out + 10, d: -8 }],
+    [{ model: "caveroof", s: CAVE.mid, d: 0, to: "world" }],
+    [{ model: "cairn", seed: 1, s: CAVE.mouth - 320, d: 9 }, { model: "polelantern", seed: 0, params: { lit: 1 }, s: CAVE.mouth - 8, d: 9 }, { model: "polelantern", seed: 1, params: { lit: 1 }, s: CAVE.out + 10, d: -8 }],
     // lamps along the causeway and in the passages, by turns to the right and to the left
-    ...[0, 1, 2].map((t): Piece[] => LAMPS.filter((l) => l.t === t).map(({ i, s, d }): Piece => ({ model: "polelantern", seed: (t + i) % 4, params: { lit: 1 }, s, d, round: i }))),
+    ...[0, 1, 2].map((t): Piece[] => CAVE.lamps.filter((l) => l.t === t).map(({ i, s, d }): Piece => ({ model: "polelantern", seed: (t + i) % 4, params: { lit: 1 }, s, d, round: i }))),
     // toadstools as high as houses, which light the place (cavelight.ts), each group for itself: they are far apart
-    ...CAPS.map(({ s, d, h, wet, round }, i): Piece[] => [{ model: "glowcaps", seed: i, params: { h }, s, d, round: round ?? i, ...(wet ? { at: "water" as const } : {}) }]),
+    ...CAVE.caps.map(({ s, d, h, wet, round }, i): Piece[] => [{ model: "glowcaps", seed: i, params: { h }, s, d, round: round ?? i, ...(wet ? { at: "water" as const } : {}) }]),
     // who lives by the lake: huts on stilts under the far wall, their nets and boats
-    ...[0, 1].map((t): Piece[] => HUTS.filter((_, i) => i % 2 === t).map(([s, d, seed, round]): Piece => ({ model: "stilthut", seed, params: { lit: 1 }, s, d, to: "out", round, at: "water" }))),
-    [{ model: "levernet", seed: 0, params: { up: 0.6 }, s: 1655, d: 66, to: "out", at: "water" }, { model: "flatboat", seed: 0, s: 1690, d: 62, round: 0.5, at: "water", afloat: true }, { model: "flatboat", seed: 2, s: 1622, d: 58, round: 2.1, at: "water", afloat: true }, { model: "flatboat", seed: 1, s: 1880, d: 40, round: 1.2, at: "water", afloat: true }],
+    ...[0, 1].map((t): Piece[] => CAVE.huts.filter((_, i) => i % 2 === t).map(([s, d, seed, round]): Piece => ({ model: "stilthut", seed, params: { lit: 1 }, s, d, to: "out", round, at: "water" }))),
+    ...(CAVE.huts.length ? [((): Piece[] => { const [s, d] = CAVE.huts[0], in1 = d > caveLine(s) ? -1 : 1; return [{ model: "levernet", seed: 0, params: { up: 0.6 }, s: s - 12, d: d + 24 * in1, to: "out", at: "water" }, ...[0, 1, 2].map((i): Piece => ({ model: "flatboat", seed: i, s: s + 26 * (i - 0.6), d: d + in1 * (21 + 4 * i), round: 0.5 + 1.3 * i, at: "water", afloat: true }))]; })()] : []),
     // on the island, under the hole in the roof, the one tree there is
-    [{ model: "ancient-oak", seed: 1, s: (CAVE.hall[0] + CAVE.hall[1]) / 2 + 2, d: -25, size: 1.5 }, { model: "shrine", seed: 1, params: { lit: 1 }, s: (CAVE.hall[0] + CAVE.hall[1]) / 2 - 8, d: 14, to: "out", round: Math.PI }],
+    ((): Piece[] => { const over = Math.abs(CAVE.hd - caveLine(CAVE.mid)) < 20, side = CAVE.foot[1] > 0 ? 1 : -1; return [{ model: "ancient-oak", seed: CAVE.seed % 7, s: CAVE.mid + 2, d: CAVE.hd + (over ? 0.78 * CAVE.isle * side : 0), size: 1.5 }, { model: "shrine", seed: 1, params: { lit: 1 }, s: CAVE.mid - 8, d: CAVE.hd - 14 * side, to: "out", round: side > 0 ? 0 : Math.PI }]; })(),
     // lanterns along the ravine that leads up to the mouth, nearer to each other the nearer one is; and away from it on the other side
-    ...[[700, -850, 960], [-1050, 1130, -1200], [2350, -2440, 2560], [-2720, 2900]].map((l, t): Piece[] => l.map((m, i): Piece => ({ model: "polelantern", seed: (t + i) % 4, params: { lit: 1 }, s: Math.abs(m), d: m > 0 ? 4.4 : -4.4, round: i }))),
+    ...[[-600, 450, -340], [250, -170, 100], [90, -180, 300], [-460, 640]].map((l, t) => l.map((m) => Math.sign(m) * ((t < 2 ? CAVE.mouth - Math.abs(m) : CAVE.out + Math.abs(m))))).map((l, t): Piece[] => l.map((m, i): Piece => ({ model: "polelantern", seed: (t + i) % 4, params: { lit: 1 }, s: Math.abs(m), d: m > 0 ? 4.4 : -4.4, round: i }))),
   ],
   "High pass": () => [
     // in the gap: the tower one has seen from the moor on, and the heap of stones whoever comes over adds one to
