@@ -1,9 +1,10 @@
 // The day's way as it is walked, found once for the whole day, and all that is built along it. So a day has one way, one row of houses, and the trees keep clear of the same lanes, whoever comes to it from
 // wherever. (Till 2026-12-24 each arrival looked for a way of its own: two of them ran up to 700 m apart past the same place, and the houses with them.)
 import { ROPE, marksHere, marksOf } from "./marks";
-import { BRIDGES, CANYON, PLANKS, STONES, aloftWay, rimAt } from "./newlands";
+import { CAN, rimAt } from "./lands/canyon";
+import { BRIDGES, PLANKS, STONES, aloftWay } from "./newlands";
 import { CAVE, caveLine } from "./caves";
-import { placed } from "./regions";
+import { inCanyon, placed } from "./regions";
 import { hash2, smooth } from "../vista/common";
 import type { Climb } from "../vista/bench";
 import { type Journey, append, cumulativeOf, pointAt, refine, tailOf, walls } from "../vista/journey";
@@ -181,11 +182,12 @@ function crossing(R: Road, g: Gorge) {
 }
 /** The canyon's lookout, a long piece of the plain that stands by itself: the road goes over to it on one rope bridge, along its top, and back to the rim over another further on. */
 function lookout(R: Road) {
-  const [ss, thick, gap, by] = CANYON.lookout,
-    land = "Great canyon",
+  const O = CAN?.lookout;
+  if (!O) return;
+  const { at: ss, thick, gap, by } = O,
     // the two ends: where each bridge is, and round it so far along the way and so far out
     ends = [ss - by, ss + by].map((q) => {
-      const o = placed(land, q, 0),
+      const o = inCanyon(q, 0),
         s = o && nearestOn(R, o.x, o.z, 12),
         rim = rimAt(q);
       return o && s !== undefined ? { o, s, rim, w: Math.min(40, Math.max(14, rim - 6)), rope: ROPE(rim, gap), p: (on: number, out: number): [number, number] => [o.x + o.on[0] * on + o.out[0] * out, o.z + o.on[1] * on + o.out[1] * out] } : undefined;
@@ -197,7 +199,7 @@ function lookout(R: Road) {
     leave = [-0.62, -0.3, -0.08].map((k, i) => A.p(k * A.w, [0.08, 0.3, 0.62][i] * A.w)),
     join = [0.08, 0.3, 0.62].map((k, i) => B.p(k * B.w, [0.62, 0.3, 0.08][i] * B.w)),
     // (along the middle of the rock: as far out as that is there)
-    along = Array.from({ length: 9 }, (_, i) => ss - by + 22 + ((2 * by - 44) * i) / 8).map((q): [number, number] => { const o = placed(land, q, rimAt(q) + gap + thick - 2)!; return [o.x, o.z]; }),
+    along = Array.from({ length: 9 }, (_, i) => ss - by + 22 + ((2 * by - 44) * i) / 8).map((q): [number, number] => { const o = inCanyon(q, rimAt(q) + gap + thick - 2)!; return [o.x, o.z]; }),
     top0 = [A.p(0, A.rim + gap + 4), A.p(2.5, A.rim + gap + 11), A.p(9, A.rim + gap + 16.5)],
     top1 = [B.p(-9, B.rim + gap + 16.5), B.p(-2.5, B.rim + gap + 11), B.p(0, B.rim + gap + 4)],
     path = [pointAt(R.way, R.at, A.s - A.w), ...leave, A.p(0, Math.min(A.rim - 6, A.w)), ...KS.map((k) => A.p(0, A.rope.out(k))), ...top0, ...along, ...top1, ...KS.map((k) => B.p(0, B.rope.out(-k))), B.p(0, Math.min(B.rim - 6, B.w)), ...join, pointAt(R.way, R.at, B.s + B.w)],
@@ -260,17 +262,17 @@ function leapt(ends: [number, number], base: number, at: (s: number, d: number) 
     });
   return { site: `stones:${all.slice(1, -1).map((o) => o.map((v) => v.toFixed(2)).join(",")).join(";")}`, line, all };
 }
-/** From one floating island to the next, and over the clefts in the cliff, on bridges of rope and planks: the road lies straight there already (newlands.ts), so they are only laid under it. */
+/** From one floating island to the next, over the clefts in the cliff, and over the inner gorge of the great canyon, on bridges of rope and planks: the road lies straight there already (newlands.ts, lands/canyon.ts), so they are only laid under it. */
 function bridges(R: Road) {
-  const land = "Floating islands";
+  const isles = "Floating islands", X = CAN?.crossing;
   // (on an island a bridge lies on the last step before the edge, which is just where it is told to be. The cliff is drawn from a point every 2 m and gives way so much before its edge: there it lies two steps back)
   const last = BRIDGES.length - 1,
-    all = [...BRIDGES.map(([a, b, sag], i) => ({ a: a + (i ? 1 : -2), b: b - (i < last ? 1 : -2), sag, in: [i ? 1 : 2, i < last ? 1 : 2] })), ...PLANKS.map(([a, b]) => ({ a: a - 2, b: b + 2, sag: 0.035 * (b - a + 4), in: [2, 2] }))];
-  for (const { a, b, sag, in: back } of all) {
+    all = [...BRIDGES.map(([a, b, sag], i) => ({ land: isles, a: a + (i ? 1 : -2), b: b - (i < last ? 1 : -2), sag, in: [i ? 1 : 2, i < last ? 1 : 2] })), ...PLANKS.map(([a, b]) => ({ land: isles, a: a - 2, b: b + 2, sag: 0.035 * (b - a + 4), in: [2, 2] })), ...(X ? [{ land: "Great canyon", a: X.at - X.gap - 3, b: X.at + X.gap + 3, sag: 0.042 * (2 * X.gap + 6), in: [2, 2] }] : [])];
+  for (const { land, a, b, sag, in: back } of all) {
     const at = (s: number): [number, number] | undefined => { const o = placed(land, s, 0); return o && [o.x, o.z]; },
       p = at(a),
       q = at(b);
-    if (!p || !q) return;
+    if (!p || !q) continue;
     const s = nearestOn(R, ...p, 4),
       t = nearestOn(R, ...q, 4);
     if (s === undefined || t === undefined || t < s) continue;
@@ -285,7 +287,7 @@ function bridges(R: Road) {
       ya = ha + over(0),
       yb = hb + over(1),
       // (the last gap has stones as well, for who can leap)
-      stones = b === BRIDGES[last][1] + 2 && a === BRIDGES[last][0] + 1 ? leapt([a - 2.5, b + 0.5], ha - aloftWay(a - 2), (m, d) => { const o = placed(land, m, d); return o && [o.x, o.z]; }, n, on) : undefined;
+      stones = land === isles && b === BRIDGES[last][1] + 2 && a === BRIDGES[last][0] + 1 ? leapt([a - 2.5, b + 0.5], ha - aloftWay(a - 2), (m, d) => { const o = placed(land, m, d); return o && [o.x, o.z]; }, n, on) : undefined;
     lay(R, s - STRAIGHT, t + STRAIGHT, [pointAt(R.way, R.at, s - STRAIGHT), p, on(0.5), q, pointAt(R.way, R.at, t + STRAIGHT)], [
       { is: { kind: "ropebridge", site: `ropes:${[...p, ya, ...q, yb, sag].map((v) => v.toFixed(2)).join(",")}`, half: 0.55, pace: ON_ROPES, ...(stones && { stones }) }, at: [1, 2, 3], line: Array.from({ length: n + 1 }, (_, i) => [...on(i / n), ya + ((yb - ya) * i) / n + hang(span * (i / n - 0.5))]) },
     ]);
