@@ -2,7 +2,6 @@
 // in another coat than hers, and what hangs on her (a hump, a mane, a skirt of hair, a beard) not yet grown. (Elephant, giraffe, rhino, hippo, fawn, bison and zebra: painted-calves.ts.)
 import { hex, lerp, mix, smooth, sub, tone, type V3 } from "./mesh";
 import { add, each, ears, tail, type Build, type Kit, type Slice } from "./beast-kit";
-import { STANDING } from "./painted-beasts";
 import { young } from "./painted-young";
 
 const h1 = (n: number) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
@@ -28,8 +27,8 @@ interface Child {
   tuft?: boolean;
   shag?: number;
 }
-function child(name: string, o: Child): Build {
-  const b = STANDING[name],
+function child(b: Build, o: Child): Build {
+  const
     k = o.k ?? 0.52,
     [big, short, slim] = [o.big ?? 1.12, o.short ?? 0.8, o.slim ?? 0.78],
     c = young(b, k, { legs: o.legs ?? 1.2, slim, big, short }, {}),
@@ -104,8 +103,7 @@ function back(q: Kit, kind: NonNullable<Child["tail"]>, x: number, y: number, S:
 
 const RUST = { body: hex("#6f5745"), back: hex("#59463a"), belly: hex("#836d5b"), leg: hex("#7a6350"), nose: hex("#4a382e") },
   foal = (dark: string, mane = dark): Child => ({ k: 0.56, legs: 1.3, slim: 0.72, big: 1.02, short: 0.84, ear: [0.15, 0.27, -0.3], tail: "brush", mane: hex(mane), shag: 0.004 });
-export const MORE_CALVES: Record<string, Build> = Object.fromEntries(
-  Object.entries({
+const CHILDREN: Record<string, Child> = {
     // all leg, rusty, a short face with the lip only begun
     "moose-cow": { k: 0.5, legs: 1.32, slim: 0.72, big: 1.12, short: 0.72, flat: 0.8, coat: RUST, ear: [0.2, 0.27, -0.22], tail: "stub", shag: 0.008 },
     // woolly, its hump a tuft of hair
@@ -133,5 +131,6 @@ export const MORE_CALVES: Record<string, Build> = Object.fromEntries(
     pronghorn: { k: 0.54, legs: 1.22, slim: 0.78, big: 1.12, short: 0.8, ear: [0.18, 0.26, -0.06], tail: "stub" },
     ibex: { k: 0.52, legs: 1.18, slim: 0.8, big: 1.14, short: 0.76, ear: [0.17, 0.27, 0.02], tail: "stub" },
     "bighorn-ewe": { k: 0.54, legs: 1.2, slim: 0.8, big: 1.12, short: 0.78, ear: [0.15, 0.27, 0.06], tail: "stub", shag: 0.006 },
-  } satisfies Record<string, Child>).map(([name, o]) => [`${name}-calf`, child(name, o)]),
-);
+};
+/** The calves of those among the grown that have one here, by their mothers' names (`KIND-calf`). */
+export const moreCalves = (grown: Record<string, Build>): Record<string, Build> => Object.fromEntries(Object.entries(CHILDREN).map(([name, o]) => [`${name}-calf`, child(grown[name], o)]));
