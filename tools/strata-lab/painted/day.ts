@@ -84,7 +84,8 @@ const c0 = new THREE.Color(),
 /** One look going over into another. */
 export function between(a: Weather, b: Weather, t: number): Weather {
   if (t <= 0) return a;
-  const mix = <T extends object>(p: T, q: T): T => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, typeof v === "number" ? num(v, (q as any)[k], t) : colour(v, (q as any)[k], t)])) as T;
+  // (what only one of them says, as the sky's band by country, stays as it says: a mean with nothing is no number, and the whole sky went pale from one picture to the next where a shower began; 20261229, 9.69 km, the tester)
+  const mix = <T extends object>(p: T, q: T): T => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, typeof v === "number" ? num(v, (q as any)[k] ?? v, t) : colour(v, (q as any)[k] ?? v, t)])) as T;
   return { name: t < 0.5 ? a.name : b.name, sun: mix(a.sun, b.sun), patches: mix(a.patches, b.patches), sky: mix(a.sky, b.sky), ambient: mix(a.ambient, b.ambient), air: mix(a.air, b.air), grade: mix(a.grade, b.grade), wind: num(a.wind, b.wind, t) };
 }
 const ease = (t: number) => t * t * (3 - 2 * t);
