@@ -74,6 +74,7 @@ const turned = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export const PLAYED: Record<string, string> = { "red-fox": "fox", "brown-hare": "hare", "wild-boar": "boar", "wild-piglet": "piglet" }, played = (k: string) => PLAYED[k] ?? k;
 /** Who is lost in high grass, and a speck from thirty metres: they play nearer to us, where it is kept short (`mown`); and it is short where others play whom it would hide to the belly. */
 const LOW = /^(heron|egret|hare|fox|marmot|meerkat|prairie-dog|otter|beaver|peacock|peahen|owl|lynx|caracal|jackal|coyote|piglet|monkey|panda|badger|squirrel|crab)$/, /* (one alone, spotted or the colour of the land) */ CAT = /^(puma|leopard|jaguar|snow-leopard|cheetah)$/, SHORT = /^(vulture|eagle|boar|warthog|wolf|hyena|sheep|goat|goat-tawny|gazelle|pronghorn|ibex|bighorn|puma|leopard|jaguar|snow-leopard|cheetah|ostrich|crane|pelican)$/;
+const nearest = (s: Scene, cast?: readonly (readonly [string, ...unknown[]])[]) => (typeof s.near === "function" ? s.near((cast ?? []) as [string, number][]) : s.near);
 const tiny = (s?: Scene, cast?: readonly (readonly [string, ...unknown[]])[]) => !!s && s.size !== "great" && !s.near && (LOW.test(cast?.[0]?.[0] ?? "") || (cast?.length === 1 && CAT.test(cast[0][0]))), mows = (p: Planned) => p.size !== "great" && (LOW.test(p.cast[0]?.[0] ?? "") || SHORT.test(p.cast[0]?.[0] ?? ""));
 /** Bodies somebody changes into while a scene plays. */
 const WEARS: Record<string, string[]> = { peacock: ["peacock-dance"], vulture: ["vulture-flying", "gazelle"], eagle: ["eagle-flying"], crane: ["crane-dancing"] };
@@ -257,7 +258,7 @@ export class Stage {
    * tree, rock or house, and puts the great ones up to 330 m off, where a stag is three points high.) */
   private *seek(scene: Scene, s0: number, w: Goer, seed: number, was?: Planned): Generator<undefined, Planned | undefined> {
     const few = was?.cast ?? scene.cast[0].map(([kind, n]): [string, number] => [kind, n]);
-    const { place, sees } = this.house, great = scene.size === "great", m = w.mark ?? ((q: number) => q), little = tiny(scene, few), /* (near enough to be large, and so far off that they have their room beside the road) */ least = scene.near ?? Math.max(little ? 6.5 : 10, Math.min(16, 0.5 * scene.room * (little ? 0.6 : 1) + /* (a large herd stands about it on all sides) */ 0.6 * Math.max(0, few.reduce((v, c) => v + c[1], 0) - 6))), R = (i: number) => { const v = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
+    const { place, sees } = this.house, great = scene.size === "great", m = w.mark ?? ((q: number) => q), little = tiny(scene, few), /* (near enough to be large, and so far off that they have their room beside the road) */ least = nearest(scene, few) ?? Math.max(little ? 6.5 : 10, Math.min(16, 0.5 * scene.room * (little ? 0.6 : 1) + /* (a large herd stands about it on all sides) */ 0.6 * Math.max(0, few.reduce((v, c) => v + c[1], 0) - 6))), R = (i: number) => { const v = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
     // (the great ones are what one goes for: if there is no good place near where it was planned, one is looked for on 500 m of the way and farther from it, and the best there is will do)
     const must = !!was && (great || !!was.stop || !!scene.goes), fair = must ? 0.1 : FAIR;
     // (not so near that there is no time left for it: after a jump, or when we go fast)
@@ -361,7 +362,7 @@ export class Stage {
     who.push(play.animals.map((o) => { const m = o.at(t); return [m.x, m.z]; })); let s = s0, off = 1e9;
     for (let q = Math.max(0, s0 - 90); q <= Math.min(w.long, s0 + 90); q += 2) { const [x, z] = w.at(q), d = Math.hypot(a.x - x, a.z - z); if (d < off) (off = d), (s = q); }
     const [x0, z0] = w.at(Math.max(0, s - 2)), [x1, z1] = w.at(s + 2), l = Math.hypot(x1 - x0, z1 - z0) || 1, right: [number, number] = [(z1 - z0) / l, -(x1 - x0) / l], side = (a.x - (x0 + x1) / 2) * right[0] + (a.z - (z0 + z1) / 2) * right[1] < 0 ? -1 : 1,
-      on = s - this.before(scene, off, p.cast), eyes = [on, on + 7, on - 14].map((q) => w.at(Math.max(0, q))), see = eyes.filter(([x, z]) => sees(x, z, a.x, a.z)).length / 3, free = eyes.reduce((v, [x, z]) => v + open(x, z, a.x, a.z) ** 3 / 3, 0), good = Math.max(18, (scene.near ?? 0) + 2),
+      on = s - this.before(scene, off, p.cast), eyes = [on, on + 7, on - 14].map((q) => w.at(Math.max(0, q))), see = eyes.filter(([x, z]) => sees(x, z, a.x, a.z)).length / 3, free = eyes.reduce((v, [x, z]) => v + open(x, z, a.x, a.z) ** 3 / 3, 0), good = (nearest(scene, p.cast) ?? 14) + 4,
       // (and beside the picture nobody sees it, where the way bends off just then)
       [[vx, vz], [ux, uz]] = eyes, aside = Math.abs(turned(Math.atan2(a.x - vx, a.z - vz) - Math.atan2(ux - vx, uz - vz)));
     // (as we want it: on its own side of the way, some twenty metres off; and large enough: whoever stands there some 4% of the picture's height)
