@@ -1,5 +1,5 @@
 // The page with a stand-in for claude.ai's database and storage, in a browser here: does it take a job, draw it and hand over what it made?
-//   node tools/render-machine/laptop/try.mjs OUTDIR JOB.txt [JOB.txt...] [--w=1400] [--h=900] [--hidden] [--pause] [--timed] [--deaf] [--clear] [--shut] [--shared] [--parts] [--full]       (JOB: what pack.mjs made)
+//   node tools/render-machine/laptop/try.mjs OUTDIR JOB.txt [JOB.txt...] [--w=1400] [--h=900] [--hidden] [--pause] [--timed] [--deaf] [--clear] [--shut] [--shared] [--parts] [--full] [--alone]       (JOB: what pack.mjs made)
 // --hidden: as if the page were out of view, with timers that go once a second and no animation frames.
 // --pause: pause once for 5 s in the middle of the first job, and see that it stands still and then goes on (--timed: as a speed test, that begins again).
 // --deaf: the database tells nothing after the beginning, a job is added later, and the first try to fetch its code fails: it is found and drawn all the same.
@@ -8,6 +8,8 @@
 // --shared: another tab draws heavily, first before the job and then in the middle of it: it waits, begins, is held, and goes on once the other is gone. (With --timed it is not held, but marked.)
 // --parts: the jobs come in parts through the database (pack.mjs made them beside JOB.txt), and once the page is loaded no file can be read any more, its own neither.
 // --full: the storage is full till a job marked `clear` has gone, which is there from the beginning: what the job made is kept all the same, and the other goes while it is drawn.
+// --alone: a program in parts goes when it has been without a job for long (6 s here): one whose job never came and one whose job was deleted by hand; not one that is used, nor one there is no line about. A job that is marked
+//   `clear` while it waits is not drawn, and goes.
 // Draws in software, so give it small jobs. The jobs' files, their words and pictures of the page go into OUTDIR.
 import { createServer } from "node:http";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -18,13 +20,13 @@ const HERE = dirname(fileURLToPath(import.meta.url)), args = process.argv.slice(
   blobs = new Map(files.map((f, i) => [`code${i}`, { type: "text/plain", data: readFileSync(f) }])), TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".jpg": "image/jpeg" };
 mkdirSync(out, { recursive: true });
 const gone = [], refused = [], began = Date.now();
-const parts = args.includes("--parts") ? files.map((f) => readdirSync(`${f}.parts`).map((_, i) => JSON.parse(readFileSync(`${f}.parts/${i}.json`)))) : null;
+const parts = args.includes("--parts") ? files.map((f) => readdirSync(`${f}.parts`).filter((n) => /^\d/.test(n)).map((_, i) => JSON.parse(readFileSync(`${f}.parts/${i}.json`)))) : null;
 let loaded = false;
 const claude = `{
   const docs = new Map(${JSON.stringify([...files.map((f, i) => [`jobs/${i}`, { title: `Try ${basename(f, ".txt")}`, ...(parts ? { parts: parts[i].length, packed: `p${i}` } : { code: `code${i}` }), minutes: 9, by: "a session", timed: args.includes("--timed"), at: `2026-01-01T00:00:0${i}Z` }]), ...(parts ?? []).flatMap((p, i) => p.map((d, k) => [`code/p${i}-${k}`, d])), ...(args.includes("--full") ? [["jobs/old", { title: "Old", status: "done", code: "own", minutes: 5, at: "2025", results: [], clear: true }]] : []), ["presets/a", { title: "Speed on four screens", note: "The walk at 3840x2160, about 2 minutes", code: "code0", order: 1 }]])}), subs = [];
   const snap = (id, d) => ({ id, exists: !!d, data: () => d, metadata: { fromCache: false } }), list = (c) => ({ docs: [...docs].filter(([p]) => p.startsWith(c + "/")).map(([p, d]) => snap(p.split("/")[1], d)), metadata: { fromCache: false } }), deaf = ${args.includes('--deaf')}, tell = () => deaf || subs.forEach(([c, f]) => setTimeout(() => f(list(c)), 5));
   const doc = (p) => ({ get: async () => snap(p, docs.get(p)), set: async (d) => (docs.set(p, structuredClone(d)), tell()), update: async (d) => { if (!docs.has(p)) throw { code: "invalid_argument" }; docs.set(p, { ...docs.get(p), ...structuredClone(d) }); tell(); }, delete: async () => (docs.delete(p), tell()), acquire: async () => ({ acquired: true }) });
-  const db = { doc, collection: (c) => ({ where: (k, _, v) => ({ get: async () => ({ docs: list(c).docs.filter((d) => d.data()[k] === v) }) }), onSnapshot: (f) => (subs.push([c, f]), setTimeout(() => f(list(c)), 50)) }) };
+  const db = { doc, collection: (c) => ({ get: async () => list(c), where: (k, _, v) => ({ get: async () => ({ docs: list(c).docs.filter((d) => d.data()[k] === v), metadata: { fromCache: false } }) }), onSnapshot: (f) => (subs.push([c, f]), setTimeout(() => f(list(c)), 50)) }) };
   const assets = { upload: async (b, o) => { if (${args.includes("--full")} && docs.has("jobs/old")) { window.__refused = (window.__refused ?? 0) + 1; throw { code: "quota_or_state", message: "full" }; } const id = await (await fetch("/_up?type=" + encodeURIComponent(o.type), { method: "POST", body: b })).text(); return { id, sizeBytes: b.size, contentType: o.type }; }, delete: async (id) => (await fetch("/_gone?id=" + id), { deleted: true }), list: async () => ({ assets: [], usage: { files: 1, bytes: 950e6, maxFiles: 5000, maxBytes: 1073741824 } }) };
   window.__docs = docs; window.claude = { use: async (n) => ({ db, assets })[n] ?? null };
 }`;
@@ -35,7 +37,7 @@ const server = createServer(async (q, r) => {
   if (at === "/_gone") { gone.push(p.searchParams.get("id")); return r.end(); }
   if (at.startsWith("/_blob/") && args.includes("--shut") && Date.now() - began < 55000) return r.writeHead(404).end();
   if (at.startsWith("/_blob/")) { const b = blobs.get(at.slice(7)); if (!b) return r.writeHead(404).end(); return r.setHeader("content-type", b.type).end(b.data); }
-  try { let d = readFileSync(join(HERE, at)); if (at === "/desk.js" && args.includes("--shared")) d = String(d).replace("LOOK = 20000, CALM = 10000", "LOOK = 1500, CALM = 1000"); if (at === "/index.html") d = String(d).replace("<head>", `<head><script>${claude}</script>`); r.setHeader("content-type", TYPES[extname(at)] ?? "text/plain").end(d); } catch { r.writeHead(404).end(); }
+  try { let d = readFileSync(join(HERE, at)); if (at === "/desk.js" && args.includes("--shared")) d = String(d).replace("LOOK = 20000, CALM = 10000", "LOOK = 1500, CALM = 1000"); if (at === "/desk.js" && args.includes("--alone")) { const t = String(d); d = t.replace("ALONE = 864e5, TIDY = 600000", "ALONE = 6000, TIDY = 1000"); if (d === t) throw new Error("ALONE is written otherwise now"); } if (at === "/index.html") d = String(d).replace("<head>", `<head><script>${claude}</script>`); r.setHeader("content-type", TYPES[extname(at)] ?? "text/plain").end(d); } catch { r.writeHead(404).end(); }
 });
 await new Promise((f) => server.listen(0, "127.0.0.1", f));
 const { chromium } = createRequire(import.meta.url)("playwright"), browser = await chromium.launch({ channel: "chromium", args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] }), page = await browser.newPage({ viewport: { width: Number(opt("w", 1400)), height: Number(opt("h", 900)) } });
@@ -66,7 +68,7 @@ if (args.includes("--shut")) {
   await page.waitForTimeout(12000);
   console.log("shut:", await page.evaluate(() => JSON.stringify([__docs.get("jobs/0").status, __docs.get("jobs/0").tries, __docs.get("desk/now").shut, document.getElementById("state").textContent])));
   // One that comes in parts is drawn meanwhile.
-  const own = readdirSync(`${files[0]}.parts`).map((_, i) => JSON.parse(readFileSync(`${files[0]}.parts/${i}.json`)));
+  const own = readdirSync(`${files[0]}.parts`).filter((n) => /^\d/.test(n)).map((_, i) => JSON.parse(readFileSync(`${files[0]}.parts/${i}.json`)));
   await page.evaluate((own) => { own.forEach((d, i) => __docs.set(`code/own-${i}`, d)); __docs.set("jobs/in-parts", { title: "In parts", parts: own.length, packed: "own", minutes: 5, status: "waiting", at: "2027" }); }, own);
   await page.waitForTimeout(12000);
   console.log("meanwhile:", await page.evaluate(() => JSON.stringify([__docs.get("jobs/in-parts").status, __docs.get("jobs/0").status, __docs.get("desk/now").shut, document.getElementById("state").textContent])));
@@ -91,6 +93,21 @@ if (args.includes("--clear")) {
     window.claude.use("db").then((db) => db.doc("jobs/keeps").update({})); });
   await page.waitForTimeout(12000);
   console.log("files gone:", gone.sort().join(" "), "| jobs left:", (await page.evaluate(() => [...__docs.keys()].filter((k) => /^(jobs|code)/.test(k)).sort().join(" "))), "|", await page.evaluate(() => document.getElementById("foot").textContent.slice(0, 90)));
+}
+if (args.includes("--alone")) {
+  const left = () => page.evaluate(() => [...__docs.keys()].filter((k) => /^(jobs|code|programs)/.test(k)).sort().join(" "));
+  await page.evaluate(() => {
+    const job = (packed, x) => ({ title: packed, status: "done", minutes: 5, parts: 2, packed, at: "2026-12-30", results: [], ...x });
+    for (const h of ["never", "byhand", "used", "old", "late", "back"]) for (const i of [0, 1]) __docs.set(`code/${h}-${i}`, { d: "" });
+    for (const h of ["never", "used", "late"]) __docs.set(`programs/${h}`, { at: "2026-12-30", parts: 2, what: h }); // (none for "old", nor for those whose jobs tell)
+    __docs.set("jobs/20261230-used", job("used")); __docs.set("jobs/20261230-byhand", job("byhand")); __docs.set("jobs/20261201-before", job("old")); __docs.set("jobs/20261230-back", job("back", { status: "waiting", clear: true }));
+    window.claude.use("db").then((db) => db.doc("jobs/20261230-used").update({}));
+  });
+  await page.waitForTimeout(4000); console.log("4 s on:", await left());
+  await page.evaluate(() => window.claude.use("db").then(async (db) => { await db.doc("jobs/20261230-byhand").delete(); await db.doc("jobs/20261201-before").delete(); await db.doc("jobs/20261230-late").set({ title: "late", status: "done", minutes: 5, parts: 2, packed: "late", at: "2026-12-30", results: [] }); }));
+  console.log("two jobs deleted by hand, one come late:", await left());
+  await page.waitForTimeout(4000); console.log("4 s on:", await left());
+  await page.waitForTimeout(6000); console.log("6 s on:", await left());
 }
 await page.waitForTimeout(500); await page.screenshot({ path: join(out, "3-after.png"), fullPage: true });
 for (const [p, d] of await page.evaluate(() => [...__docs].filter(([p]) => p.startsWith("jobs/")))) {

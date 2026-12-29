@@ -1,0 +1,26 @@
+// Written by plays.mjs, never by hand: each scene there is, and who can play it.
+export const PLAYS: Record<string, string> = {
+  "a long drink": "bison camel deer elephant gazelle horse moose oryx rhino tapir warthog wildebeest yak zebra",
+  "bathing": "buffalo elephant hippo rhino",
+  "chase of the young": "caribou gazelle goat horse ibex marmot muskox pronghorn sheep warthog yak zebra",
+  "crossing": "bison caribou elephant horse wildebeest zebra",
+  "dance": "peacock",
+  "dance in the rain": "peacock",
+  "dust bath": "elephant",
+  "gallop": "gazelle horse pronghorn wildebeest zebra",
+  "groom": "horse zebra",
+  "howl": "coyote jackal wolf",
+  "hunt": "bison caribou cheetah coyote deer gazelle hyena ibex jackal lion pronghorn sheep snow-leopard tiger wildebeest wolf zebra",
+  "in file": "bison caribou elephant goat hyena ibex muskox warthog wildebeest wolf yak",
+  "in step": "flamingo",
+  "kneel and rise": "bison camel cow",
+  "play": "cheetah coyote hyena lion otter wolf",
+  "ring": "muskox wolf",
+  "rivals": "bighorn bison buffalo caribou deer gazelle giraffe goat hippo horse ibex moose muskox oryx pronghorn rhino warthog wildebeest yak zebra",
+  "roll": "bison camel caribou donkey horse panda yak zebra",
+  "shake": "bear bison horse muskox wolf",
+  "spread to drink": "giraffe",
+  "stand up": "bear bear-white marmot meerkat prairie-dog",
+  "stiff leaps": "gazelle pronghorn",
+  "wrestle": "bear bear-white marmot panda prairie-dog"
+};

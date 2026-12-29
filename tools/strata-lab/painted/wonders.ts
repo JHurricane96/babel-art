@@ -11,6 +11,7 @@ import { springFoot, springSteam } from "../concept/models/painted-fire";
 import { stairFoot } from "../concept/models/painted-rice";
 import { towerFoot } from "../concept/models/painted-salt";
 import { cityFoot } from "../concept/models/painted-lostcity";
+import { farmFoot } from "../concept/models/painted-hillfarm";
 import { fallFoot } from "../concept/models/painted-maple";
 import { highFoot } from "../concept/models/painted-high";
 import { bridgeFoot, bridgePlan, pileFoot } from "../concept/models/painted-stonelands";
@@ -19,7 +20,7 @@ import { bridgeFoot, bridgePlan, pileFoot } from "../concept/models/painted-ston
 export interface Piece { model: string; seed: number; params?: Params; u: number; v: number; turn?: number; r: number; up?: number; size?: number; sink?: number; /** It may stand in water. */ wet?: boolean; /** Its foot is at the water's level, as that is so many metres on along its front; `deep`: and it is only there where the water is so deep (from, to). */ level?: number; deep?: [number, number]; /** In how much detail near by (2 for the first, 1 for the others). */ fine?: number; /** It stands by its middle and not by the lowest of its ground. */ mid?: boolean }
 /** One of them, made: how far all of it reaches (m), how high it is, its pieces; what smokes or steams (metres of its first piece, up from its ground); who is about and what they keep, as in sites.ts. */
 export interface Made {
-  r: number; tall: number; pieces: Piece[]; /** Its front edge, on which it stands at the water (m from its middle). */ front?: number; /** It has an opening so wide (m) along its front, large enough for the way itself to go through. */ through?: number; smoke?: [number, number, number][];
+  r: number; tall: number; pieces: Piece[]; /** Its front edge, on which it stands at the water (m from its middle). */ front?: number; /** It has an opening so wide (m) along its front, large enough for the way itself to go through. */ through?: number; smoke?: [number, number, number][]; /** It is steam. */ steam?: boolean;
   folk?: { kind: string; u: number; v: number; turn: number }[]; flocks?: { group: [string, number, number][]; u: number; v: number; room: number }[];
 }
 export interface Wonder {
@@ -28,6 +29,8 @@ export interface Wonder {
   up: number; off: [number, number];
   /** level: as even as can be; slope: ground that rises away from the road; crest: higher than what is round it; shore: at the water's edge. */
   lie: "level" | "slope" | "crest" | "shore";
+  /** At the shore: how high the ground behind it has to be at least, a share of its own height; and then its front is turned to us. */
+  bank?: number;
   /** It may stand in shallow water. */
   wet?: boolean;
   /** Its front: to the road as one comes, or along it. */
@@ -46,7 +49,7 @@ const any = (R: Rnd, k: number) => Math.floor(9000 * R(k));
 export const WONDERS: Record<string, Wonder[]> = {
   "Fire land": [{ name: "springs", up: 9, off: [14, 90], lie: "level", make(R) {
     const seed = any(R, 1), foot = springFoot(seed), r = foot.r, lived = R(2) < 0.7;
-    return { r, tall: foot.h, smoke: springSteam(seed), pieces: [
+    return { r, tall: foot.h, smoke: springSteam(seed), steam: true, pieces: [
       { model: "springs", seed, u: 0, v: 0, r, fine: 1 },
       ...round(R, 100, some(R, 3, 2, 4), r + 9, r + 34, (k) => ({ model: "firevent", seed: any(R, k), r: 3, up: 2.5, turn: 6.283 * R(k + 1) })),
       ...(lived ? round(R, 200, some(R, 4, 1, 3), r + 10, r + 40, (k) => ({ model: "warmhouse", seed: any(R, k), params: { lit: 0.8 }, r: 6, up: 1.8, turn: 1.2 * (R(k + 1) - 0.5) })) : []),
@@ -78,14 +81,28 @@ export const WONDERS: Record<string, Wonder[]> = {
     return { r, tall: foot.h, pieces: [{ model: "boulderpile", seed, u: 0, v: 0, r }, ...round(R, 100, some(R, 3, 2, 5), r + 6, r + 42, (k) => ({ model: "boulder-granite", seed: any(R, k), r: 2.4, up: 1.6, turn: 6.283 * R(k + 1), size: 0.8 + 1.1 * R(k + 2) }))] };
   } }],
   // (a stream that comes down steps into the lake: its foot at the water's edge. A house of beavers in the shallows near by, and what they have gnawed)
-  "Red maple lakes": [{ name: "fallsteps", up: 9, off: [6, 90], lie: "shore", glade: true, make(R) {
+  "Red maple lakes": [{ name: "fallsteps", up: 14, off: [6, 110], lie: "shore", bank: 0.45, glade: true, make(R) {
     const seed = any(R, 1), foot = fallFoot(seed), r = foot.r;
     return { r, tall: foot.h, front: foot.front, pieces: [{ model: "fallsteps", seed, u: 0, v: 0, r, wet: true, level: foot.front + 7 }, { model: "beaverlodge", seed: any(R, 2), u: foot.front + 14 + 14 * R(3), v: (R(4) < 0.5 ? -1 : 1) * (15 + 16 * R(5)), r: 6, up: 9, wet: true, level: 0, deep: [0.25, 2.6], turn: 6.283 * R(6) },
       ...round(R, 100, some(R, 7, 3, 6), r + 3, r + 24, (k) => ({ model: "gnawedtree", seed: any(R, k), r: 2, up: 1.4, turn: 6.283 * R(k + 1) }))] };
+  } }, { name: "beavers", up: 5, off: [4, 60], lie: "shore", glade: true, make(R) {
+    const seed = any(R, 1), side = R(4) < 0.5 ? -1 : 1;
+    return { r: 13, tall: 4, front: 5, pieces: [{ model: "gnawedtree", seed, u: 0, v: 0, r: 2 }, { model: "beaverlodge", seed: any(R, 2), u: 19 + 7 * R(3), v: side * 6 * R(5), r: 6, up: 9, wet: true, level: 0, deep: [0.2, 3], turn: 6.283 * R(6) }, { model: "beaverdam", seed: any(R, 8), u: 9, v: -side * (24 + 8 * R(9)), r: 6, up: 9, wet: true, level: 6, turn: 1.2 * (R(10) - 0.5) },
+      ...round(R, 100, some(R, 7, 4, 8), 4, 22, (k) => ({ model: "gnawedtree", seed: any(R, k), r: 2, up: 1.4, turn: 6.283 * R(k + 1) }))] };
   } }],
   "Jungle towers": [{ name: "lostcity", up: 7, off: [10, 80], lie: "level", glade: true, make(R) {
     const seed = any(R, 1), foot = cityFoot(seed), r = foot.r;
     return { r, tall: foot.h, pieces: [{ model: "lostcity", seed, u: 0, v: 0, r, fine: 1, mid: true }] };
+  } }],
+  // (an old farm on the hill's top or shoulder; what it plants lies before it in two to four plots of one crop each, in rows along the slope)
+  "Flower hills": [{ name: "hillfarm", up: 9, off: [16, 190], lie: "crest", make(R) {
+    const seed = any(R, 1), foot = farmFoot(seed), r = foot.r, plots: Piece[] = [], n = some(R, 2, 2, 4), first = Math.floor(3 * R(3));
+    for (let i = 0; i < n; i++) {
+      const kind = (first + i) % 3, by = [1.5, 1.15, 2.4][kind], rows = kind === 2 ? 5 : 8, long = 4 + Math.floor(3 * R(10 + i)), a = (i - (n - 1) / 2) * 0.95 + 0.25 * (R(20 + i) - 0.5), D = r + 11 + 9 * R(30 + i) + 0.5 * rows * by, cu = D * Math.cos(a), cv = D * Math.sin(a), t = a + 0.3 * (R(40 + i) - 0.5), c = Math.cos(t), e = Math.sin(t);
+      for (let j = 0; j < rows; j++) for (let k = 0; k < long; k++) { const u = (j - (rows - 1) / 2) * by, v = (k - (long - 1) / 2) * 4 + 1.3 * Math.sin(0.4 * j + i); if (k === Math.floor(long / 2) && R(50 + i) < 0.4) continue; plots.push({ model: "croprow", seed: any(R, 1000 + 97 * i + 13 * j + k), params: { kind }, u: cu + u * c - v * e, v: cv + u * e + v * c, turn: t, r: 0.6, up: 1.4, mid: true }); }
+      if (kind === 0) plots.push({ model: "skeps", seed: any(R, 60 + i), u: cu + (0.5 * rows * by + 2.2) * c, v: cv + (0.5 * rows * by + 2.2) * e, turn: t, r: 1.2, up: 0.8 });
+    }
+    return { r, tall: foot.h, smoke: [foot.flue as [number, number, number]], pieces: [{ model: "hillfarm", seed, params: { lit: 0.7 }, u: 0, v: 0, r }, ...plots] };
   } }],
 };
 const of = (seed: number) => (k: number) => hash2(seed, k, 887);
@@ -108,7 +125,9 @@ export function wondersOn(R: { way: [number, number][]; at: number[] }, seed: nu
     const l = (all[q.name] ?? []).filter(have), long = q.to - q.from; if (!l.length || long < 700) continue;
     const n = long > 3600 && l.length > 1 ? 2 : 1;
     for (let i = 0; i < n; i++) {
-      const k = (times[q.name] = (times[q.name] ?? -1) + 1), w = l[(Math.floor(l.length * hash2(seed, 3, 883)) + k) % l.length], own = 1 + Math.floor(60000 * hash2(seed, 7 + k + 31 * Math.round(q.from / 60), 883)), got = place(R, w, q.from + long * (n > 1 ? (i ? 0.58 : 0.12) : 0.25), q.from + long * (n > 1 ? (i ? 0.92 : 0.42) : 0.86), own, (s, x, z, r) => free(s, x, z, r) && out.every((o) => Math.hypot(o.x - x, o.z - z) > o.r + r + 200));
+      const k = (times[q.name] = (times[q.name] ?? -1) + 1), own = 1 + Math.floor(60000 * hash2(seed, 7 + k + 31 * Math.round(q.from / 60), 883)); let got: Found | undefined;
+      // (what finds no seat gives way to the next: falls want a bank that rises, and there may be none)
+      for (let t = 0; t < l.length && !got; t++) { const w = l[(Math.floor(l.length * hash2(seed, 3, 883)) + k + t) % l.length]; /* (never the same twice within one stretch) */ if (i && out.some((o) => o.name === w.name && o.s > q.from && o.s < q.to)) continue; got = place(R, w, q.from + long * (n > 1 ? (i ? 0.58 : 0.12) : 0.2), q.from + long * (n > 1 ? (i ? 0.92 : 0.42) : 0.88), own, (s, x, z, r) => free(s, x, z, r) && out.every((o) => Math.hypot(o.x - x, o.z - z) > o.r + r + 200)); }
       if (got) out.push(got);
     }
   }
@@ -135,9 +154,9 @@ function place(R: { way: [number, number][]; at: number[] }, w: Wonder, from: nu
         let q = 0; while (q < 70 && !wet(ox + fx * q, oz + fz * q)) q += 2; if (q >= 70) continue; while (q > 0 && wet(ox + fx * (q - 0.5), oz + fz * (q - 0.5))) q -= 0.5;
         const ex = ox + fx * q, ez = oz + fz * q; if (![8, 16, 26].every((m2) => wet(ex + fx * m2, ez + fz * m2))) continue;
         const x = ex - fx * (m.front ?? r), z = ez - fz * (m.front ?? r); if (!free(s, x, z, r)) continue; ground(ex + fx * 8, ez + fz * 8); const level = G.level, g = lies(x, z, r * 0.7); if (g.hi - g.lo > w.up) continue;
-        const rise = ground(x - fx * r, z - fz * r) - level, D = Math.hypot(x - bx, z - bz), toUs = ((bx - x) * fx + (bz - z) * fz) / D, ey = ground(bx, bz) + 3.2; if (rise < -0.5 || toUs < -0.1) continue;
+        const rise = ground(x - fx * r, z - fz * r) - level, D = Math.hypot(x - bx, z - bz), toUs = ((bx - x) * fx + (bz - z) * fz) / D, ey = ground(bx, bz) + 3.2; if (rise < (w.bank ?? 0) * tall || toUs < (w.bank ? 0.3 : -0.1)) continue;
         let clear = true; for (let k = 0.12; k < 0.9 && clear; k += 0.1) if (ground(bx + (x - bx) * k, bz + (z - bz) * k) > ey + (level + 0.7 * tall - ey) * k) clear = false; if (!clear) continue;
-        const worth = (0.5 + smooth(-0.5, 0.5 * tall, rise)) * (0.4 + Math.max(0, toUs)) * Math.min(1.3, (3 * tall) / D) * (0.9 + 0.2 * rnd(j + 5555));
+        const worth = (0.4 + smooth(0, 0.9 * tall, rise)) * (0.4 + Math.max(0, toUs)) * Math.min(1.3, (3 * tall) / D) * (0.9 + 0.2 * rnd(j + 5555));
         if (!best || worth > best.worth) best = { s: Math.round(s * 4) / 4, as: `mark:wonder:${w.name}:${seed}:${Math.atan2(fx, fz).toFixed(3)}:${x.toFixed(2)}:${z.toFixed(2)}`, x, z, r, worth, name: w.name };
       }
     }
