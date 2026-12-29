@@ -189,6 +189,8 @@ export class Band implements Figure {
     this.Y.set(this.upright ? 0 : -0.5 * over * m.dz, 1, this.upright ? 0 : -0.5 * over * m.dx);
     this.Z.crossVectors(this.X, this.Y).normalize();
     this.Y.crossVectors(this.Z, this.X);
+    // (a bird in the air lies as it flies, whatever the land does under it)
+    if (m.tip !== undefined) { const c = Math.cos(m.tip), l = m.lean ?? 0; this.X.set(m.dx * c, Math.sin(m.tip), -m.dz * c); this.Z.set(m.dz, 0, m.dx); this.Y.crossVectors(this.Z, this.X); const y = this.Y.clone(), z = this.Z.clone(); this.Y.copy(y).multiplyScalar(Math.cos(l)).addScaledVector(z, Math.sin(l)); this.Z.copy(z).multiplyScalar(Math.cos(l)).addScaledVector(y, -Math.sin(l)); }
     this.Q.setFromRotationMatrix(this.M.makeBasis(this.X, this.Y, this.Z)).toArray(out);
     return out;
   }

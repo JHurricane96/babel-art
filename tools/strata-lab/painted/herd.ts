@@ -18,6 +18,9 @@ export interface Moment {
   clip: number;
   u: number;
   to?: [number, number, number];
+  /** In the air: how far its nose is up, and how far it is laid over to its right (radians). */
+  tip?: number;
+  lean?: number;
   /** Somebody who hangs on a skeleton: where its bones are (motion/skin.ts); then `clip` and `u` say nothing. */
   bones?: Float32Array;
   /** And how their cloak lies (motion/cloth.ts): each point of its net, three numbers. */
