@@ -148,8 +148,16 @@ float sunAt(vec3 w, float near) { vec2 p = vec2(w.x, -w.z); float k = 1.0, e1 = 
   c += gap.w * exp(-dot(w.xz - gap.xy, w.xz - gap.xy) / (gap.z * gap.z));
   if (squall.w > 0.0) k *= pastStorm(w.xz - cameraPosition.xz);
   return k * mix(0.06, 1.0, smoothstep(passing.y - 0.08, passing.y + 0.1, c)); }`;
+/** How far (0 to 1) a point is beyond the sharp shadows. (As `sunAt` has it.) */
+const BEYOND = `float beyond(vec3 w) { if (woodOn.z <= 0.5) return 0.0; vec3 o = w - nearAt.xyz; return smoothstep(nearAt.w * ${GIVES.toFixed(2)}, nearAt.w * 0.99, max(max(abs(o.x), abs(o.z)), max(abs(dot(o, nearX)), abs(dot(o, nearY))))); }`;
+if (!SUNAT.includes("k *= near;") || !SUNAT.includes("near = mix(near, woodOn.w + (1.0 - woodOn.w) * s, far);")) throw new Error("the sun is asked for another way now");
+/** All of that sun but the sharp shadows, for a pass that asks for it once for many points: `sunlit(w)` is how much gets through hills, clouds and storm, and how much past what stands far off (for what is beyond the sharp ones). `sunEye`: where we are. */
+export const SUNLIT = {
+  code: `${GUST}\nuniform vec3 sunEye; ${SUNAT.replace("near = mix(near, woodOn.w + (1.0 - woodOn.w) * s, far);", "past1 = woodOn.w + (1.0 - woodOn.w) * s;").replace("k *= near;", "").replace("float sunAt(vec3 w, float near) {", "float past1 = 1.0; float sunAt(vec3 w, float near) {").replaceAll("cameraPosition", "sunEye")}\nvec2 sunlit(vec3 w) { past1 = 1.0; float k = sunAt(w, 1.0); return vec2(k, past1); }`,
+  uniforms: (lift: [number, number] = [0.35, 0.6]): Record<string, THREE.IUniform> => ({ ...AIR, ...LIT, ...SQUALL, g0: LAND.g0, g1: LAND.g1, woodLift: { value: new THREE.Vector2(lift[0] / WOOD_DEEP, lift[1] / WOOD_DEEP) }, sunEye: { value: new THREE.Vector3() } }),
+};
 /** Put that sun on any of three's Lambert materials. `lift`: what stands less than so many metres before it, towards the sun, throws no shadow on it beyond the sharp ones, in the nearer range and in the further: as coarse as those are, a leaf would lie in its own. */
-export function lit<M extends THREE.Material>(m: M, lift: [number, number] = [0.35, 0.6]): M {
+export function lit<M extends THREE.Material>(m: M, lift: [number, number] = [0.35, 0.6], /** The shader's own name for what `SUNLIT` has told of it already: only the sharp shadows are left to ask for. */ told?: string): M {
   const was = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     was.call(m, sh, r);
@@ -160,11 +168,11 @@ export function lit<M extends THREE.Material>(m: M, lift: [number, number] = [0.
         return s.replace(a, b);
       },
       sun = /directLight\.color \*= (\( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap\[ i \][^;]*);/,
-      head = `${sh.fragmentShader.includes("float gustAt") ? "" : GUST}\n${has ? SUNAT.replace(" uniform vec4 g0, g1;", "") : SUNAT}`;
+      head = told ? `varying vec2 ${told}; uniform vec4 woodOn, nearAt; uniform vec3 nearX, nearY; uniform vec2 woodLift; ${BEYOND}` : `${sh.fragmentShader.includes("float gustAt") ? "" : GUST}\n${has ? SUNAT.replace(" uniform vec4 g0, g1;", "") : SUNAT}`;
     // (what has leaves or a roof takes on that same `lift` under the sharp ones, too, over some 55 m before they end: a crown's own shade changed all at once as their edge reached it. Not the ground and the
     // animals: their shadows are to begin at their feet for as long as they can)
     if (!sun.test(THREE.ShaderChunk.lights_fragment_begin)) throw new Error("three asks for the sun's shadow another way now");
-    const lights = THREE.ShaderChunk.lights_fragment_begin.replace(sun, "directLight.color *= sunAt( cameraPosition - transpose( mat3( viewMatrix ) ) * vViewPosition, $1 );"),
+    const lights = THREE.ShaderChunk.lights_fragment_begin.replace(sun, told ? `{ float far = beyond( cameraPosition - transpose( mat3( viewMatrix ) ) * vViewPosition ); directLight.color *= ${told}.x * ( far < 1.0 ? mix( $1, ${told}.y, far ) : ${told}.y ); }` : "directLight.color *= sunAt( cameraPosition - transpose( mat3( viewMatrix ) ) * vViewPosition, $1 );"),
       bias = "directionalLightShadow.shadowBias,",
       chunk = lift[0] > 0.5 ? swap(lights, bias, `${bias.slice(0, -1)} - woodLift.x * ${(WOOD_DEEP / SUN_DEEP).toFixed(4)} * smoothstep(0.7 * nearAt.w, 1.4 * nearAt.w, length(vViewPosition)),`) : lights;
     let f = swap(sh.fragmentShader, "#include <lights_fragment_begin>", chunk);
