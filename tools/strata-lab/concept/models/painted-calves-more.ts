@@ -26,6 +26,9 @@ interface Child {
   wool?: number;
   tuft?: boolean;
   shag?: number;
+  /** How thick its knees and hocks are for a grown one's; how far a join is hidden (shares of its height). */
+  knob?: number;
+  melt?: number;
 }
 function child(b: Build, o: Child): Build {
   const
@@ -41,7 +44,9 @@ function child(b: Build, o: Child): Build {
     C = o.coat,
     own = (s: Slice): Slice => [s[0], s[1], s[2], s[3], s[4], C ? undefined : s[5]],
     trunk = T.map((s, i): Slice => { const at = own(s); return i < r || i > w ? [at[0], at[1], at[2], Math.min(at[3], Math.max(0.3 * at[3], line(at[0]) - at[1])) * (o.flat ? 1 : 0) + at[3] * (o.flat ? 0 : 1), at[4], at[5]] : [at[0], at[1], at[2], lerp(at[3], Math.max(0.02 * S, line(at[0]) - at[1]), o.flat ?? 0), at[4], at[5]]; }),
-    leg = (l: Build["hind"]): Build["hind"] => ({ ...l, low: C ? C.leg : l.low, r: l.r.map(([a, d], i): [number, number] => (i === 2 || i === 4 ? [a * 1.08, d * 1.08] : i === 3 ? [a * 0.94, d * 0.94] : [a, d])) }),
+    // (thick joints on thin legs)
+    knob = o.knob ?? 1.2,
+    leg = (l: Build["hind"]): Build["hind"] => ({ ...l, low: C ? C.leg : l.low, r: l.r.map(([a, d], i): [number, number] => (i === 2 ? [a * knob, d * knob] : i === 4 ? [a * 1.1, d * 1.1] : i === 3 ? [a * 0.88, d * 0.88] : i === 1 ? [a * 0.94, d * 0.94] : [a, d])), knob: 0.8 }),
     n = c.head.length,
     coat = C?.body ?? b.coat,
     dark = C?.back ?? mix(b.coat, hex("#2b2522"), 0.35),
@@ -50,7 +55,7 @@ function child(b: Build, o: Child): Build {
     ...c,
     coat,
     under: C?.belly ?? b.under,
-    melt: 0.1 * S,
+    melt: (o.melt ?? 0.1) * S,
     trunk,
     hind: leg(c.hind),
     fore: leg(c.fore),
@@ -60,7 +65,7 @@ function child(b: Build, o: Child): Build {
     limb: C ? undefined : b.limb,
     face: C ? undefined : b.face && ((f, up, was) => b.face!(f / (k * big * short), up, was)),
     shag: o.shag ? () => o.shag! * S : undefined,
-    neck: { ...c.neck, long: c.neck.long * 0.94, r: c.neck.r.map(([s, off, x, up, down, col]): Slice => [s, off, x * 0.9, up * 0.84, down * 0.74, C ? undefined : col]) },
+    neck: { ...c.neck, long: c.neck.long * 0.94, r: c.neck.r.map(([s, off, x, up, down, col]): Slice => [s, off, x * lerp(1.08, 0.9, smooth(-0.1, 0.6, s)), up * lerp(1.06, 0.84, smooth(-0.1, 0.6, s)), down * lerp(1, 0.74, smooth(-0.1, 0.6, s)), C ? undefined : col]) },
     head: c.head.map((s, i): Slice => (C ? [s[0], s[1], s[2], s[3], s[4], i > n - 3 ? (C.nose ?? tone(C.back, 0.55)) : i > 1 ? C.face : undefined] : s)),
     more(q) {
       const [, , hw, hu] = c.head[1],
@@ -102,20 +107,20 @@ function back(q: Kit, kind: NonNullable<Child["tail"]>, x: number, y: number, S:
 }
 
 const RUST = { body: hex("#6f5745"), back: hex("#59463a"), belly: hex("#836d5b"), leg: hex("#7a6350"), nose: hex("#4a382e") },
-  foal = (dark: string, mane = dark): Child => ({ k: 0.56, legs: 1.3, slim: 0.72, big: 1.02, short: 0.84, ear: [0.15, 0.27, -0.3], tail: "brush", mane: hex(mane), shag: 0.004 });
+  foal = (dark: string, mane = dark): Child => ({ k: 0.56, legs: 1.3, slim: 0.72, big: 1.02, short: 0.84, ear: [0.15, 0.27, -0.3], tail: "brush", mane: hex(mane), knob: 1.26 });
 const CHILDREN: Record<string, Child> = {
     // all leg, rusty, a short face with the lip only begun
-    "moose-cow": { k: 0.5, legs: 1.32, slim: 0.72, big: 1.12, short: 0.72, flat: 0.8, coat: RUST, ear: [0.2, 0.27, -0.22], tail: "stub", shag: 0.008 },
+    "moose-cow": { k: 0.5, legs: 1.32, slim: 0.72, big: 1.12, short: 0.72, flat: 0.8, coat: RUST, ear: [0.2, 0.27, -0.22], tail: "stub", melt: 0.2 },
     // woolly, its hump a tuft of hair
-    camel: { k: 0.52, legs: 1.24, slim: 0.72, big: 1.1, short: 0.78, flat: 0.72, coat: { body: hex("#a18c70"), back: hex("#8b765c"), belly: hex("#ab987e"), leg: hex("#a08b70"), nose: hex("#6f5f4e") }, ear: [0.09, 0.42, 0], tail: "tuft", tuft: true, shag: 0.016 },
+    camel: { k: 0.52, legs: 1.24, slim: 0.72, big: 1.1, short: 0.78, flat: 0.72, coat: { body: hex("#a18c70"), back: hex("#8b765c"), belly: hex("#ab987e"), leg: hex("#a08b70"), nose: hex("#6f5f4e") }, ear: [0.09, 0.42, 0], tail: "tuft", tuft: true, melt: 0.14 },
     "horse-bay": foal("#2f2624"),
     "horse-dun": foal("#40362d"),
     "horse-grey": foal("#5d5a57"),
     "horse-black": foal("#1f1c1c"),
-    donkey: { k: 0.56, legs: 1.22, slim: 0.8, big: 1.12, short: 0.8, ear: [0.29, 0.21, -0.36], tail: "tuft", mane: hex("#4c443d"), shag: 0.014 },
+    donkey: { k: 0.56, legs: 1.22, slim: 0.8, big: 1.12, short: 0.8, ear: [0.29, 0.21, -0.36], tail: "tuft", mane: hex("#4c443d") },
     cow: { k: 0.54, legs: 1.2, slim: 0.78, big: 1.08, short: 0.8, flat: 0.5, ear: [0.18, 0.32, 0.16], tail: "tuft" },
     "cow-pied": { k: 0.54, legs: 1.2, slim: 0.78, big: 1.08, short: 0.8, flat: 0.5, ear: [0.18, 0.32, 0.16], tail: "tuft" },
-    buffalo: { k: 0.52, legs: 1.2, slim: 0.8, big: 1.1, short: 0.8, flat: 0.5, coat: { body: hex("#77695b"), back: hex("#5f544a"), belly: hex("#857767"), leg: hex("#6d6054"), nose: hex("#38322f") }, ear: [0.22, 0.34, 0.24], tail: "tuft", shag: 0.008 },
+    buffalo: { k: 0.52, legs: 1.2, slim: 0.8, big: 1.1, short: 0.8, flat: 0.5, coat: { body: hex("#77695b"), back: hex("#5f544a"), belly: hex("#857767"), leg: hex("#6d6054"), nose: hex("#38322f") }, ear: [0.22, 0.34, 0.24], tail: "tuft" },
     // a ball of dark wool
     yak: { k: 0.52, legs: 1.16, slim: 0.86, big: 1.1, short: 0.76, flat: 0.8, coat: { body: hex("#463a32"), back: hex("#5a4a3e"), belly: hex("#3c322b"), leg: hex("#4a3f36"), nose: hex("#978b7c") }, ear: [0.15, 0.3, 0.2], tail: "brush", wool: 0.16, shag: 0.02 },
     // fawn colored, only the face dark
@@ -125,8 +130,8 @@ const CHILDREN: Record<string, Child> = {
     // tight wool, thick legs, a long tail
     sheep: { k: 0.56, legs: 1.34, slim: 0.74, big: 1.14, short: 0.82, flat: 0.5, ear: [0.2, 0.3, 0.3], tail: "wool", shag: 0.024 },
     "sheep-brown": { k: 0.56, legs: 1.34, slim: 0.74, big: 1.14, short: 0.82, flat: 0.5, ear: [0.2, 0.3, 0.3], tail: "wool", shag: 0.024 },
-    goat: { k: 0.54, legs: 1.24, slim: 0.78, big: 1.14, short: 0.78, ear: [0.21, 0.27, 0.22], tail: "stub" },
-    "goat-tawny": { k: 0.54, legs: 1.24, slim: 0.78, big: 1.14, short: 0.78, ear: [0.21, 0.27, 0.22], tail: "stub" },
+    goat: { k: 0.54, legs: 1.24, slim: 0.78, big: 1.14, short: 0.78, ear: [0.21, 0.27, 0.22], tail: "stub", melt: 0.2 },
+    "goat-tawny": { k: 0.54, legs: 1.24, slim: 0.78, big: 1.14, short: 0.78, ear: [0.21, 0.27, 0.22], tail: "stub", melt: 0.2 },
     gazelle: { k: 0.54, legs: 1.2, slim: 0.78, big: 1.12, short: 0.8, ear: [0.2, 0.24, -0.08], tail: "stub" },
     pronghorn: { k: 0.54, legs: 1.22, slim: 0.78, big: 1.12, short: 0.8, ear: [0.18, 0.26, -0.06], tail: "stub" },
     ibex: { k: 0.52, legs: 1.18, slim: 0.8, big: 1.14, short: 0.76, ear: [0.17, 0.27, 0.02], tail: "stub" },
