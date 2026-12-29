@@ -29,6 +29,7 @@ export const PLAYS: Record<string, string> = {
   "rub": "bear bison boar elephant rhino",
   "shake": "bear bison horse muskox wolf",
   "spread to drink": "giraffe",
+  "stags": "deer",
   "stand up": "bear bear-white marmot meerkat prairie-dog",
   "stiff leaps": "gazelle pronghorn",
   "strike": "egret heron",
