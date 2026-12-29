@@ -122,7 +122,7 @@ Side by side, not one after the other. Each part can be tried without the others
 | --- | --- | --- |
 | Movements and scenes (3): one skeleton for all four-legged animals, sized to each, as the three have theirs; so what one learns all can do | concept session | films: wolves hunt caribou; musk oxen close a ring. *Plays since 29 December: 41 scenes with some 200 casts, from the hunts of 16 kinds of hunter to a hare that lies flat; to look at on the page "Animals in motion" and beside the road. Not made: whatever needs a tree (a leopard on a branch, monkeys), a quarrel at the kill, swimming* |
 | The day's life and the scout (1, 2) | speed programmer | a day as a film on a map; how much one meets, by land and km |
-| The stage (4): beginnings and ends, cost, shadows, mirrors, nothing pops | second programmer ("Details") | stags that lock antlers beside the road, on the trial page. *Plays since 29 December: the day's own scenes, and where the day has none near the road, others that suit the land; `?wild=0` leaves them out (`painted/README.md`). The great ones are gone through beforehand, unseen, and put where their best moment comes before us; a scene that finds no good place is left out; where small ones play the grass is short and no flowers stand* |
+| The stage (4): beginnings and ends, cost, shadows, mirrors, nothing pops | second programmer ("Details") | stags that lock antlers beside the road, on the trial page. *Plays since 29 December: the day's own scenes, and where the day has none near the road, others that suit the land; `?wild=0` leaves them out (`painted/README.md`). The great ones are gone through beforehand, unseen, and put where their best moment comes before us; a scene that finds no good place is left out; where small ones play the grass is short and no flowers stand, and about every group of low ones too. Hunters count as much as their prey when a place is chosen. Herds in the way of a stampede run from it; no herd is put into a wall (`tester/walls.js`)* |
 | New bodies, a family at a time, hunters first | the animal maker (new) | all the cats side by side |
 | The peacock | asset artist, beside the things for the lands | train down and up |
 | Camera and the three, what is worth a stop; putting it together | lead | |
@@ -148,3 +148,9 @@ Side by side, not one after the other. Each part can be tried without the others
 `npx tsx painted/wild/check.ts DAY` (arithmetic): nobody in deep water or on a wall, nobody faster than it can run, both sides agree how it ends, the road is clear, enough and not too much by land.
 In the page: `blinks`, `mingle.js` and `meets.js` with scenes on; and a new one, `caught.js`: is a planned scene's best moment in the picture, how large, at 1x and at 6x?
 Then the owner's eye: first single films, then the trial page.
+
+### A day that does not turn over
+
+Today one row of chances serves the whole day, so a stone moved beside the road changes nearly every scene of it (`sums/upset.ts`: 0 to 7% stay). The lands' session proposed that each group has its own, by its place and the minute, and the scout by the meeting (`strata-animals-steady.md`). Built, and **not switched on**: `STEADY.on` in `wild/range.ts`. With it 88 to 100% stay when 200 m of land are barred.
+What it does not hold: a road that becomes longer. The day is as long as before, so one is everywhere at another hour, and of the scenes after the change only some 5% stay, before it about half. Marks by the square of land instead of by the metre of the road did not help; the hour is the cause.
+It changes every day's animals once: switch it on right after a batch, then `wild/check.ts`, `sums/planned.ts`, `tester/alive.js` and the owner's eye.

@@ -1,6 +1,7 @@
 // What the parts of the animals' lives agree on (docs/strata-animals.md): the day they live through (day.ts), what of it will be seen from the road (scout.ts), the scenes that are played (scenes/), and the stage that
 // plays them where we walk (stage.ts). Types only. Whoever needs something else here says so to the others first.
 // Two clocks: `hour` is the day's, and goes by the place on the road (at 17.6 km it is 10:50 whatever the pace); `now` and `t` are seconds, as everywhere on the page. Metres of the world: x east, z north. `s`: metres along the day's road.
+import type { Run } from "./stage";
 import type { Moment } from "../herd";
 
 /** What a group is about at an hour of its day. */
@@ -58,7 +59,9 @@ export interface Planned {
   /** Where they ran then, in squares of six metres (`square`): nobody else is to stand there. */
   runs?: Set<number>;
   /** What it was told of the road and of us then (stage.ts, `known`). */
-  again?: () => { now: number; place: Place; play?: Played; real?: boolean };
+  again?: () => Run;
+  /** It was put there before it could be gone through, or gone through again from where it would be seen better (m of our way): that is done while they stand there (stage.ts, `finer`). */
+  better?: [from?: number];
   /** How much it is worth looking at (0 to 1): the camera and the three go by it. */
   worth: number;
   /** The three stop and watch, at a pace at which they can. */

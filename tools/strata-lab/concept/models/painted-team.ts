@@ -32,6 +32,8 @@ const dog = ([dark, side, pale]: [V3, V3, V3], rests: boolean, i: number): Build
     ...b,
     coat: side,
     under: pale,
+    pale: [-0.25, -0.65],
+    melt: undefined,
     trunk: b.trunk.map(([x, y, w, u, d]) => [x, y, w * 1.06, u, d * 0.96]),
     head: b.head.map(([x, y, w, u, d, c], i) => [x * 0.92, y, w * 1.04, u, d, i > 4 ? c : i > 2 ? mix(side, pale, 0.5) : undefined]),
     hind: { ...b.hind, low: leg, hoof: tone(leg, 0.8) },

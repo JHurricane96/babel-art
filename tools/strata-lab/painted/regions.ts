@@ -8,7 +8,7 @@ import { ROCK, WATER, type World2D } from "../../../engine/strata/world2d";
 import { KIND, fbm, hash2, hypot2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
 import { Top } from "../vista/aloft";
-import { CAVE, CAVE_LONG, caveIn, caves, setCave } from "./caves";
+import { CAVE, CAVE_LONG, caveCut, caveIn, caves, setCave } from "./caves";
 import { aloft, ALOFT, COAST, coast, coastEdge, fjordAt, setCoast, setIsles, isleLand, isleOutline, ISLES, isleTop, LONG, type NewShape, openSide, pass, PASS, PASS_LONG, passRock, setPass, shoreAt, aloftWay } from "./newlands";
 import { canyon, handAt, layCanyon, setCanyon, springGreen } from "./lands/canyon";
 import { flood, floodIn, floodOver, floodStands, floodWood, floodYoung, setFlood } from "./lands/flood";
@@ -1530,7 +1530,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
       // (within the caves)
       if (region[c] - 1 === CAVES && depth[c] >= 2) {
         const o = ways.get(region[c]);
-        if (o) return o.way.ask(x, z), IDS[CAVES][caveIn(o.way.in(o.way.s), o.way.d * o.side) > 1.2 && o.way.in(o.way.s) > CAVE.mouth + 7 && o.way.in(o.way.s) < CAVE.out - 7 ? 1 : 0];
+        if (o) return o.way.ask(x, z), IDS[CAVES][caveIn(o.way.in(o.way.s), o.way.d * o.side) > 1.2 - 1.17 * caveCut(o.way.in(o.way.s)) && o.way.in(o.way.s) > CAVE.mouth + 7 && o.way.in(o.way.s) < CAVE.out - 7 ? 1 : 0];
       }
       // (snow on the pass's mountains, from so high up on; meadows below)
       if (region[c] - 1 === PASSES && depth[c] >= 2) {

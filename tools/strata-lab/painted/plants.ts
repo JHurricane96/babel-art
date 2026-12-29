@@ -1145,7 +1145,7 @@ export class Grass {
     const key = (q: ArrayLike<number>) => `${q[0]} ${q[1]} ${q[2]}`,
       now = new Set(l.map(key));
     for (const m of this.short) if (!now.has(key(m.at))) m.to = 0;
-    for (const q of l.slice(0, MOWN)) {
+    for (const q of l) {
       const m = this.short.find((m) => key(m.at) === key(q));
       if (m) m.to = q[3];
       else this.short.push({ at: [q[0], q[1], q[2]], is: this.slow ? 0 : q[3], to: q[3] });
@@ -1155,7 +1155,7 @@ export class Grass {
   /** Where it is kept short: how much, and how much it is to be. */
   private short: { at: [number, number, number]; is: number; to: number }[] = [];
   /** Let it grow, or be kept shorter, a little. True while it does. */
-  private grows() {
+  private grows(x: number, z: number) {
     const now = performance.now(),
       dt = this.slow ? Math.min(0.1, (now - this.then) / 1000) : 1e9;
     this.then = now;
@@ -1163,7 +1163,9 @@ export class Grass {
     this.redo = false;
     this.leeIn = Math.min(1, this.leeIn + dt / 2.5);
     for (const m of this.short) if (m.is !== m.to) (busy = true), (m.is += Math.max(-dt / 4, Math.min(dt / 4, m.to - m.is)));
-    this.short = this.short.filter((m) => m.is > 0 || m.to > 0);
+    // (the nearest have the places there are: farms up to 1800 m off had them all, and two foxes 20 m off stood in high grass)
+    const far = (m: { at: [number, number, number] }) => Math.hypot(m.at[0] - x, m.at[1] - z) - m.at[2];
+    this.short = this.short.filter((m) => m.is > 0 || m.to > 0).sort((a, b) => far(a) - far(b));
     (this.place.m.uniforms.mown.value as THREE.Vector4[]).forEach((v, i) => (this.short[i] ? v.set(...this.short[i].at, this.short[i].is) : v.set(0, 0, 1, 0)));
     this.place.m.uniforms.leeIn.value = this.leeIn;
     return busy;
@@ -1313,7 +1315,7 @@ export class Grass {
     // so far on that hardly any of it lies round us)
     if (Math.hypot(cam.x + w.x - this.leeAt.x, cam.z + w.y - this.leeAt.z) > 20 && (this.leeIn >= 1 || Math.hypot(cam.x + w.x - this.leeOf.x0 - LEE / 2, cam.z + w.y - this.leeOf.z0 - LEE / 2) > LEE / 4)) this.lees(cam, w.x, w.y);
     // (while it grows into other heights, the same tufts are told theirs again)
-    const grows = this.grows();
+    const grows = this.grows(cam.x + w.x, cam.z + w.y);
     if (!this.held) this.at.value.copy(EYE.value);
     for (const R of this.rings) {
       const { size, per } = R.o,
