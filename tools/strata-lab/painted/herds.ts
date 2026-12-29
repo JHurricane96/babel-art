@@ -697,6 +697,7 @@ export class Herds {
     this.lane.tell(w);
     this.load();
     this.stage.step(w, dt);
+    this.stirs(now);
     // -- who comes
     const pick = (biome: number, r: number) => {
         const g = groupsOf(biome);
@@ -942,6 +943,20 @@ export class Herds {
       if (h.herd.run!(Math.sin(a) * l, Math.cos(a) * l, w.now)) return (h.next = w.now + 90), true;
     }
     return false;
+  }
+  /** A hunt or a gallop comes by: the herds near it run from it, each once. (They went on grazing beside a stampede.) */
+  private stirs(now: number) {
+    for (const o of this.stage.on) {
+      if (o.begun === undefined || o.over || !o.scene.goes || now < o.begun + 0.35 * o.scene.best || now > o.begun + o.scene.best + 2) continue;
+      const at = o.play.about?.() ?? o.play.home;
+      for (const h of this.all) {
+        const dx = h.herd.home.x - at.x, dz = h.herd.home.z - at.z, d = Math.hypot(dx, dz);
+        if (d > 70 || h.show || h.of || !h.herd.run || o.stirred?.has(h)) continue;
+        (o.stirred ??= new Set()).add(h);
+        const from = Math.atan2(dx, dz);
+        for (let k = 0; k < 9; k++) { const a = from + (k % 2 ? 1 : -1) * 0.22 * Math.ceil(k / 2), l = 45 + 30 * hash2(k, h.site, 61); if (h.herd.run(Math.sin(a) * l, Math.cos(a) * l, now)) { h.next = now + 60; break; } }
+      }
+    }
   }
   /** Away with them, some sixty metres or more: across before us, or away from us. */
   off(h: Stand, w: Walker, across: boolean) {

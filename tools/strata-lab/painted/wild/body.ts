@@ -14,6 +14,7 @@ export const BUTTS: Record<string, [number, number]> = { stag: [-14, -84], carib
 export const TICK = 1 / 60, KEEP = 2;
 interface Kept { t: number; x: number; z: number; y: number; yaw: number; v: number; M: Float32Array<ArrayBuffer> }
 const AIMS = ["lowH", "lowF", "up", "pitch", "bow", "roll", "neck", "nose", "turn", "much", "tail", "tailMuch", "rear", "brace", "tilt", "splay"] as const;
+const NONE = new Float32Array(0);
 export class Body {
   readonly four: Four; is: Is = "goes"; t = 0; /** What it looks at (world), if at anything. */ eyes?: { x: number; z: number; y?: number };
   readonly end = { x: 0, z: 0 }; private n = 0; private kept: Kept[] = []; private spare: Float32Array<ArrayBuffer>[] = []; private turnOf = 0; private aims: Record<(typeof AIMS)[number], Soft>; private readonly grass: { neck: number; nose: number; pitch: number; low: number }; private readonly root: number;
@@ -171,12 +172,13 @@ export class Body {
       return false;
     } };
   }
-  private keep() { const a = this.four.at, z = this.size, M: Float32Array<ArrayBuffer> = this.spare.pop() ?? new Float32Array(COUNT * 12); matrices(this.four.rig, this.four.bones(), M); this.kept.push({ t: this.t, x: a.x * z, z: a.z * z, y: a.y * z, yaw: this.kept.length ? this.kept[this.kept.length - 1].yaw + near(this.kept[this.kept.length - 1].yaw, a.yaw) : a.yaw, v: this.four.v * this.root, M }); while (this.kept.length > 44) this.spare.push(this.kept.shift()!.M); this.end.x = a.x * z; this.end.z = a.z * z; }
+  /** Nobody sees it (a scene is gone through beforehand, stage.ts): where it goes is kept, and no bones are worked out. */ blind = false;
+  private keep() { const a = this.four.at, z = this.size, M: Float32Array<ArrayBuffer> = this.blind ? NONE : (this.spare.pop() ?? new Float32Array(COUNT * 12)); if (!this.blind) matrices(this.four.rig, this.four.bones(), M); this.kept.push({ t: this.t, x: a.x * z, z: a.z * z, y: a.y * z, yaw: this.kept.length ? this.kept[this.kept.length - 1].yaw + near(this.kept[this.kept.length - 1].yaw, a.yaw) : a.yaw, v: this.four.v * this.root, M }); while (this.kept.length > 44) { const { M } = this.kept.shift()!; if (M.length) this.spare.push(M); } this.end.x = a.x * z; this.end.z = a.z * z; }
   private told = Array.from({ length: 6 }, () => new Float32Array(COUNT * 12));
   /** How it is at a moment of the last second (s of the scene's own clock), curved between what was kept. */
   at(t: number): Moment {
     const K = this.kept, n = K.length, u = clamp((t - K[0].t) / (TICK * KEEP), 0, n - 1), i = Math.min(n - 2, Math.floor(u)), f = u - i, q = [K[Math.max(0, i - 1)], K[i], K[i + 1], K[Math.min(n - 1, i + 2)]], w = [f * (-0.5 + f * (1 - 0.5 * f)), 1 + f * f * (-2.5 + 1.5 * f), f * (0.5 + f * (2 - 1.5 * f)), f * f * (-0.5 + 0.5 * f)], sum = (k: "x" | "y" | "z" | "yaw" | "v") => w[0] * q[0][k] + w[1] * q[1][k] + w[2] * q[2][k] + w[3] * q[3][k], M = this.told[(this.turnOf = (this.turnOf + 1) % this.told.length)], yaw = sum("yaw");
-    for (let j = 0; j < M.length; j++) M[j] = w[0] * q[0].M[j] + w[1] * q[1].M[j] + w[2] * q[2].M[j] + w[3] * q[3].M[j];
+    if (!this.blind) for (let j = 0; j < M.length; j++) M[j] = w[0] * q[0].M[j] + w[1] * q[1].M[j] + w[2] * q[2].M[j] + w[3] * q[3].M[j];
     return { x: sum("x"), z: sum("z"), y: sum("y"), dx: Math.sin(yaw), dz: Math.cos(yaw), v: sum("v"), clip: 0, u: 0, bones: M };
   }
   /** It has lived long enough to be asked. */ start(/** Its clock, if it is set somewhere else in the middle of a scene. */ t = 0) { this.t = t - 12 * TICK; (this.kept = []), (this.n = 0); for (let i = 0; i < 12; i++) this.step(); }
