@@ -3,7 +3,7 @@
 import { type Build, frame, poseAt } from "../../concept/models/beast-kit";
 import type { Moment } from "../herd";
 import { clamp, lerp } from "../motion/steer/gaits";
-import { Four, STANCE, Soft } from "./four";
+import { Four, GAITS, STANCE, Soft } from "./four";
 import { COUNT, type V3, matrices, rigOf } from "./rig";
 const G = 9.81, DEG = Math.PI / 180, TAU2 = 2 * Math.PI, sm = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, near = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 /** What it is at while it goes or stands. */
@@ -130,18 +130,25 @@ export class Body {
   /** It springs: `far` metres ahead, `high` metres up at the middle of it (its own size's metres times `size`), gathering itself first if it has the time. */
   leap(far: number, high: number, then?: () => void, stiff = false) {
     if (this.deed || this.lying) return false; /* (not over an edge) */ { const y = this.height(this.x, this.z), S = Math.sin(this.yaw), C = Math.cos(this.yaw), d = Math.max(far, 0.6 * this.v) + 1.5; for (const e of [0.5, 1]) if (Math.abs(this.height(this.x + S * d * e, this.z + C * d * e) - y) > 0.7 + 0.6 * d * e) return false; }
-    const f = this.four, L = f.rig.leg, h = high / this.size, up = Math.sqrt(2 * G * h), T = (2 * up) / G, v = Math.max(f.v, far / this.size / T), load = f.v > 2 ? 0.1 : 0.24, v0 = f.v; let gone = false, landed = false, x0 = 0, z0 = 0; const yaw = f.yaw;
-    this.deed = { name: "leap", t: 0, step: (t) => {
-      if (t < load) { this.extra = (o) => { const k = sm(0, load, t); o.low[0] += 0.24 * L * k; o.low[1] += 0.08 * L * k; o.pitch += 0; }; return false; }
-      const s = t - load, S = Math.sin(yaw), C = Math.cos(yaw);
-      if (!gone) { gone = true; f.held = true; x0 = f.x; z0 = f.z; f.a = 0; f.v = Math.max(v0, v); }
-      f.x = x0 + S * v * Math.min(s, T); f.z = z0 + C * v * Math.min(s, T); f.back += near(f.back, yaw) * 0.12; f.yaw = yaw; f.w = 0;
-      const y = Math.max(0, up * s - 0.5 * G * s * s), q = clamp(s / T), front = 0.86 * T, hind = T * 1.02 + 0.03;
-      // fore feet: up at once, folded, then reached out for the ground; hind feet: they push till they are far behind, then come through under the belly
-      f.feet.forEach((g, i) => { const fore = i > 1, off = fore ? 0 : 0.055 + 0.02 * i, till = fore ? front + 0.05 * (i - 2) : hind + 0.05 * i; if (g.until === undefined && !landed && s >= off && (s < till - 0.05) && g.down) { const l = fore ? this.b.fore : this.b.hind, d = (fore ? 0.42 : 0.3) * L, side = (i % 2 ? -1 : 1) * l.z * 0.8, on = v * till + (fore ? 0 : -f.D) + d, ax = x0 + S * on + C * side, az = z0 + C * on - S * side; Object.assign(g, { down: false, stiff: stiff || undefined, from: f.t, until: f.t + (till - s), to: { x: ax, z: az }, high: h * (stiff ? 0.92 : fore ? 1.05 : 0.95) + (stiff ? 0 : 0.1 * L) }); } });
-      this.extra = (o) => { const k = Math.max(0, 1 - q); o.up += y; o.low[0] += 0.24 * L * Math.max(0, 1 - s / 0.09) - 0.05 * L * Math.sin(Math.PI * q); o.low[1] += 0.08 * L * Math.max(0, 1 - s / 0.05); o.pitch += (stiff ? 0 : 15) * Math.sin(Math.PI * clamp(q * 1.4)) * k - (stiff ? 2 : 9) * sm(0.55, 0.95, q) * sm(1.35, 0.95, s / T); if (this.dives) o.pitch -= 34 * sm(0.35, 0.95, q) * sm(1.45, 1, s / T), o.neck = lerp(o.neck, -46, sm(0.3, 0.9, q) * sm(1.45, 1.05, s / T)), o.much = Math.max(o.much, sm(0.3, 0.9, q)); o.bow += -9 * Math.sin(Math.PI * clamp(q * 1.6)) + 14 * sm(0.5, 0.9, q) * sm(1.5, 1, s / T); if (s > T) { const k2 = (s - T) / 0.22; o.low[1] += 0.16 * L * Math.sin(Math.PI * clamp(k2)) * (1 - 0.4 * k2); o.low[0] += 0.1 * L * Math.sin(Math.PI * clamp(k2 - 0.2)); } };
-      if (s >= T && !landed) { landed = true; f.held = false; f.phase = Math.floor(f.phase) + 0.62; then?.(); }
-      if (s >= T + 0.26) { this.extra = undefined; return true; } return false;
+    const f = this.four, L = f.rig.leg, h = high / this.size, up = Math.sqrt(2 * G * h), T = (2 * up) / G, v = Math.max(f.v, far / this.size / T), fast = f.g[2] > 0.5 && f.v > 2, lands = GAITS[2].land, round = f.round;
+    // (it sinks, and its legs throw it up from there: as fast as it flies off, no faster at once. At a gallop it goes off its hind feet, so it runs on till they come down)
+    const push = Math.min((2 * Math.min(0.24 * L, 0.09 * up)) / up, fast ? Math.max(0.07, (1.5 * f.reach(0)) / f.v) : 9), dip = (up * push) / 2, soon = fast ? Math.min(...[0, 1].map((i) => { const u = (((lands[i] - f.phase) % 1) + 1) % 1; return (u > 0.94 ? 0 : u) * round; })) : 0, sink = fast ? Math.max(0.07, soon) : 0.24, dips = fast ? 0.1 : 0.24, load = sink + push, soft = Math.max(9, up / (0.6 * L));
+    // each foot comes down where it is wanted next: the fore feet first, the hind feet when the gallop has them come
+    const front = stiff ? T : 0.86 * T, hind = stiff ? T : fast ? Math.min(front + (((lands[0] - lands[2] + 1) % 1) || 1) * round, T + 0.32) : T * 1.02 + 0.03, till = (i: number) => (i > 1 ? front + (stiff ? 0 : fast ? (((lands[i] - lands[2] + 1.5) % 1) - 0.5) * round : 0.05 * (i - 2)) : hind + (stiff ? 0 : fast ? (((lands[i] - lands[0] + 1.5) % 1) - 0.5) * round : 0.05 * i));
+    let gone = false, landed = false, x0 = 0, z0 = 0, v0 = -1, yaw = f.yaw; const told = [false, false, false, false];
+    this.deed = { name: "leap", t: 0, step: (t, dt) => {
+      if (t < load) { if (t >= sink) { if (v0 < 0) v0 = f.v; f.v = lerp(v0, Math.max(v0, v), clamp((t - sink) / push)); f.a = 0; } this.extra = (o) => { const p = clamp((t - sink) / push), k = t < sink ? sm(sink - dips, sink, t) : 1 - p * p; o.low[0] += dip * k; o.low[1] += dip * k; o.pitch += (stiff ? 0 : 5) * p * p; }; return false; }
+      const s = t - load;
+      if (!gone) { gone = true; f.held = true; yaw = f.yaw; const u = Math.max(v0, v, f.v); f.v = u; f.a = 0; x0 = f.x + Math.sin(yaw) * u * (dt - s); z0 = f.z + Math.cos(yaw) * u * (dt - s); }
+      const S = Math.sin(yaw), C = Math.cos(yaw), V = f.v, over = s >= T;
+      // (once it is down it runs on, or brakes, on its own feet)
+      if (!landed) { const u = over ? s - dt : s; f.x = x0 + S * V * u; f.z = z0 + C * V * u; f.back += near(f.back, yaw) * 0.12; f.yaw = yaw; f.w = 0; }
+      const y = Math.max(0, up * s - 0.5 * G * s * s), q = clamp(s / T);
+      // fore feet: up at once, folded, then reached out for the ground; hind feet: they push till they are far behind, then come through under the belly. (Those that are in the air just then, too.)
+      if (!landed) f.feet.forEach((g, i) => { const fore = i > 1, off = !g.down || fore ? 0 : 0.03 + 0.02 * i; if (told[i] || s < off) return; told[i] = true; const l = fore ? this.b.fore : this.b.hind, d = (fore ? 0.42 : 0.3) * L, side = (i % 2 ? -1 : 1) * l.z * 0.8, on = V * till(i) + (fore ? 0 : -f.D) + d, ax = x0 + S * on + C * side, az = z0 + C * on - S * side; const w = till(i) - s, m = s + Math.max(0.42 * w, w - (stiff ? 0.12 : fore ? 0.2 : 0.24)), at = V * m + (fore ? 0 : -f.D) + (stiff ? 0 : fore ? 0.12 : -0.62) * L; Object.assign(g, { down: false, goal: undefined, via: { x: x0 + S * at + C * side, z: z0 + C * at - S * side, vx: S * V, vz: C * V, at: f.t + m - s }, stiff: stiff || undefined, from: f.t, until: f.t + (till(i) - s), to: { x: ax, z: az }, high: h * (stiff ? 0.92 : fore ? 1.05 : 0.95) + (stiff ? 0 : 0.1 * L) }); });
+      this.extra = (o) => { const k = Math.max(0, 1 - q); o.up += y; o.low[0] -= 0.05 * L * Math.sin(Math.PI * q) ** 2; o.pitch += (stiff ? 0 : 5) * sm(0.7, 0, q) + (stiff ? 0 : 11) * Math.sin(Math.PI * clamp(q * 1.4)) * k - (stiff ? 2 : 9) * sm(0.55, 0.95, q) * sm(1.35, 0.95, s / T); if (this.dives) o.pitch -= 34 * sm(0.35, 0.95, q) * sm(1.45, 1, s / T), o.neck = lerp(o.neck, -46, sm(0.3, 0.9, q) * sm(1.45, 1.05, s / T)), o.much = Math.max(o.much, sm(0.3, 0.9, q)); o.bow += -9 * Math.sin(Math.PI * clamp(q * 1.6)) + 14 * sm(0.5, 0.9, q) * sm(1.5, 1, s / T); /* (and what it falls with, the legs take up) */ if (s > T) { const u = s - T, d = up * u * Math.exp(-soft * u); o.low[0] += d; o.low[1] += d; } };
+      if (over && !landed) { landed = true; f.held = false; f.phase = Math.floor(f.phase) + (fast ? lands[2] + (T - front) / round : 0.62); then?.(); }
+      if (s >= T + 0.45) { this.extra = undefined; return true; } return false;
     } }; return true;
   }
   /** Where its feet are, seen from itself, and how fast they go there: for deeds that move them freely (each comes to its place as on a spring). */
