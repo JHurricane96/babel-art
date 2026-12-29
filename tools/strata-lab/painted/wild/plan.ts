@@ -22,7 +22,7 @@ export function hours(land: LandData, R: Road, long: number): Hours {
 export interface Wild { range: Range; hours: Hours; life: Lived; scouted: Scouted; /** Seconds for the land, the life and the scout. */ took: [number, number, number] }
 /** The land asked must be that day's (`setLand`, `shaped`). */
 export function wild(land: LandData, R: Road, long: number, more: { busy?: number; bodies?: boolean } = {}): Wild {
-  const end = R.at[R.at.length - 1], at = (s: number) => pointAt(R.way, R.at, s), t0 = performance.now(), G = range(at, end), t1 = performance.now(), H = hours(land, R, long), life = live(G, H, weatherOf(land.seed, H, end, (s) => biomeAt(...at(s))), land.seed, more.busy), t2 = performance.now(), scouted = scout(G, H, life, land.seed, more);
+  const end = R.at[R.at.length - 1], at = (s: number) => pointAt(R.way, R.at, s), t0 = performance.now(), G = range(at, end), t1 = performance.now(), H = hours(land, R, long), life = live(G, H, weatherOf(land.seed, H, end, (s) => biomeAt(...at(s))), land.seed, more), t2 = performance.now(), scouted = scout(G, H, life, land.seed, more);
   return { range: G, hours: H, life, scouted, took: [t1 - t0, t2 - t1, performance.now() - t2].map((t) => t / 1000) as Wild["took"] };
 }
 /** Of the life what the page can use: the groups that are within sight at the hour we are there, for as long as that; places in whole metres. */

@@ -110,7 +110,7 @@ export function range(at: (s: number) => [number, number], end: number, reach = 
   const heap: [number, number][] = [], sides = [-1, 1, -w, w, -w - 1, -w + 1, w - 1, w + 1],
     push = (d: number, c: number) => { let i = heap.length; heap.push([d, c]); while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= d) break; (heap[i] = heap[p]), (i = p); } heap[i] = [d, c]; },
     pop = () => { const top = heap[0], last = heap.pop()!; if (heap.length) { let i = 0; for (;;) { let k = 2 * i + 1; if (k >= heap.length) break; if (k + 1 < heap.length && heap[k + 1][0] < heap[k][0]) k++; if (heap[k][0] >= last[0]) break; (heap[i] = heap[k]), (i = k); } heap[i] = last; } return top; };
-  for (let c = 0; c < n; c++) if (R.is[c] === 1 && (R.deep[c] > 0.05 || sides.some((o) => R.is[c + o] === 2))) (R.water[c] = 0), (R.toWater[c] = c), push(0, c);
+  for (let c = 0; c < n; c++) if (R.is[c] === 1 && R.steep[c] < 0.45 && (R.deep[c] > 0.05 || sides.some((o) => R.is[c + o] === 2))) (R.water[c] = 0), (R.toWater[c] = c), push(0, c);
   while (heap.length) {
     const [d, c] = pop();
     if (d > R.water[c]) continue;
