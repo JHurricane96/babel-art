@@ -3,6 +3,8 @@ import { boar, fox, hare } from "../concept/models/creature";
 import { THREE as TRAVELLERS } from "../concept/models/travellers";
 import { walker } from "../concept/models/people";
 import { CLOAK, skinOf } from "./motion/skin";
+import { BUILDS } from "./wild/builds";
+import { skinOf as wildSkin } from "./wild/rig";
 import type { Cut } from "./motion/cloth";
 import type { MeshData, Model, Params } from "../concept/models/types";
 import { BEASTS, CLIPS, type ClipName } from "../concept/models/painted-beasts";
@@ -112,15 +114,20 @@ const rows = (o: Record<string, { poses: number; loop: boolean }>) => { let base
 export const TABLE = rows(CLIPS);
 /** Somebody who hangs on a skeleton (motion/skin.ts): one pose only, the one it was hung up in; and after which way its points face there come, for each, which four bones it goes with, and how much with each (0..255); for a cloak's, that it is one, how fine, which side, and which point of it. */
 function hung(kind: string, detail: number): Poses {
-  const b = skinOf(kind, detail), n = b.n, own = TRAVELLERS[kind], H = Math.ceil(n / W), H3 = Math.ceil((3 * n) / W), p = new Uint16Array(W * H * 4), f = new Uint8Array(W * H3 * 4), lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), far = (f: (...v: number[]) => number) => b.pos.reduce((a, v, i) => (i % 3 === 0 ? f(a, v) : a), 0);
+  const own = TRAVELLERS[kind]; if (own) return strung(kind, { ...skinOf(kind, detail) }, own);
+  // (an animal of the scenes, `wolf+`: the artist's own body on the skeleton that all four-legged ones share, wild/rig.ts)
+  const b = BUILDS[kind.slice(0, -1)], s = wildSkin(b, detail); return strung(kind, { n: s.mesh.positions.length / 3, pos: Float32Array.from(s.mesh.positions), nor: Float32Array.from(s.mesh.normals!), col: Float32Array.from(s.mesh.colors), idx: Uint32Array.from(s.mesh.indices!), bone: s.bone, part: s.part }, b, s.flow);
+}
+function strung(kind: string, b: { n: number; pos: Float32Array; nor: Float32Array; col: Float32Array; idx: Uint32Array | Uint16Array; bone: Uint8Array; part: Float32Array; cloak?: Cut }, own: { walk: Kind["walk"]; run: Kind["run"] }, flow?: Float32Array): Poses {
+  const n = b.n, H = Math.ceil(n / W), H3 = Math.ceil((3 * n) / W), p = new Uint16Array(W * H * 4), f = new Uint8Array(W * H3 * 4), lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), far = (f: (...v: number[]) => number) => b.pos.reduce((a, v, i) => (i % 3 === 0 ? f(a, v) : a), 0);
   for (let i = 0; i < n; i++) {
     for (let j = 0; j < 3; j++) (p[i * 4 + j] = toHalf(b.pos[i * 3 + j])), (f[i * 4 + j] = Math.round(127.5 + 127.5 * b.nor[i * 3 + j]));
     for (let j = 0; j < 4; j++) (f[(n + i) * 4 + j] = b.bone[i * 4 + j]), (f[(2 * n + i) * 4 + j] = Math.round((b.bone[i * 4] === CLOAK ? 1 : 255) * b.part[i * 4 + j]));
   }
-  return { kind, form: [far(Math.max), far(Math.min), 1.05, far(Math.max) * 0.72], gaits: { walk: own.walk, run: own.run }, n, p, f, pos: b.pos, col: Float32Array.from(b.col, lin), flow: new Float32Array(n * 2), idx: Uint16Array.from(b.idx), boned: true, cloak: b.cloak };
+  return { kind, form: [far(Math.max), far(Math.min), 1.05, far(Math.max) * 0.72], gaits: { walk: own.walk, run: own.run }, n, p, f, pos: b.pos, col: Float32Array.from(b.col, lin), flow: flow ?? new Float32Array(n * 2), idx: Uint16Array.from(b.idx), boned: true, cloak: b.cloak };
 }
 export function posesOf(kind: string, detail: number): Poses {
-  if (TRAVELLERS[kind]) return hung(kind, detail);
+  if (TRAVELLERS[kind] || kind.endsWith("+")) return hung(kind, detail);
   const made = NAMES.flatMap((c) => Array.from({ length: CLIPS[c].poses }, (_, i) => kindOf(kind).pose(c, i / (CLIPS[c].loop ? CLIPS[c].poses : CLIPS[c].poses - 1), detail))),
     m0 = made[0].mesh,
     n = m0.positions.length / 3,

@@ -1,11 +1,9 @@
 // @ts-nocheck (runs in Node, whose types this project does not have)
 // The skeleton of the animals (wild/rig.ts) against the artist's own poses: hung on its bones, is every point of a body where the kit puts it when it builds that pose anew? `npx tsx sums/rig.ts [wolf caribou ...]`: how far off, on average and at most (cm of the animal's own size), and where.
 import { CLIPS, build, poseAt } from "../../concept/models/beast-kit";
-import { FAR_BEASTS } from "../../concept/models/painted-beasts-far";
-import { GREAT_BEASTS } from "../../concept/models/painted-beasts-great";
-import { WASTE_BEASTS } from "../../concept/models/painted-beasts-waste";
+import { BUILDS as ALL } from "../wild/builds";
 import { BONES, fromKit, matrices, rigOf, skinOf } from "../wild/rig";
-const ALL = { ...FAR_BEASTS, ...GREAT_BEASTS, ...WASTE_BEASTS }, names = process.argv.slice(2).filter((n) => ALL[n]); let bad = 0;
+const names = process.argv.slice(2).filter((n) => ALL[n]); let bad = 0;
 for (const name of names.length ? names : Object.keys(ALL)) {
   const b = ALL[name], detail = 1, sk = skinOf(b, detail), R = rigOf(b), P = sk.mesh.positions, n = P.length / 3, out = [];
   for (const clip of ["walk", "run", "graze", "raise"]) {

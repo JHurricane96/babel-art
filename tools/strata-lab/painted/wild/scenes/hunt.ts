@@ -20,6 +20,9 @@ class Hunt extends Scene0 {
     for (let i = 0; i < 200; i++) for (const w of this.wolves) w.step(); for (const w of this.wolves) w.t = 0, w.start();
   }
   /** How it went, in words (for the checks). */ story() { const s = (t: number) => t.toFixed(1); return `heads up at ${s(this.told)}, off at ${s(this.bolted)}, one cut off at ${s(this.split)}, sprung at ${this.tries} times, ${this.kill ? "caught" : this.over >= 0 ? `given up at ${s(this.over)}` : "nothing"}`; }
+  /** What it is about just now: the herd and those who come; then the one they are after. */
+  about(): { x: number; z: number; r: number } { const W = this.wolves, all = this.bolted < 0 ? [...this.prey, ...W] : this.kill ? [this.kill, ...W] : this.one && this.over < 0 ? [this.one, ...W.filter((w) => Math.hypot(w.x - this.one!.x, w.z - this.one!.z) < 26), ...this.prey.filter((h) => Math.hypot(h.x - this.one!.x, h.z - this.one!.z) < 14)] : this.over >= 0 && this.b < this.over + 9 ? [...W, this.one!] : this.over >= 0 ? W : [...W, ...this.prey]; let [a, b, c, d] = [1e9, -1e9, 1e9, -1e9]; for (const q of all) (a = Math.min(a, q.x)), (b = Math.max(b, q.x)), (c = Math.min(c, q.z)), (d = Math.max(d, q.z)); return { x: (a + b) / 2, z: (c + d) / 2, r: clamp(Math.hypot(b - a, d - c) / 2 + 2, 6, 26) }; }
+  says() { const t = this.b; return t < 0 ? "They graze" : this.told < 0 ? "The wolves come up low" : this.bolted < 0 ? "A head goes up" : !this.one ? "The rush" : this.kill ? "They have it" : this.over >= 0 ? "It gets away" : "One is cut off"; }
   private nearest(b: { x: number; z: number }, of: Body[]): [Body | undefined, number] { let best: Body | undefined, d = 1e9; for (const o of of) { if (o.down) continue; const m = o.mid, e = Math.hypot(m.x - b.x, m.z - b.z); if (e < d) (d = e), (best = o); } return [best, d]; }
   step() {
     const { b: t, R } = this, H = this.prey, W = this.wolves, live = H.filter((h) => !h.down); let cx = 0, cz = 0; for (const h of live) (cx += h.x / live.length), (cz += h.z / live.length);
@@ -47,14 +50,14 @@ class Hunt extends Scene0 {
         m.is = "flees"; m.since = 0; h.is = "goes"; const l = Math.hypot(fx, fz); let a = l > 1e-4 ? Math.atan2(fx, fz) : h.yaw; if (run < 1.2) a = this.p.face + near(this.p.face, a) * 0.5;
         // one that is cut off turns sharply as a wolf comes up to it; they are lighter on their feet than who chases them
         if (chased) { m.jink -= 1 / 60; if (d < 4.6 && m.jink < -0.7 && w && !h.busy) { const s = near(w.yaw, Math.atan2(me.x - w.x, me.z - w.z)) > 0 ? 1 : -1; m.jink = 0.75; m.way = h.yaw + s * (0.9 + 0.7 * R()); this.puff(h.x, h.z, 0.5, 0.8); if (R() < 0.3) h.leap(5.5, 0.55); } if (m.jink > 0) a = m.way; else a = h.yaw + clamp(near(h.yaw, a), -0.7, 0.7); h.four.able.lean = m.jink > 0 ? 1.35 : 0.95; }
-        const v = most * lerp(0.62, 1, clamp(m.fear * 1.3)) * (chased && this.caught && this.tries >= this.most ? 0.9 : 1); return { vx: Math.sin(a) * v, vz: Math.cos(a) * v, most: v, herd: chased ? 0 : 0.8, room: chased ? 2 : 3.1 };
+        const v = most * lerp(0.62, 1, clamp(m.fear * 1.3)) * (chased ? (this.caught && this.tries >= this.most ? 0.9 : 1) : lerp(0.7, 0.96, sm(2.5, 6.5, run))); return { vx: Math.sin(a) * v, vz: Math.cos(a) * v, most: v, herd: chased ? 0 : 0.8, room: chased ? 2 : 3.1 };
       }
       // it is over for this one: it falls into a trot to the others, stands, looks back, and grazes again
       m.is = "settles"; const dx = cx - me.x, dz = cz - me.z, far = Math.hypot(dx, dz), v = far > 13 ? h.walks * 2.2 : m.since < 2.4 + m.slow ? h.walks * 1.6 : 0, out = Math.hypot(me.x - this.home.x, me.z - this.home.z) > ROOM * 0.9 ? 1 : 0;
       if (v === 0) { h.is = m.since < 9 + 60 * (m.slow - 0.93) ? "looks" : "grazes"; h.eyes = h.is === "looks" ? w?.mid : undefined; return { vx: 0, vz: 0, most: 0, herd: 0, room: 1.7 }; } h.is = "goes"; const a = far > 13 ? Math.atan2(dx, dz) : out ? Math.atan2(this.home.x - me.x, this.home.z - me.z) : h.yaw; return { vx: Math.sin(a) * v, vz: Math.cos(a) * v, most: v, herd: 0.4, room: 2.8 };
     }, ROOM);
     // ---- The wolves.
-    if (run > 1.6 && !this.one) { let best = -1e9; H.forEach((h, i) => { const m = h.mid, [, d] = this.nearest(m, W), edge = Math.hypot(m.x - cx, m.z - cz), s = -d * 0.5 + edge * 0.35 - this.mood[i].slow * 30; if (s > best) (best = s), (this.one = h); }); this.split = this.b; }
+    if (run > 3.4 && !this.one) { let best = -1e9; H.forEach((h, i) => { const m = h.mid, [, d] = this.nearest(m, W), edge = Math.hypot(m.x - cx, m.z - cz), s = -d * 0.5 + edge * 0.35 - this.mood[i].slow * 30; if (s > best) (best = s), (this.one = h); }); this.split = this.b; }
     if (this.one && this.over < 0 && this.kill === undefined && run > 19 + 3 * this.most) this.over = t;
     W.forEach((w, i) => {
       const r = this.role[i], me = w.mid, S = Math.sin(this.p.face), C = Math.cos(this.p.face); if (t < 0) return;
@@ -82,9 +85,9 @@ class Hunt extends Scene0 {
       w.go(rank < 2 && this.tries < this.most + 1 && d < 22 ? clamp(one.v + 0.9 + 0.12 * d, v * 0.8, w.runs * 1.36) : v, a);
       // near enough: it springs. The first ones miss; the last has hold of it, if it is to be so
       const aim = Math.abs(near(w.yaw, Math.atan2(o.x + sx * one.v * 0.35 - w.x, o.z + sz * one.v * 0.35 - w.z)));
-      if (rank === 0 && d < 3.6 && aim < 0.5 && t - r.tried > 2 && t - this.last > 1.7 && !w.busy && !one.busy) { r.tried = this.last = t; this.tries++; const last = this.caught && this.tries > this.most; if (last) w.passes = one; w.leap(Math.max(3.2, w.v * 0.5), 0.42, () => { this.puff(w.x, w.z, 0.7, 0.9); if (last && Math.hypot(one.x - w.x, one.z - w.z) < 5.5) { one.fall(near(w.yaw, Math.atan2(one.x - w.x, one.z - w.z)) > 0 ? 1 : -1); this.kill = one; for (let k = 0; k < 7; k++) this.puff(one.x + Math.sin(one.yaw) * k * 0.6 + (R() - 0.5) * 2, one.z + Math.cos(one.yaw) * k * 0.6 + (R() - 0.5) * 2, 0.9 + 0.5 * R(), 1); } else if (last) w.passes = undefined; }); if (!last && this.tries >= this.most && !this.caught) this.over = t + 0.8; }
+      if (rank === 0 && d < 3.6 && aim < 0.5 && t - r.tried > 2 && t - this.last > 1.7 && !w.busy && !one.busy) { r.tried = this.last = t; this.tries++; const last = this.caught && this.tries > this.most; if (last) w.passes = one; w.leap(Math.max(3.2, w.v * 0.5), 0.42, () => { this.puff(w.x, w.z, 0.7, 0.9); if (last && Math.hypot(one.x - w.x, one.z - w.z) < 5.5) { one.fall(near(w.yaw, Math.atan2(one.x - w.x, one.z - w.z)) > 0 ? 1 : -1); this.kill = one; for (let k = 0; k < 12; k++) this.puff(one.x + Math.sin(one.yaw) * k * 0.4 + (R() - 0.5) * 2.4, one.z + Math.cos(one.yaw) * k * 0.4 + (R() - 0.5) * 2.4, 0.35 + 0.4 * R(), 0.8); } else if (last) w.passes = undefined; }); if (!last && this.tries >= this.most && !this.caught) this.over = t + 0.8; }
     });
-    if (this.kill && !this.kill.lying && this.kill.v > 0.6) { const k = this.kill; if (R() < 0.35) this.puff(k.x + (R() - 0.5), k.z + (R() - 0.5), 0.6 + 0.5 * R(), 0.9); }
+    if (this.kill && !this.kill.lying && this.kill.v > 0.6) { const k = this.kill; if (R() < 0.4) this.puff(k.x + 2 * (R() - 0.5), k.z + 2 * (R() - 0.5), 0.3 + 0.35 * R(), 0.8); }
     if (this.gone) for (const b of this.bodies) if (!b.down) { /* they go on as they do: whoever is out of sight is taken away by the stage */ }
   }
 }
