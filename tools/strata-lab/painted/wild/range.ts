@@ -117,7 +117,8 @@ export function range(at: (s: number) => [number, number], end: number, reach = 
     for (const o of sides) {
       const q = c + o;
       if (q < 0 || q >= n || R.is[q] !== 1 || R.steep[q] > 0.7) continue;
-      const e = d + CELL * (Math.abs(o) === 1 || Math.abs(o) === w ? 1 : 1.414) * (1 + 2 * R.steep[q]);
+      // (rounded as it is kept: else what was rounded up is "nearer" each time it is asked, every square is gone over again and again, and a day with land far from any water never came to an end: 2 January 2027)
+      const e = Math.fround(d + CELL * (Math.abs(o) === 1 || Math.abs(o) === w ? 1 : 1.414) * (1 + 2 * R.steep[q]));
       if (e < R.water[q]) (R.water[q] = e), (R.toWater[q] = c), push(e, q);
     }
   }

@@ -21,6 +21,7 @@ The plan and who does what: [`docs/strata-animals.md`](../../../../docs/strata-a
 | Check | What it says |
 | --- | --- |
 | `npx tsx sums/rig.ts [KIND ...]` | How far the skeleton is off the artists' own poses (mean / most, cm). |
+| `npx tsx sums/kinds.ts` | Can every animal there is be hung on the skeleton, as fine as it is drawn near, in the middle and far off? After every change of the makers (beast-kit.ts). |
 | `npx tsx sums/four.ts [KIND ...]` | Steered at random and through all acts: do feet stand, does nothing jump. |
 | `npx tsx sums/planned.ts DAY.bin [--most=150 --only=NAME]` | The scenes a real day plans, each played where it is planned, on that day's land (`worlds.mjs` makes the file, with `LANDS=new`): which are missing, which do not fit, who ends up on a wall. |
 | `npx tsx sums/scenes.ts NAME [--n=6 --from=1 --ends=caught --say]` | A scene played through day after day: how it goes and ends, bodies in each other, who leaves the room, what it costs. |
@@ -30,5 +31,4 @@ The plan and who does what: [`docs/strata-animals.md`](../../../../docs/strata-a
 
 - In a chase two bodies can still be in each other for a moment (`sums/scenes.ts` says when; most are under 40 cm).
 - A foot that stands can be off by up to a tenth of a leg while somebody speeds up hard (`sums/four.ts`).
-- The shoulder blades of a stalking cat do not rise yet (`fore.blade`).
 - Nobody climbs a tree or a rock yet (`lie on a branch`, `from tree to tree`), and the birds of the air have no scenes here.
