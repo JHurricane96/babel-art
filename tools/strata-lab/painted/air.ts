@@ -182,6 +182,20 @@ export function lit<M extends THREE.Material>(m: M, lift: [number, number] = [0.
   return m;
 }
 
+/** How much more of the sky's light reaches a side turned away from the sun, by day (0 toward evening, when things are to stand dark against the light). */
+export const BACKLIT = { backlit: { value: 0 } };
+/** From which height of the sun on (degrees), and from which on in full; and how much. */
+export const BY_DAY = [12, 21, 1.8];
+/** For what is built and what lives: against the light they were nearly black at noon, while trees had had more of the sky's light for long (plants.ts). What is dark gets it, and pale rock hardly (chalk
+ * cliffs melted into the sea); sunlit sides stay as they are, and so do the shadows that are thrown on those. It is without the sky's
+ * blue, like what bright ground throws back: with it camels were blue. */
+export function skylit(sh: { fragmentShader: string; uniforms: Record<string, THREE.IUniform> }) {
+  const end = "#include <lights_fragment_end>";
+  if (!sh.fragmentShader.includes(end)) throw new Error("three ends its lights another way now");
+  Object.assign(sh.uniforms, BACKLIT);
+  sh.fragmentShader = `uniform float backlit;\n${sh.fragmentShader.replace(end, `${end}\n{ float got = 20.0 * dot(reflectedLight.indirectDiffuse, vec3(0.3, 0.6, 0.1)); reflectedLight.indirectDiffuse *= 1.0 + vec3(1.25, 1.0, 0.78) * backlit * (1.0 - smoothstep(-0.25, 0.35, dot(normal, directionalLights[0].direction))) / (1.0 + got * got); }`)}`;
+}
+
 const flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 /** A shader over a whole picture. */
 export class Pass {
@@ -285,6 +299,7 @@ export class Light {
     this.sun.intensity = w.sun.power;
     this.hemi.color.copy(C(w.ambient.sky));
     this.hemi.groundColor.copy(C(w.ambient.ground));
+    BACKLIT.backlit.value = BY_DAY[2] * THREE.MathUtils.smoothstep(sun.el, BY_DAY[0], BY_DAY[1]);
     SKY.top.value.copy(C(w.sky.top));
     SKY.low.value.copy(C(w.sky.low));
     SKY.cloudC.value.copy(C(w.sky.cloud));

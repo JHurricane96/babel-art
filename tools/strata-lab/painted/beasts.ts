@@ -3,7 +3,7 @@
 // that all kinds share one, and one can come while we walk without a stop.)
 import * as THREE from "three";
 import { APART, PULLED, flowing } from "../concept/stage/flow";
-import { type Figure, lit } from "./air";
+import { type Figure, lit, skylit } from "./air";
 import type { Moment } from "./herd";
 import { mirrored } from "./mirror";
 import { GRAIN, thinning } from "./plants";
@@ -47,6 +47,7 @@ function dissolving<M extends THREE.Material>(m: M): M {
   const was = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     was.call(m, sh, r);
+    skylit(sh);
     if (!sh.fragmentShader.includes("void main() {")) throw new Error("three's Lambert shader begins another way now");
     sh.fragmentShader = sh.fragmentShader.replace("void main() {", GRAIN);
   };
