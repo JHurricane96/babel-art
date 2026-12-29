@@ -15,6 +15,7 @@ const HOW: Record<string, { way: Way; from: number; often: [number, number]; gap
   bear: { way: "strike", from: 1.3, often: [2, 3], gap: 0.98, hold: 2.4, up: 0.35 }, "bear-white": { way: "strike", from: 1.3, often: [2, 4], gap: 1.05, hold: 2.4, up: 0.35 }, "bear-white-cub": { way: "strike", from: 1.2, often: [3, 5], gap: 0.9, hold: 1.7, up: 0.3 },
   moose: { way: "lock", from: 3, often: [2, 3], gap: 2.2, walk: true }, yak: { way: "run", from: 7, often: [2, 3], gap: 2 }, rhino: { way: "run", from: 6, often: [2, 3], gap: 2.3 }, warthog: { way: "run", from: 5, often: [2, 4], gap: 1.15 }, hippo: { way: "run", from: 4, often: [2, 3], gap: 2 },
   panda: { way: "strike", from: 1, often: [2, 4], gap: 0.95, hold: 2, up: 0.32 }, hare: { way: "strike", from: 0.4, often: [3, 6], gap: 0.36, hold: 1.1, up: 0.13 }, fox: { way: "strike", from: 0.5, often: [2, 3], gap: 0.6, hold: 0.8, up: 0.2 }, boar: { way: "run", from: 4, often: [2, 4], gap: 1.3 }, marmot: { way: "strike", from: 0.5, often: [3, 6], gap: 0.42, hold: 1.4, up: 0.12 }, "prairie-dog": { way: "strike", from: 0.4, often: [3, 5], gap: 0.32, hold: 1.2, up: 0.1 },
+  elephant: { way: "lock", from: 4, often: [2, 3], gap: 3.3 }, camel: { way: "lock", from: 2.5, often: [2, 4], gap: 2.5 },
   giraffe: { way: "necks", from: 2.2, often: [4, 7], gap: 1.2 },
 };
 (HOW["brown-hare"] = HOW.hare), (HOW["red-fox"] = HOW.fox), (HOW["wild-boar"] = HOW.boar);
