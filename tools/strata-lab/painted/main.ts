@@ -794,19 +794,28 @@ const note = (what: string, ms = 0) => (noted++, notes.push({ frame: ticks, what
 
 /** Layings at work on their shadows; and the sun's own round of them, strip by strip over both grids, while it moves (-1: none under way). */
 let striping = 0,
+  /** Shadows of a laying that are worked out and wait to be shown: till then nothing else may be drawn where they lie. */
+  unshown = 0,
   sweeping = -1,
   swept = -1;
 function sweep() {
   if (swept === frames) return; // (nothing drawn since: a check is walking on)
   swept = frames;
   if (sweeping < 0) {
-    if (striping || laying[0] || laying[1] || light.turning || light.marched.angleTo(light.dir) < 0.0035) return;
+    // (while land is being laid too: it did wait for that, up to half a minute after one had come somewhere, and at 6x the sun may go a degree in three seconds: beside a cliff the shadow of long ago lay on a whole slope)
+    if (striping || unshown || light.turning || light.marched.angleTo(light.dir) < 0.0035) return;
     light.marched.copy(light.dir);
     sweeping = 0;
   }
   const gi = sweeping < STRIPS ? 1 : 0;
-  light.hillsOf(gi, null, sweeping % STRIPS, STRIPS, light.marched);
-  if (++sweeping % STRIPS === 0) light.hillsIn(gi, true);
+  // (some strips at once where the sun goes quickly: at 6x it may turn a degree in three seconds)
+  for (let k = Math.min(lite ? 2 : 4, Math.max(1, Math.ceil(light.marched.angleTo(light.dir) / (lite ? 0.02 : 0.006)))); k > 0; k--) {
+    light.hillsOf(gi, null, sweeping % STRIPS, STRIPS, light.marched);
+    if (++sweeping % STRIPS === 0) {
+      light.hillsIn(gi, true);
+      break;
+    }
+  }
   if (sweeping === 2 * STRIPS) sweeping = -1;
 }
 const STRIPS = 64,
@@ -839,21 +848,28 @@ async function lay(gi: 0 | 1, x: number, z: number) {
       ahead = 40 + going * 8;
     await Promise.all([shape(wood, wood.wanted(T, at, half(), ahead, true)), shape(low, low.wanted(U, at, half(), ahead, true))]);
   } else if (!gi) await Promise.all([grow(wood, T, make), grow(low, U, make)]);
-  await shaded(gi, () => grids.back(gi).tex, s, () => my !== trip);
-  // (what still comes in of the sun's own round is let come in; not for ever, as no time goes by while the walk stands still)
-  for (let k = 0; k < 500 && light.turning && my === trip; k++) await chore(() => {});
+  // (again, if the light was set anew before it could be shown: by a step on or back, which works out the shadows of what is drawn, in the same place)
+  for (let shown = false, stand: [Awaited<ReturnType<typeof sorted>>, Awaited<ReturnType<typeof sorted>>] | undefined; !shown; ) {
+    const sun = resets;
+    unshown++;
+    await shaded(gi, () => grids.back(gi).tex, s, () => my !== trip);
+    if (my !== trip) return;
+    if (!gi) stand = [await sorted(wood, T), await sorted(low, U)];
+    shown = await chore(() => {
+      unshown = Math.max(0, unshown - 1);
+      if (my !== trip || sun !== resets) return my !== trip;
+      grids.swap(gi, s);
+      lies[gi] = "whole";
+      if (!gi) laying0 = undefined;
+      light.hillsIn(gi, false);
+      if (stand) wood.plant(stand[0]), low.plant(stand[1]), (light.stale = true), grass.fresh();
+      grass.again();
+      floorTo = lowest(eye.x + origin.x, eye.z + origin.z, eye.yaw);
+      note(gi ? "middle" : "fine", performance.now() - t);
+      return true;
+    });
+  }
   if (my !== trip) return;
-  const stand = gi ? undefined : [await sorted(wood, T), await sorted(low, U)];
-  await chore(() => {
-    grids.swap(gi, s);
-    lies[gi] = "whole";
-    if (!gi) laying0 = undefined;
-    light.hillsIn(gi, false);
-    if (stand) wood.plant(stand[0]), low.plant(stand[1]), (light.stale = true), grass.fresh();
-    grass.again();
-    floorTo = lowest(eye.x + origin.x, eye.z + origin.z, eye.yaw);
-    note(gi ? "middle" : "fine", performance.now() - t);
-  });
   laying[gi] = false;
 }
 /** What was only sketched for the first picture is laid in full after it, where it lies, a band at a time, those we stand on and beside first: so whoever turns round soon finds the land there as it
@@ -946,14 +962,18 @@ async function complete(p: Spot, farToo: boolean) {
 async function shaded(gi: 0 | 1, tex: () => THREE.Texture[], s: GridSpec, over: () => boolean, then?: () => void) {
   while (sweeping >= 0 && !over()) await chore(() => ((swept = -1), sweep())); // (the sun's own round of them is finished first)
   striping++;
-  for (let k = 0, sun = resets; k < STRIPS && !over(); k++) {
+  let sun = resets;
+  for (let k = 0; k < STRIPS && !over(); k++) {
     if (sun !== resets) (sun = resets), (k = 0);
     // (for where the sun stood when those now shown were worked out, and not for where it is: they change over at once, and whole slopes in a grazing light went from shadow to sun with it: the tester, 2026-12-29. To where it is by then the sun's own round takes them, which comes in slowly)
     await chore(() => light.hillsOf(gi, { tex: tex(), at: grids.at(s) }, k, STRIPS, light.marched));
   }
+  // (what still comes in of the sun's own round is let come in: it would else be cut short, at once. Not for ever, as no time goes by while the walk stands still)
+  for (let k = 0; k < 500 && light.turning && !over(); k++) await chore(() => {});
   if (over()) return;
+  // (a step on or back has worked them all out itself meanwhile)
+  if (then) await chore(() => sun === resets && then());
   striping--;
-  if (then) await chore(then);
 }
 /** All lanes of the day that lie on a grid: the road, those from its places to it, and the one we came by. */
 const lanesIn = (s: GridSpec) => lanes(road1!, s.x0, s.z0, s.cell * s.n, astray && [astray]);
@@ -1325,7 +1345,7 @@ async function travel(p: Spot, i: number): Promise<boolean> {
   chores = [];
   laying[0] = laying[1] = finding = false;
   laying0 = undefined;
-  striping = 0;
+  striping = unshown = 0;
   sweeping = -1;
   along = going = past = 0;
   way = [[p.x, p.z]];
@@ -1820,7 +1840,7 @@ function advance(dt: number) {
     if (c) c();
     // (after the first picture of a place there is much to be done: a seventh of each frame is for that)
     while (completing && patient && performance.now() - t < Math.min(250, Math.max(3, 0.14 * pulse)) && (chores.length || arrived.length)) (chores.shift() ?? arrived.shift())!();
-    if (sweeping >= 0 || !c) sweep();
+    if (sweeping >= 0 || !c || light.marched.angleTo(light.dir) > 0.02) sweep();
   }
   if (way.length > 1 && !finding && !leaving && wayEnd() - along < 6000 && road1!.to < Math.min(dayEnd(), dayLong + 5000) - 1) void find().catch(fail);
   // (nothing to do for a second, and we stand and look: the next place, then)

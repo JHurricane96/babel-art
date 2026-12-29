@@ -291,7 +291,7 @@ eight places of 2026-12-23, the shadows as many at most (the first pictures alon
 Tried and seen, so not done: low things changing to their middle version at 10 or 15 m and not at 26 as on a wall (a creeper has fewer, larger leaves); near trees' shadows by their middle version (in the oak wood nobody could tell, but under a willow the shade was larger and darker). The grass is a wall's: with plainer blades a meadow was darker.
 
 **The day** goes by how far one has walked: 5:50 at the first step, dusk at the last place. Each place is lit from the side that suits its view, not by
-the compass; between places the sun goes over from one to the next, and the hills' shadows are worked out anew behind it, strip by strip.
+the compass; between places the sun goes over from one to the next, and the hills' shadows are worked out anew behind it, strip by strip (more strips a frame where it goes quickly), and come in over three seconds. New land comes in with the shadows for the sun as those now shown have it, and only when nothing is still coming in: so nothing changes at once but what the finer land itself changes (`tester/hills.js`).
 
 **Measured** (2026-12-22, NVIDIA L4, four screens, 3840x2160, rainforest with shrubs and rocks, at 30x with land being made): half the frames take
 18.0 ms (56 a second), one of 1,332 took longer than a thirtieth (37.9), just after setting off. Ready 16 to 27 s after opening, most of it making the world, which is then saved in the browser for the day.
