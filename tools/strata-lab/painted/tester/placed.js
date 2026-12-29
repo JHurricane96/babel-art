@@ -13,6 +13,8 @@ for (const p of some) { if (!first.has(p)) first.set(p, { ...p }); const was = f
   for (let k = 0; k < 400 && (P.busy() || k < 40); k++) (P.step(1e-3), await rest(8));
   P.walk(true, o.pace); let s, best, why = "", placed; n0++;
   for (let k = 0; k < 30 * o.secs && !best; k++) { P.step(1 / 30); P.set({ time: P.time() + 1 / 30 }); if (k % 5 === 0) await rest(); const t = P.time(); if (!why && st.why && (st.placed.has(p) || (st.had.get(p) ?? 0) > t + 3)) (why = st.said?.get(p) ?? st.why), (placed = st.placed.has(p)); s ??= st.on.find((q) => q.p === p || (q.scene.name === p.scene && q.p.seed === p.seed));
+    // (the camera turns to it by and by: without that it seemed beside the picture)
+    if (s?.begun !== undefined && t > s.begun + s.scene.best - 4) P.pose(1 / 30);
     if (s?.begun !== undefined && t >= s.begun + s.scene.best) { P.pose(0.2); const h = s.play.about?.() ?? s.play.home, w = P.walker(), q = v3.clone().set(h.x - P.origin().x, g.height(h.x, h.z) + 1.2, P.origin().z - h.z), d = Math.hypot(h.x - w.x, h.z - w.z); q.project(cam); best = { d, u: q.z > 1 ? 9 : q.x, on: P.mark(), by: s.p.spot && Math.hypot(h.x - s.p.spot[0], h.z - s.p.spot[1]) }; }
     if (!s && P.mark() > s0 + 90) break; if (s && s.begun === undefined && P.mark() > s.p.s + 40) break; }
   P.walk(false); const ok = best && Math.abs(best.u) < 1; well += ok ? 1 : 0;
