@@ -18,12 +18,19 @@ Two clocks, therefore: **the day's hour** (by the place: where a herd is, whethe
 | | What it does | When | Where |
 | --- | --- | --- | --- |
 | **1. The day's life** | Groups live through the whole day on the land within some 3 km of the road. Needs drive them: hunger, thirst, heat, tiredness, fear; for some hours rivals. They go to water, shade, grass, look-outs; hunters go where prey is. Who meets whom, and how it ends, follows from that and from chance | beforehand | `painted/wild/day.ts` |
-| **2. The scout** | Goes the road through that day, each metre at its hour. Notes what happens within sight, and how well it would be seen: how far, how open, which side, how much light. Several days are lived, the one with the most to see is kept. Then it plans: which meeting becomes a scene, where exactly, from which side we come | beforehand | `painted/wild/scout.ts` |
+| **2. The scout** | Goes the road through that day, each metre at its hour. Notes what happens within sight, and how well it would be seen: how far, how open, which side, how much light. Then it plans: which meeting becomes a scene, where exactly, from which side we come | beforehand | `painted/wild/scout.ts` |
 | **3. The scene** | Plays it, near us: parts for each animal, a beginning, a turn, an end, and what comes after. Every animal is steered, not a film played off, so the same scene is never the same twice | while one walks | `painted/wild/scenes/*.ts` |
 | **4. The stage** | Begins a scene so that its best moment falls when we have it in view, at 1x sooner or later than at 6x. Brings everybody on from cover or from far off, and lets them go. Tells the camera and the three | while one walks | `painted/wild/stage.ts` |
 
 **Simulation says what and where, staging says when and how it is seen.** The scout never invents a meeting: it chooses among those that came about. So a waterhole is busy because it is hot
 and the only water about, and wolves are near it for that reason.
+
+**One day is lived, once.** (The owner, 2026-12-29, on the first plan, which lived several and kept the best: "Don't like the idea of multiple scouting days, there's going to be lots of simulation so this seems like a cheap shortcut that could get expensive.")
+So the one day has to be rich by how it is begun, not by luck: the road and its hours are known before the first herd is set down.
+- *Who lives where:* ranges are laid so that their water, their pass, their shade and their crossing lie where the road goes by, at the hour at which the need for it is greatest. The day itself then runs freely.
+- *Weather is laid the same way:* the shower goes over the jungle at the hour we are there.
+- *Close by it is reckoned finely, far off coarsely:* who can be seen from the road in the next hour by groups and single animals, the others by groups in long steps.
+- *A stretch where nothing came about* gets small scenes of those who do live there. Nothing is reckoned again for it.
 
 ### How often
 
