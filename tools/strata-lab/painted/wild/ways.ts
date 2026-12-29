@@ -129,7 +129,7 @@ export const ALSO: Record<string, [of: [string, number, number][], often: number
   mustangs: [[[["eagle", 1, 2]], 0.08], [[["hare", 2, 4]], 0.2], [[["wolf", 3, 5]], 0.06], [[["puma", 1, 1]], 0.12], [[["coyote", 1, 2]], 0.12], [[["prairie-dog", 4, 9]], 0.12]],
   prairie: [[[["coyote", 1, 2]], 0.12], [[["prairie-dog", 4, 9]], 0.2], [[["wolf", 3, 6]], 0.08]],
   sage: [[[["coyote", 1, 2]], 0.15], [[["puma", 1, 1]], 0.08], [[["prairie-dog", 4, 9]], 0.15]],
-  coast: [[[["eagle", 1, 2]], 0.12], [[["fox", 1, 1]], 0.25], [[["otter", 1, 3]], 0.1]],
+  coast: [[[["horse-bay", 1, 3], ["horse-dun", 1, 3]], 0.25], [[["goat", 2, 6], ["goat-tawny", 1, 3]], 0.25], [[["stag", 1, 1], ["hind", 2, 6]], 0.2], [[["eagle", 1, 2]], 0.12], [[["fox", 1, 1]], 0.25], [[["otter", 1, 3]], 0.1]],
   fjord: [[[["eagle", 1, 2]], 0.15], [[["seal", 3, 6], ["seal-pale", 2, 4]], 0.3], [[["otter", 1, 3]], 0.15]],
   deer: [[[["wolf", 3, 6]], 0.12], [[["crane", 2, 7]], 0.15], [[["lynx", 1, 1]], 0.08], [[["moose", 1, 2]], 0.15], [[["beaver", 2, 4]], 0.12]],
   boreal: [[[["moose", 1, 2]], 0.2], [[["lynx", 1, 1]], 0.1], [[["owl", 1, 1]], 0.06], [[["beaver", 2, 4]], 0.08]],
