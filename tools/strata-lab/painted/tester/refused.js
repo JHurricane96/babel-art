@@ -10,8 +10,8 @@ for (const from of o.at) {
   for (const p of l) {
     const S = st.scenes[p.scene], s = w.of ? w.of(p.s) : p.s, tried = { n: 0, needs: 0, held: 0, unseen: 0 }, needs = S.needs, holds = st.holds, re = st.rehearsed, told = []; let most = 0;
     const scene = { ...S, needs: (q, g) => { const v = needs.call(S, q, g); tried.n++; if (v <= 0) tried.needs++; most = Math.max(most, v); return v; } }; st.holds = (...a) => { const v = holds.apply(st, a); if (v) tried.held++; return v; }; st.rehearsed = function* (...a) { const r = yield* re.apply(st, a); told.push(r ? `${r.worth.toFixed(2)} at ${Math.round(r.p.off ?? 0)} m` : "could not be made"); return r; };
-    const g = st.seek(scene, s, w, p.seed, p); let q = g.next(), n = 0; while (!q.done && n++ < 2e5) q = g.next(); st.holds = holds; st.rehearsed = re;
-    out.push(`  ${p.scene} at ${(p.s / 1000).toFixed(2)} (${p.cast.map((c) => c.join(" ")).join(", ")}): ${q.value ? "put" : "NOT put"}; ${tried.n} places asked, ${tried.needs} of them no good, the best ${most.toFixed(2)}, ${tried.held} held by another, some of 90 not seen; rehearsed: ${told.join(", ") || "not"}`);
+    const H = st.house, S0 = H.sees, O0 = H.open, eye = [0, 0], free = [0, 0, 0]; H.sees = (...a) => { const v = S0.apply(H, a); eye[0]++; if (v) eye[1]++; return v; }; H.open = (...a) => { const v = O0.apply(H, a); free[0]++; free[1] += v; free[2] = Math.max(free[2], v); return v; }; const g = st.seek(scene, s, w, p.seed, p); let q = g.next(), n = 0; while (!q.done && n++ < 2e5) q = g.next(); st.holds = holds; st.rehearsed = re; H.sees = S0; H.open = O0;
+    out.push(`  ${p.scene} at ${(p.s / 1000).toFixed(2)} (${p.cast.map((c) => c.join(" ")).join(", ")}): ${q.value ? "put" : "NOT put"}; ${tried.n} places asked, ${tried.needs} of them no good, the best ${most.toFixed(2)}, ${tried.held} held by another, ${eye[0]} looks at it and ${((100 * eye[1]) / Math.max(1, eye[0])).toFixed(0)}% of them free of land, free of trees ${(free[1] / Math.max(1, free[0])).toFixed(2)} (best ${free[2].toFixed(2)}); rehearsed: ${told.join(", ") || "not"}`);
   }
 }
 return out.join("\n");
