@@ -58,7 +58,7 @@ class Hunt extends Scene0 {
       if (m.fear > 0.24) {
         m.is = "flees"; m.since = 0; h.is = "goes"; const l = Math.hypot(fx, fz); let a = l > 1e-4 ? Math.atan2(fx, fz) : h.yaw; if (run < 1.2) a = this.p.face + near(this.p.face, a) * 0.5;
         // one that is cut off turns sharply as a wolf comes up to it; they are lighter on their feet than who chases them
-        if (chased) { m.jink -= 1 / 60; if (d < 4.6 && m.jink < -0.7 && w && !h.busy) { const s = near(w.yaw, Math.atan2(me.x - w.x, me.z - w.z)) > 0 ? 1 : -1; m.jink = 0.75; m.way = h.yaw + s * (0.9 + 0.7 * R()); this.puff(h.x, h.z, 0.5, 0.8); if (R() < 0.3) h.leap(5.5, 0.55); } if (m.jink > 0) a = m.way; else a = h.yaw + clamp(near(h.yaw, a), -0.7, 0.7); h.four.able.lean = m.jink > 0 ? 1.35 : 0.95; }
+        if (chased) { m.jink -= 1 / 60; if (d < 4.6 && m.jink < -0.7 && w && !h.busy) { const s = near(w.yaw, Math.atan2(me.x - w.x, me.z - w.z)) > 0 ? 1 : -1; m.jink = 0.75; m.way = h.yaw + s * (0.9 + 0.7 * R()); this.puff(h.x, h.z, 0.5, 0.8); if (R() < 0.3 && this.clear(h, 5.5)) h.leap(5.5, 0.55); } if (m.jink > 0) a = m.way; else a = h.yaw + clamp(near(h.yaw, a), -0.7, 0.7); h.four.able.lean = m.jink > 0 ? 1.35 : 0.95; }
         const v = most * lerp(0.62, 1, clamp(m.fear * 1.3)) * (chased ? (this.caught && this.tries >= this.most ? 0.9 : 1) : lerp(0.7, 0.96, sm(2.5, 6.5, run))); return { vx: Math.sin(a) * v, vz: Math.cos(a) * v, most: v, herd: chased ? 0 : 0.8, room: chased ? 2 : 3.1 };
       }
       // it is over for this one: it falls into a trot to the others, stands, looks back, and grazes again
@@ -69,6 +69,7 @@ class Hunt extends Scene0 {
     if (run > this.how.picks && !this.one) { let best = -1e9; H.forEach((h, i) => { const m = h.mid, [, d] = this.nearest(m, W), edge = Math.hypot(m.x - cx, m.z - cz), s = -d * 0.5 + edge * 0.35 - this.mood[i].slow * 30; if (s > best) (best = s), (this.one = h); }); this.split = this.b; }
     if (this.one && this.over < 0 && this.kill === undefined && run > this.how.long + 3 * (this.most - 1) + (this.caught ? 9 : 0)) this.over = t;
     W.forEach((w, i) => {
+      w.seeks = this.kill ?? this.one;
       const r = this.role[i], me = w.mid, S = Math.sin(this.p.face), C = Math.cos(this.p.face); if (t < 0) return;
       if (this.bolted < 0) {
         // up, and low toward them, in a bow whose ends go round; still whenever a head is up near by
