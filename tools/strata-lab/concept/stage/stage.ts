@@ -126,7 +126,7 @@ export function posed(name: string, seed: number, params: Record<string, number 
   if (m.some((x) => x.length !== m[1].length || x.some((d, j) => d.positions.length !== m[1][j].positions.length || !d.normals !== !m[1][j].normals))) return MODELS[name](seed, params);
   return m[1].map((d, j) => ({ ...d, positions: curve((x) => x.positions, j), normals: d.normals && curve((x) => x.normals!, j) }));
 }
-const KINDS = ["solid", "bark", "foliage", "emissive", "water", "beam"] as const;
+const KINDS = ["solid", "bark", "foliage", "emissive", "water", "pool", "beam"] as const;
 /** What stands on the stage. Everything is copied in where it is put, so no two things need share a
  * shape: give each its own seed. */
 export class Cast {
@@ -672,6 +672,7 @@ export function openStage(s: Stage, canvas: HTMLCanvasElement, w: number, h: num
       foliage: bend(lit(leafMaterial())),
       emissive: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, color: new THREE.Color(5, 5, 5) }),
       water: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }),
+      pool: new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, specular: 0x334455, shininess: 60 }),
       // light in the air: added to what is behind it, so black is nothing
       beam: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
     },
