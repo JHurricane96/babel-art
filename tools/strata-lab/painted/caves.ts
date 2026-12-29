@@ -107,10 +107,10 @@ export function caveRoof(s: number, d: number, x: number, z: number, lap = 7): {
 // ---- How a day is laid out ------------------------------------------------------------------------------------------------------------------------------------------------
 const KINDS = ["lake", "shore", "pools"] as const;
 function lay(seed: number, go: number): Cave {
-  // (it comes on two days of every four: which kind it is goes round, and so does where a second hall lies)
-  const day = dayOf(seed), nth = 2 * Math.floor(day / 4) + (((day % 4) + 4) % 4 & 1), D = new Dice(Math.imul(seed % 1e8, 6373) + go * 104729 + 29), kind = KINDS[((nth % 3) + 3) % 3], second = (["after", "before", "none", "before", "after"] as const)[((nth % 5) + 5) % 5], turn = D.chance(0.5) ? 1 : -1,
-    halls: Hall[] = [], line: [number, number][] = [], half = D.from(16.5, 20.5), small = () => ({ long: D.from(130, 205), w: D.from(54, 82), high: D.from(36, 48) }), big = { long: D.from(400, 640), w: D.from(112, 176), high: D.from(50, 72) },
-    list = [...(second === "before" ? [small()] : []), big, ...(second === "after" ? [small()] : [])], ways = Array.from({ length: list.length + 1 }, () => D.from(135, 215)), all = list.reduce((a, q) => a + q.long, 0) + ways.reduce((a, q) => a + q, 0), mouth = D.from(930, Math.min(1480, 2740 - all));
+  // (it comes on two days of every four: which kind it is goes round, and so does where the smaller halls lie. The road comes out near the country's end: 1.5 km of plain meadow lay behind it, 2026-12-29)
+  const day = dayOf(seed), nth = 2 * Math.floor(day / 4) + (((day % 4) + 4) % 4 & 1), D = new Dice(Math.imul(seed % 1e8, 6373) + go * 104729 + 29), kind = KINDS[((nth % 3) + 3) % 3], second = (["both", "two before", "after", "both", "two after", "before"] as const)[((nth % 6) + 6) % 6], turn = D.chance(0.5) ? 1 : -1,
+    halls: Hall[] = [], line: [number, number][] = [], half = D.from(16.5, 20.5), small = () => ({ long: D.from(140, 225), w: D.from(54, 86), high: D.from(36, 48) }), big = { long: D.from(460, 680), w: D.from(112, 176), high: D.from(50, 72) },
+    list = [...Array.from({ length: { both: 1, before: 1, "two before": 2, after: 0, "two after": 0 }[second] }, small), big, ...Array.from({ length: { both: 1, after: 1, "two after": 2, before: 0, "two before": 0 }[second] }, small)], ways = Array.from({ length: list.length + 1 }, () => D.from(135, 215)), all = list.reduce((a, q) => a + q.long, 0) + ways.reduce((a, q) => a + q, 0), mouth = D.from(Math.max(860, 2560 - all), Math.max(880, 2920 - all));
   let s = mouth, v = 0, hand = turn; line.push([mouth - 20, 0]);
   list.forEach((q, i) => {
     // (a bend that hides the hall one comes to; through it, or along one of its walls)
@@ -131,7 +131,7 @@ function lay(seed: number, go: number): Cave {
   return C;
 }
 const faults = (C: Cave): string[] => {
-  const out: string[] = [], inHalls = C.halls.filter((h) => C.caps.filter((q) => q.s > h.from && q.s < h.to).length < 3); if (inHalls.length) out.push("a dark hall"); if (C.out > 2760) out.push("no room behind it");
+  const out: string[] = [], inHalls = C.halls.filter((h) => C.caps.filter((q) => q.s > h.from && q.s < h.to).length < 3); if (inHalls.length) out.push("a dark hall"); if (C.out > 2960) out.push("no room behind it");
   for (let s = C.mouth; s < C.out; s += 10) { if (caveIn(s, caveLine(s, C), C) < 9) { out.push("the road too near the rock"); break; } if (Math.abs(caveLine(s + 10, C) - caveLine(s, C)) > 4.3) { out.push("a sharp bend"); break; } }
   if (caveIn(C.mid, C.hd, C) < C.isle + 14) out.push("the island in the wall"); return out;
 };

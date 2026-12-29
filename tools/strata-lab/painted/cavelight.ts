@@ -33,7 +33,7 @@ export function caveLight(ground: (x: number, z: number) => number): CaveLight |
 export const CAVES = { cvHole: { value: new THREE.Vector4(0, 0, 0, 1) }, cvDown: { value: new THREE.Vector3(0, -1, 0) }, cvL: { value: Array.from({ length: MOST }, () => new THREE.Vector4()) }, cvC: { value: Array.from({ length: MOST }, () => new THREE.Vector4()) }, cvN: { value: 0 }, cvR: { value: Array.from({ length: ROOMS }, () => new THREE.Vector4()) }, cvEnds: { value: new THREE.Vector2(480, 480) }, cvSea: { value: new THREE.Vector4() } };
 /** Each frame: `here` is where the picture counts from (air.ts, `AIR.here`), `x`, `z` where we are in the world. */
 export function caveGlow(o: CaveLight | undefined, here: THREE.Vector2, x: number, z: number, time: number, cam: THREE.Camera) {
-  const far = o ? Math.hypot(x - o.x, z - o.z) : 1e9, on = 1 - smooth(1150, 1500, far);
+  const far = o ? Math.hypot(x - o.x, z - o.z) : 1e9, end = o ? Math.max(820, ...o.ends) : 0, on = 1 - smooth(end + 330, end + 680, far);
   CAVES.cvSea.value.w = on;
   if (!o || on <= 0) return;
   const X = (v: number) => v - here.x, Z = (v: number) => 131072 - v - here.y;
