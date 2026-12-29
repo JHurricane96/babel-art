@@ -75,6 +75,8 @@ export interface Build {
   rests?: boolean;
   /** It lies as a cat does, its forelegs stretched out before it, and gets up fore end first. */
   lies?: "sphinx";
+  /** Where the others look up, it sits up on its hind legs, straight as a post, its forelegs hanging before it; how high its hips are then, of what they are standing (0.62). */
+  sits?: boolean | number;
   /** A long tail (`longTail` draws it): where it begins, how long it is, and how thick at places along it (0 to 1). */
   tail?: { at: [number, number]; long: number; r: [number, number][] };
   /** Degrees its trunk can bend from end to end, sideways and up or down. */
@@ -266,6 +268,29 @@ export function poseAt(b: Build, clip: ClipName, u: number): Pose {
   if (clip === "graze") return down;
   const t = smooth(0, 1, u),
     late = smooth(0.12, 1, u);
+  if (b.sits) {
+    // up on its haunches: its trunk swings up about the hips, which come down over the hind feet
+    const up = 76 * smooth(0.05, 0.95, u),
+      a = up * DEG,
+      half = (b.fore.at[0] - b.hind.at[0]) / 2,
+      mid = (b.hind.at[1] + b.fore.at[1]) / 2 + 0.1,
+      // (the trunk turns about a point over its middle; `rise` puts the hips where they should be)
+      hipY = b.hind.at[1] * lerp(1, b.sits === true ? 0.62 : b.sits, t),
+      dy = b.hind.at[1] - mid,
+      rise = hipY - (mid - half * Math.sin(a) + dy * Math.cos(a)),
+      hipX = (b.hind.at[0] + b.fore.at[0]) / 2 - half * Math.cos(a) - dy * Math.sin(a) - b.hind.at[0],
+      sh: [number, number] = [(b.hind.at[0] + b.fore.at[0]) / 2 + half * Math.cos(a) - (b.fore.at[1] - mid) * Math.sin(a), mid + rise + half * Math.sin(a) + (b.fore.at[1] - mid) * Math.cos(a)],
+      hang = b.fore.at[1] * 0.62,
+      lift = smooth(0.08, 0.5, u);
+    return {
+      pitch: lerp(down.pitch, up, t), rise: lerp(down.rise, rise, t), bow: 0, neck: lerp(down.neck, 78, t), nose: lerp(down.nose, 2, late), turn: 0, tail: 0, feed: 1 - t, bring: 0,
+      feet: feet.map((f, i) => i < 2
+        ? b.sits === true ? { ...f, x: lerp(f.x, hipX + 0.16 * leg, t), fold: 0 }
+          // (right down: thigh and shin folded together, the foot flat before it, as when it lies)
+          : { x: lerp(f.x, hipX + 0.62 * b.hind.len[0] + b.hind.len[3], t), y: 1.05 * b.hind.r[4][1] * smooth(0.1, 0.8, u), lean: lerp(f.lean, 90 / (b.hind.lean ?? 1), t), fold: ((30 - (b.hind.hock ?? -22)) / 20) * t, out: 0.03 * t }
+        : { ...f, x: lerp(f.x, sh[0] - b.fore.at[0] + 0.3 * hang, lift), y: lerp(0, sh[1] - hang, lift), lean: lerp(f.lean, -10, lift), fold: 0.25 * lift }),
+    };
+  }
   return { pitch: lerp(down.pitch, 0.6, t), rise: lerp(down.rise, b.tall ?? 0, t), bow: lerp(2, 0, t), neck: lerp(down.neck, b.carry.look[0], t), nose: lerp(down.nose, b.carry.look[1], late), turn: 0, tail: 0, feed: 1 - t, bring: 0, feet };
 }
 /** Lying, its legs folded (`u` below 0), or getting up from it: the hind end first, on its knees, then the fore. */

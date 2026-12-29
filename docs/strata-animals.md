@@ -110,6 +110,8 @@ Bodies are built in families, one maker with measures and coats for each, since 
 | 5 | Of the water | crocodile, otter, beaver, orca, whale, turtle, salmon | rivers, coast, maple lakes |
 | 6 | Small ones in groups | meerkat, marmot, prairie dog, monkeys | dunes, peaks, prairie, jungles |
 
+_29 December: first versions made of all four-legged ones in the table and of vulture, eagle, owl, ostrich, pelican, orca, whale, turtle, salmon (names, sizes, lands: [the models' README](../tools/strata-lab/concept/models/README.md), "Painted animals"). Not yet: a monkey that climbs; the finer work._
+
 Rough and a whole family together first, then fine. **More of them about, too:** herds larger and closer together where the land is open; how many can be near us is measured on the phone and the laptop (below), and what lies beyond is drawn simply.
 
 ## Who does what
