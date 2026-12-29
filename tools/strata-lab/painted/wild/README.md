@@ -16,6 +16,15 @@ The plan and who does what: [`docs/strata-animals.md`](../../../../docs/strata-a
 
 **A new scene:** one that is mostly living in place goes into `ACTS` of `herd.ts`; one with a story of its own extends `Scene0`. It decides from what the animals see just now and from the seed, never from a fixed track.
 
+What each of them was learned by, on 29 December 2026:
+
+- **The page calls no water free** (`Place.free` asks for herds on dry land). Who goes in sets `wades` to more than 1 in its constructor (`Scene0.open`). `sums/planned.ts --wet` reckons as the page does; `tester/bathed.js` asks the page itself.
+- **A body stands where its chest is** (`Body.x`, `z`); its middle (`mid`, and what is drawn) lies up to a metre behind.
+- **`needs` is asked by the scout, too:** whoever changes it changes the plan of every day. So not on the evening of a batch.
+- **A run needs both courses** (`Scene.either`, `goes`): with us they run off and are caught far away, toward us they are past in three seconds. The stage goes through both and takes the one that fills more of the picture then and three seconds later.
+- **"ok" of `caught.js` is not yet good:** gazelles strewn over fifty metres and deer in a dark wood pass it. Look at the picture.
+- **Walk the day the owner sees** (without `LANDS`), at 6x from 250 m and from 600 m.
+
 ## Checks (in `tools/strata-lab/painted`)
 
 | Check | What it says |
@@ -25,6 +34,7 @@ The plan and who does what: [`docs/strata-animals.md`](../../../../docs/strata-a
 | `npx tsx sums/four.ts [KIND ...]` | Steered at random and through all acts: do feet stand, does nothing jump. |
 | `npx tsx sums/planned.ts DAY.bin [--most=150 --only=NAME]` | The scenes a real day plans, each played where it is planned, on that day's land (`worlds.mjs` makes the file, with `LANDS=new`): which are missing, which do not fit, who ends up on a wall. |
 | `npx tsx sums/snaps.ts [NAME...] [--n=4]` | Does anybody snap from one pose into another? How much rump, chest, head, tail and feet change their speed within a thirtieth of a second, through every scene. |
+| `npx tsx sums/upset.ts DAY.bin` | How much of a day's scenes stays when 200 m of land are barred, or the road is 10, 100, 400 m longer? After every change to `day.ts`, `scout.ts` or `range.ts`. |
 | `npx tsx sums/scenes.ts NAME [--n=6 --from=1 --ends=caught --say]` | A scene played through day after day: how it goes and ends, bodies in each other, who leaves the room, what it costs. |
 | `node motion/view.mjs OUT --of=../wild/view.ts --js=FILE.js --part=...` | Strips and films of the plain stage, in this container. |
 

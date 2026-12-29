@@ -151,6 +151,13 @@ Then the owner's eye: first single films, then the trial page.
 
 ### A day that does not turn over
 
-Today one row of chances serves the whole day, so a stone moved beside the road changes nearly every scene of it (`sums/upset.ts`: 0 to 7% stay). The lands' session proposed that each group has its own, by its place and the minute, and the scout by the meeting (`strata-animals-steady.md`). Built, and **not switched on**: `STEADY.on` in `wild/range.ts`. With it 88 to 100% stay when 200 m of land are barred.
-What it does not hold: a road that becomes longer. The day is as long as before, so one is everywhere at another hour, and of the scenes after the change only some 5% stay, before it about half. Marks by the square of land instead of by the metre of the road did not help; the hour is the cause.
-It changes every day's animals once: switch it on right after a batch, then `wild/check.ts`, `sums/planned.ts`, `tester/alive.js` and the owner's eye.
+One row of chances served the whole day, so a stone moved beside the road changed nearly every scene of it. Since 29 December each has its own (proposed by the lands' session, `strata-animals-steady.md`):
+
+- **A group's chances** come from its land and which mark along that land it lives at, and from the minute since that land began (`own` in `wild/day.ts`); a scene's from who meets, what and when (`wild/scout.ts`); a shower's from its land (`weatherOf`).
+- **The animals have a clock of their own** (`clock`): it begins anew in each land, on the half hour next to the one at which we come into it, and goes at one of a few paces. So a road that becomes longer somewhere is nothing to the lands after it. All told is given back by our hours (`ours` in `wild/plan.ts`): the page knows nothing of it.
+- **A land's border** hangs on the land alone, not on where along the road one asks (`landsOf`), and the squares of the range lie where they lie (each 1,000 m: a multiple of the square).
+- **The scout** counts how often one has had a thing within 8 km, not over the day.
+
+How much stays, of the scenes more than 3 km after the change (three days, `sums/upset.ts`; before: 0 to 7%): 200 m of land barred 99%, road 10 m longer 88%, 100 m longer 77%, 400 m longer 49%. A day is no poorer for it (eleven days, before / after): scenes 108 / 109, for which one stops 7.8 / 8.8, great 5.2 / 5.7, middle 21.5 / 22.6, small 81.5 / 81.0, kinds 30.5 / 31.1, hunts seen 4.4 / 4.4, longest stretch without 1.28 / 1.39 km.
+
+Whoever adds chances: call `own(...)` with what they hang on before the first `r()`, and let nothing count over the whole day. Then `sums/upset.ts`, `wild/check.ts`, `sums/planned.ts`.

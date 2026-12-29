@@ -3,9 +3,9 @@
 import { SCENES } from "./scenes/index";
 import { BIOMES } from "../../../../engine/strata/biomes";
 import { G, biomeAt, onTop } from "../../vista/land";
-import { BUSY, dice, mixed, landKey, type Hours, type Lived, type Met } from "./day";
+import { BUSY, dice, mixed, landKey, type Clock, type Lived, type Met } from "./day";
 import type { Planned, Size } from "./kinds";
-import { cellOf, ground, type Range, STEADY } from "./range";
+import { cellOf, ground, type Range } from "./range";
 import { DOES, kindOfName, WAYS } from "./ways";
 
 /** By size: how far from the road its middle may lie (m); how far off one still makes it out; how long a piece of road one must have it in view; what room it takes; how far from the hour it came about at we may be there (h); how far from where it came about it may be put (m); and what it is worth to begin with. */
@@ -30,8 +30,8 @@ const plain = (cast: [string, number][]) => { const much = cast.reduce((a, [k, n
 
 export interface Scouted { planned: Planned[]; /** What came about near enough to the road and the hour; how many of these could be put where one sees them. */ near: number; tried: Record<Size, number>; put: Record<Size, number> }
 /** `bodies`: also those whose bodies have still to be made. `light(s)`: how light it is there at our hour (0 to 1). */
-export function scout(R: Range, H: Hours, life: Lived, seed: number, more: { busy?: number; bodies?: boolean } = {}): Scouted {
-  let cur = dice(seed * 613 + 5); const busy = more.busy ?? BUSY, own = (...k: number[]) => { if (STEADY.on) cur = dice(mixed(seed, 5, ...k)); }, r = () => cur(), end = R.near.reduce((a, b) => Math.max(a, b), 0), planned: Planned[] = [],
+export function scout(R: Range, H: Clock, life: Lived, seed: number, more: { busy?: number; bodies?: boolean } = {}): Scouted {
+  let cur = dice(seed); const busy = more.busy ?? BUSY, own = (...k: number[]) => { cur = dice(mixed(seed, 5, ...k)); }, r = () => cur(), end = R.near.reduce((a, b) => Math.max(a, b), 0), planned: Planned[] = [],
     face = (s: number) => { const [a, b] = R.at(s - 6), [c, d] = R.at(s + 6); return Math.atan2(c - a, d - b); },
     slope = (x: number, z: number, d: number) => (Math.abs(ground(x + d, z) - ground(x - d, z)) + Math.abs(ground(x, z + d) - ground(x, z - d))) / (4 * d),
     deep = (x: number, z: number) => { const y = ground(x, z); return G.level > y ? G.level - y : 0; },
@@ -61,7 +61,7 @@ export function scout(R: Range, H: Hours, life: Lived, seed: number, more: { bus
     for (let k = 0; k < 4; k++) if (deep(x + [room, -room, 0, 0][k], z + [0, 0, room, -room][k]) > 0.05) return 0;
     return (1 - up) * (m.at === "wood" ? 1 : 1 - 0.35 * R.wood[c]);
   };
-  const word = (w: string) => [...w].reduce((a, q) => (a * 31 + q.charCodeAt(0)) | 0, 7), keyOf = (m: Met) => mixed(word(m.what), ...m.who.map((k) => life.names[k]), Math.round(m.hour * 60));
+  const word = (w: string) => [...w].reduce((a, q) => (a * 31 + q.charCodeAt(0)) | 0, 7), keyOf = (m: Met) => mixed(word(m.what), ...m.who.map((k) => life.names[k]), Math.round((m.hour - H.land(life.homes[m.who[0]]).begins) * 60));
   /** The best place for it near where it came about, and from where to where one sees it there. */
   const place = (m: Met, tries: number) => {
     own(2, keyOf(m));
@@ -125,7 +125,8 @@ export function scout(R: Range, H: Hours, life: Lived, seed: number, more: { bus
     return !(kindOfName(p.cast[0]?.[0] ?? "") === kindOfName(q.cast[0]?.[0] ?? "") && d < 330);
   });
   const tried = { small: 0, middle: 0, great: 0 }, set = { small: 0, middle: 0, great: 0 };
-  const seen = new Map<string, number>(), add = (p: Planned) => (planned.push(p), seen.set(p.scene, (seen.get(p.scene) ?? 0) + 1));
+  // (how often one has it already within two hours' walk of there, the nearer the more. Counted over the whole day, one scene more at its beginning put all the rest in another order)
+  const ROUND = 8000, seen = (what: string, s: number) => 3 * planned.reduce((n, p) => n + (p.scene === what ? Math.max(0, 1 - Math.abs(p.s - s) / ROUND) : 0), 0), add = (p: Planned) => planned.push(p);
   // the great ones first, then those between, and the small ones where there is room yet
   for (const size of ["great", "middle", "small"] as Size[]) {
     const most = size === "small" ? 1e9 : (end / 1000) * EACH * busy * (size === "great" ? 0.09 : 0.27);
@@ -133,7 +134,7 @@ export function scout(R: Range, H: Hours, life: Lived, seed: number, more: { bus
     const l = first.filter(({ m }) => m.size === size);
     for (let n = 0; l.length && n < most; ) {
       let k = -1, best = 0;
-      l.forEach((q, i) => { const v = q.v / (1 + (size === "great" ? 1.2 : 0.45) * (seen.get(q.m.what) ?? 0)); if (v > best) (best = v), (k = i); });
+      l.forEach((q, i) => { const v = q.v / (1 + (size === "great" ? 1.2 : 0.45) * seen(q.m.what, q.s)); if (v > best) (best = v), (k = i); });
       const [{ m, s }] = l.splice(k, 1);
       if (!free({ scene: m.what, size, s, cast: m.cast })) continue;
       tried[size]++;
@@ -146,7 +147,7 @@ export function scout(R: Range, H: Hours, life: Lived, seed: number, more: { bus
   by();
   // (the same stretch is asked twice at most: `mid` only goes on; the second time only the very long ones, 1.1 km and more, and less particular: a quarter of an hour at 1x)
   const LONG = 500 / busy, small = DOES.filter((D) => D.size === "small" && D.rain !== true && !D.with && (more.bodies || SCENES[D.what]));
-  for (const easy of [false, true]) for (let mid = 230 / busy; mid < end - 150; mid += 110 / busy) {
+  for (const easy of [false, true]) for (const { from, to, name } of H.lands) for (let k0 = 0, mid = from + (from ? 20 : 230) / busy; mid < Math.min(to, end - 150); k0++, mid += 110 / busy) {
     let before = 0, next = end;
     for (const p of planned) p.s <= mid ? (before = p.s) : p.s < next && (next = p.s);
     if (next - before < (easy ? 2.2 : 1) * LONG || mid - before < 250 / busy || next - mid < 200 / busy) continue;
@@ -154,9 +155,9 @@ export function scout(R: Range, H: Hours, life: Lived, seed: number, more: { bus
     // (whoever is within some 900 m at that hour, by the day's own book)
     const who = life.groups.map((g) => { let k = 0; while (k < g.track.length - 1 && g.track[k + 1].hour < h) k++; const q = g.track[k]; return { g, d: Math.hypot(q.x - x, q.z - z) }; }).filter((q) => q.d < (easy ? 1300 : 900)).sort((a, b) => a.d - b.d - 700 * (plain(a.g.of) - plain(b.g.of))).slice(0, easy ? 10 : 6);
     let left = easy ? 12 : 6;
-    for (const { g } of who) { 
-      own(3, Math.round(mid), life.names[g.id]);
-      const kind = kindOfName(g.of[0][0]), n = g.of.reduce((a, q) => a + q[1], 0), l = small.filter((D) => D.of.includes(kind) && (D.least ?? 1) <= n && plays(D.what, g.of) && !((D.what === "suckle" || D.what === "chase of the young") && g.of.every(([k]) => k === "stag"))).map((D) => [D, (seen.get(D.what) ?? 0) * (0.5 + r()) + r()] as const).sort((a, b) => a[1] - b[1]);
+    for (const { g } of who) {
+      own(3, name, k0, life.names[g.id]);
+      const kind = kindOfName(g.of[0][0]), n = g.of.reduce((a, q) => a + q[1], 0), l = small.filter((D) => D.of.includes(kind) && (D.least ?? 1) <= n && plays(D.what, g.of) && !((D.what === "suckle" || D.what === "chase of the young") && g.of.every(([k]) => k === "stag"))).map((D) => [D, seen(D.what, mid) * (0.5 + r()) + r()] as const).sort((a, b) => a[1] - b[1]);
       let put = false;
       for (let k = 0; k < l.length && !put && left > 0; k++) {
         const [D] = l[k], m: Met = { hour: h, x: x + 20, z: z + 20, who: [g.id], what: D.what, ends: D.ends[Math.floor(r() * D.ends.length)][0], size: "small", face: 6.283 * r(), cast: g.of, at: D.at, awaits: false };
