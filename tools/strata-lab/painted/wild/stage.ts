@@ -67,9 +67,9 @@ const turned = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** The scenes call them by the names they had before the artist made them anew (builds.ts knows both). */
 export const PLAYED: Record<string, string> = { "red-fox": "fox", "brown-hare": "hare", "wild-boar": "boar", "wild-piglet": "piglet" }, played = (k: string) => PLAYED[k] ?? k;
-/** Who is lost in high grass, and a speck from thirty metres: they play nearer to us, where it is kept short (`mown`); and it is short where vultures and eagles come down. */
-const LOW = /^(heron|egret|hare|fox|marmot|meerkat|prairie-dog|otter|beaver|peacock|peahen|owl|lynx|caracal|jackal|coyote|piglet|monkey|panda|badger|squirrel|crab)$/, SHORT = /^(vulture|eagle)$/;
-const tiny = (s?: Scene, cast?: readonly (readonly [string, ...unknown[]])[]) => !!s && s.size !== "great" && !s.near && LOW.test(cast?.[0]?.[0] ?? ""), mows = (p: Planned) => LOW.test(p.cast[0]?.[0] ?? "") || SHORT.test(p.cast[0]?.[0] ?? "");
+/** Who is lost in high grass, and a speck from thirty metres: they play nearer to us, where it is kept short (`mown`); and it is short where others play whom it would hide to the belly. */
+const LOW = /^(heron|egret|hare|fox|marmot|meerkat|prairie-dog|otter|beaver|peacock|peahen|owl|lynx|caracal|jackal|coyote|piglet|monkey|panda|badger|squirrel|crab)$/, /* (one alone, spotted or the colour of the land) */ CAT = /^(puma|leopard|jaguar|snow-leopard|cheetah)$/, SHORT = /^(vulture|eagle|boar|warthog|wolf|hyena|sheep|goat|goat-tawny|gazelle|pronghorn|ibex|bighorn|puma|leopard|jaguar|snow-leopard|cheetah|ostrich|crane|pelican)$/;
+const tiny = (s?: Scene, cast?: readonly (readonly [string, ...unknown[]])[]) => !!s && s.size !== "great" && !s.near && (LOW.test(cast?.[0]?.[0] ?? "") || (cast?.length === 1 && CAT.test(cast[0][0]))), mows = (p: Planned) => p.size !== "great" && (LOW.test(p.cast[0]?.[0] ?? "") || SHORT.test(p.cast[0]?.[0] ?? ""));
 /** Bodies somebody changes into while a scene plays. */
 const WEARS: Record<string, string[]> = { peacock: ["peacock-dance"], vulture: ["vulture-flying", "gazelle"], eagle: ["eagle-flying"] };
 /** Its own clock (pack.ts, `t`): it goes on only while it lives. (One that has none is as old as one likes.) */
@@ -151,7 +151,7 @@ export class Stage {
       try { play = scene.make(of, this.house.place, w.now); } catch (e) { console.warn(`${p.scene} at ${Math.round(p.s)} m:`, e); continue; }
       const o: Show = { p: of, scene, play, id: `scene:${p.scene}:${Math.round(p.s)}`, since: w.now, stood: 0 };
       this.on.push(o), this.house.bring(o, Math.hypot(p.x - w.x, p.z - w.z) > 40);
-      if (mows(p)) this.mow();
+      if (mows(p)) this.mow(), this.bares(p, scene, w);
       break; // (one a step)
     }
     // (where to look, `about`: it leaps from the whole herd to the one that is run down; the eye goes over)
@@ -162,7 +162,7 @@ export class Stage {
     for (const o of this.on) if (!o.awake) {
       const d = Math.hypot(o.p.x - w.x, o.p.z - w.z);
       // (at 1x they would stand like that for minutes, and be seen to)
-      if (o.p.off !== undefined && v > 3 && v < FASTEST && d > 60) { if ((this.view(o.p, w).on - w.along) / Math.max(1, this.pace) < o.scene.best + WAIT) (o.awake = true), (o.as = WAIT); }
+      if (o.p.off !== undefined && v > 3 && v < FASTEST && d > 60) { const left = (this.view(o.p, w).on - w.along) / Math.max(1, this.pace) - o.scene.best; if (left < WAIT) (o.awake = true), (o.as = Math.max(0.5, left)); }
       else o.awake = d < WAKE + o.scene.room;
       if (o.begun !== undefined) o.awake = true;
       // (only so many round places are kept short at once, the nearest: said again when we are near)
@@ -192,8 +192,14 @@ export class Stage {
   }
   /** Where the grass is short for the small ones: round places, as the ground birds have them (life.ts). It is so from before one sees it till they are gone. */
   mown: [number, number, number, number][] = [];
-  /** Told when that changes. */
+  /** Told when that changes; and where no flowers, bushes or stones are to stand, for they hide them as well (`gently`: it may be seen). */
   changed?: () => void;
+  clears?: (at: [number, number, number][], gently: boolean) => void;
+  /** Round about them, and before them as we see them. */
+  private bares(p: Planned, scene: Scene, w: Goer) {
+    const r = Math.min(9, 3 + 0.5 * scene.room), [a, b] = w.at(Math.max(0, this.view(p, w).on)), l = Math.hypot(a - p.x, b - p.z) || 1;
+    this.clears?.([[p.x, p.z, r], ...[r + 2, r + 6].filter((d) => d < l - 6).map((d): [number, number, number] => [p.x + ((a - p.x) * d) / l, p.z + ((b - p.z) * d) / l, 2.6])], Math.hypot(p.x - w.x, p.z - w.z) < 260);
+  }
   private mow() {
     this.mown = this.on.filter((o) => mows(o.p)).flatMap(({ p, scene }): [number, number, number, number][] => { const r = Math.min(13, 6 + 0.6 * scene.room), a = p.face + 0.7; return [[p.x, p.z, r, 0.84], [p.x + 0.6 * r * Math.sin(a), p.z + 0.6 * r * Math.cos(a), 0.7 * r, 0.8]]; });
     this.changed?.();
