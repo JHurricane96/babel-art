@@ -1,0 +1,113 @@
+// Height for the twelve lands we have, 2 (recipes/heights.md).
+//   --view=maples  Red maple lakes: three lakes at different heights, joined by falls
+//   --view=ice     Blue ice: the front of a glacier, and a crevasse deep enough to lose sight in
+//   --view=forest  Giant forest: a deep gorge, crossed on a giant that fell
+import type { Stage, V3 } from "../stage";
+import { grasses, type Live } from "../flow";
+import { along, flock } from "../flock";
+import { mist } from "../river";
+import { billow, plunge } from "../streams";
+import { Mesh, clamp, hex, lerp, mix, norm, rng, smooth, tone } from "../../models/mesh";
+import { MODELS, cross, dyed, folk, herd, n01, plant, rad, ridged, strands, sub, TAU, type View } from "../lands";
+import { fan } from "./heights-a";
+
+const sunOf = (az: number, el: number): V3 => [Math.sin(az * rad) * Math.cos(el * rad), Math.sin(el * rad), -Math.cos(az * rad) * Math.cos(el * rad)];
+
+// ---- Red maple lakes.
+function maples(): View {
+  const SUN = { az: -106, el: 30 }, LV = [0, 13, 29], Z = [-58, -172], // the steps lie across the valley: where each begins, and how high the lake behind it stands
+    step = (x: number, k: number) => Z[k] + 16 * Math.sin(x / 37 + k * 2) + 7 * Math.sin(x / 14 + k) + 5 * (n01(x / 9, k, 1) - 0.5), lvl = (x: number, z: number) => (z > step(x, 0) ? LV[0] : z > step(x, 1) ? LV[1] : LV[2]), mid = (z: number) => 6 + 16 * Math.sin(z / 70 + 0.4), half = (z: number) => (z > -60 ? 46 : z > -176 ? 38 : 52) * (0.85 + 0.35 * n01(z / 24, 1, 2)),
+    lip = (x: number, z: number) => Math.min(smooth(1.5, -1.5, Math.abs(z - step(x, 0)) - 4.4), 1) + Math.min(smooth(1.5, -1.5, Math.abs(z - step(x, 1)) - 4.4), 1),
+    y = (x: number, z: number) => { const L = lvl(x, z), spur = lerp(-30, 47, smooth(42, 10, Math.hypot(x + 38, (z - 82) * 0.85))), d = Math.abs(x - mid(z)) - half(z), wide = z < -400 ? smooth(-400, -450, z) : 0, bank = Math.max(d, wide * 40 - 10), up = 13 * smooth(0, 34, bank) + 62 * smooth(26, 170, bank) + 7 * (n01(x / 30, z / 30, 3) - 0.5) * smooth(4, 30, bank), bar = 0.9 * lip(x, z) * (0.4 + 1.1 * smooth(0.42, 0.6, n01(x / 6.5, z / 30, 4))); const soft = LV[1] * smooth(46, -40, z - step(x, 0)) + (LV[2] - LV[1]) * smooth(46, -40, z - step(x, 1)), Lb = lerp(L, soft, smooth(3, 24, bank)); return Math.max(spur + 0.8 * (n01(x / 7, z / 7, 9) - 0.5), Lb + (bank < 0 ? Math.max(-3.2, -0.5 + bank * 0.35) : 0.35 + up) + bar) + smooth(520, 1400, Math.hypot(x, z)) * (560 * ridged(x + 200, z, 1 / 1100, 12, 6) - 40) * smooth(-500, -1300, z); },
+    eye: V3 = [-33, 54, 76], look: V3 = [6, 19, -40], RED = [hex("#d23a24"), hex("#e2602c"), hex("#b82a2a"), hex("#ee8a34")], GOLD = hex("#d9a848"), REDS = [["#6a1a18", "#c4301f", "#f0603a"], ["#7a2418", "#d84a22", "#ff8a40"], ["#5a1420", "#a82428", "#dc4a40"], ["#8a4418", "#e07a28", "#ffb850"]], sd = sunOf(SUN.az, SUN.el);
+  return { name: "Red maple lakes: lakes in steps",
+    stage: {
+      camera: { at: eye, look, fov: 50 }, sun: { ...SUN, color: "#ffe2b0", power: 6.2, reach: 190, centre: [0, 20, -80] },
+      sky: { top: "#8fb0cc", low: "#f4e2c8", glow: "#fff0d0", glowPower: 0.3, clouds: 0.5, cloudColor: "#fff6ea", cloudShade: "#c8bcc4" }, ambient: { sky: "#b0c2e0", ground: "#b08858", power: 1.35 },
+      air: { color: "#dccfc6", glow: "#ffeac4", density: 0.0008, base: 0, fall: 160, start: 90, sky: 0.05 },
+      water: { level: 0, at: lvl, shallow: "#4f8a8c", deep: "#1f4a60", ripple: 0.3, size: 620, grade: 1.6, foam: 0.35, breeze: 0.4 },
+      ground: { y, far: 2600, sheen: 0.4, grain: 0.5, fine: [40, 420, 1.1], beds: { colours: ["#7a7078", "#948a8c", "#665e68", "#a89c98"], thick: 3.4, from: 0.75, reach: 1800, wild: true }, colour: (x, z, h) => { const r = Math.hypot(x, z); if (r > 620) return mix(hex("#867e90"), hex("#f2f2f8"), smooth(150, 300, h + 120 * (n01(x / 60, z / 60, 7) - 0.5))); const c = mix(mix(GOLD, hex("#b9803c"), n01(x / 9, z / 9, 5)), hex("#a4562c"), 0.8 * smooth(0.45, 0.75, n01(x / 16, z / 16, 6))); return mix(c, hex("#9a4a2c"), smooth(200, 520, r)); } },
+      grade: { exposure: 0.95, saturation: 1.12, contrast: 1.1, shadows: "#e2e4ff", lights: "#fff6e4", vignette: 0.24 }, bloom: 0.8, film: { secs: 10, camera: () => ({ at: eye, look }), wind: 0.5, blow: [0.9, 0.2] },
+    },
+    build(s) {
+      const R = rng(5); let n = 0;
+      // the woods: red, with dark spruces standing out of them, down to the water on both sides
+      for (let i = 0; i < 5200 && n < 380; i++) { const x = lerp(-330, 330, R()), z = lerp(44, -470, R() ** 0.9), d = Math.abs(x - mid(z)) - half(z); if (d < 3.5 || Math.hypot(x + 38, z - 82) < 34 || (z > 0 && x < -20) || (d > 60 && R() < 0.45)) continue; const far = Math.hypot(x - eye[0], z - eye[2]), dark = n % 5 === 4; if (dark) plant(s, "spruce", n % 23, x, z, 17 + 13 * R(), { shadow: far < 300 }); else for (const m of dyed(MODELS["painted-maple"](n % 23, { h: 14, detail: far < 60 ? 2 : far < 220 ? 1 : 0 }), REDS[n % 4])) s.add(m, { at: [x, y(x, z) - 0.2, z], scale: 0.75 + 0.6 * R(), turn: n * 77, tag: "maples", shadow: far < 300 }); n++; }
+      // small islands with one tree, stones on the edge the water goes over, a boat
+      for (const [x, z, k] of [[22, -34, 5], [-20, -128, 6]]) { const L = lvl(x, z); s.model("painted-erratic-granite", k, { detail: 2 }, { x, z, y: L - 1.4, scale: 4.6, turn: k * 50, tag: "stones" }); if (k === 5) for (const m of dyed(MODELS["painted-maple"](4, { h: 9, detail: 2 }), REDS[1])) s.add(m, { at: [x + 0.6, L + 0.9, z], tag: "maples" }); else plant(s, "spruce", k, x + 0.6, z, 11, { y: L + 0.9 }); }
+      for (let k = 0; k < 2; k++) for (let x = -44; x < 60; x += 5 + 7 * R()) { const z = step(x, k) + 1; if (Math.abs(x - mid(z)) > half(z) + 3) continue; s.model("painted-boulder-granite", n++ % 11, { detail: 2 }, { x, z, y: LV[k + 1] - 1.5, scale: 1.2 + 1.4 * R(), turn: x * 20, tint: "#c8b8b4", tag: "stones" }); }
+      s.model("painted-sailboat", 2, { detail: 2, crew: 0 }, { x: -4, z: -12, y: 0.25, turn: 24, scale: 1.1, tag: "boat" });
+      { const at = (z: number): [number, number] => [mid(z) - half(z) - 3.4, z]; folk(s, [[...at(2), 70, { go: true, staff: true }], [...at(-3), 72, { go: true }], [...at(-8), 74, { go: true, coat: 2 }], [...at(9), 68, { go: true, coat: 3 }]], 1.7); } herd(s, "stag", [[62, 0, 200]], { scale: 1.6, clip: "raise" }); herd(s, "hind", [[67, -6, 170], [71, 1, 220]], { scale: 1.5 });
+    },
+    flows: (s): Live[] => { const W: Live[] = []; for (let k = 0; k < 2; k++) { let x = -46; while (x < 62) { const wide = 2 + 11 * n01(x / 7, k, 11) ** 1.4, c = x + wide / 2, z = step(c, k); if (Math.abs(c - mid(z)) < half(z) - 1) W.push(plunge({ top: [c, LV[k + 1] + 0.3, z + 3.2], foot: [c, LV[k] - 0.2, z + 4.6], wide, a: Math.PI / 2, out: 3.4 + 2 * n01(c, k, 12), clear: "#6fa8b0", shade: "#a8c4d4", white: "#fbfdff", warm: "#fff0d8", sun: sd, seed: 3 + W.length, left: 0.75, thick: 0.2 })); x += wide + 0.6 + 7 * n01(x / 5, k + 4, 13) ** 2; } W.push(billow({ at: [mid(Z[k]), LV[k] + 1, Z[k] + 10], r: 24, high: 7, n: 26, size: 3.4, life: 5, dark: "#b4c8d0", bright: "#ffffff", sun: sd, wind: [1, 0.4], thick: 0.08 })); }
+      const T = fan(eye, look, s.ground, (x, z) => { const d = Math.abs(x - mid(z)) - half(z); return d < 1.2 && Math.hypot(x + 38, z - 82) > 26 ? null : { c: mix(mix(GOLD, hex("#e2bc62"), n01(x / 5, z / 5, 14)), RED[Math.floor(n01(x / 7, z / 7, 15) * 3.99)], n01(x / 3, z / 3, 16) > 0.66 ? 0.6 : 0.08), h: 0.5 }; }); return [...W, grasses(T(2, 9000, 3, 70), { blades: 9, seg: 3, wide: 0.4, seed: 2, thick: 0.02, shadow: false }), flock({ way: along([{ p: [50, 40, -40], w: 5 }, { p: [10, 46, -90], w: 7 }, { p: [-30, 56, -130], w: 7 }, { p: [-60, 60, -170], w: 7 }]), n: 14, span: 60, head: 90, speed: 8, size: 1.5, back: "#e8e4e0", belly: "#b8b0b4", floor: 20 })]; } };
+}
+
+// ---- Blue ice.
+function ice(): View {
+  const SUN = { az: -66, el: 26 }, H = 62, front = (x: number) => -150 + 30 * Math.sin(x / 80 + 0.8) + 12 * Math.sin(x / 27) + 9 * (n01(x / 12, 1, 1) - 0.5) + 0.14 * x,
+    // three cracks over the snow, the first right before us
+    CR: { at: (x: number) => number; w: (x: number) => number }[] = [{ at: (x) => 21 - 0.34 * x + 5 * Math.sin(x / 15 + 1) + 2.4 * (n01(x / 5, 1, 2) - 0.5), w: (x) => 5.4 * smooth(62, 16, Math.abs(x + 2)) }, { at: (x) => -32 + 0.2 * x + 6 * Math.sin(x / 22) + 3 * (n01(x / 6, 2, 2) - 0.5), w: (x) => 4.6 * smooth(70, 20, Math.abs(x - 34)) }, { at: (x) => -78 - 0.16 * x + 6 * Math.sin(x / 26 + 2) + 3 * (n01(x / 7, 3, 2) - 0.5), w: (x) => 6 * smooth(90, 30, Math.abs(x + 40)) }],
+    crack = (x: number, z: number) => { let k = 0; for (const c of CR) k = Math.max(k, smooth(0.9, -0.5, Math.abs(z - c.at(x)) - c.w(x) / 2) * smooth(0.2, 1.4, c.w(x))); return k; },
+    snow = (x: number, z: number) => 0.9 * Math.sin((z + 0.5 * x) / 9 + 3 * n01(x / 30, z / 30, 12)) * smooth(0.35, 0.7, n01(x / 40, z / 40, 11)) + 2.4 * (n01(x / 50, z / 50, 3) - 0.5) + 0.7 * (n01(x / 13, z / 9, 4) - 0.5) + 1,
+    y = (x: number, z: number) => { const d = front(x) - z, spl = 9 * Math.abs(n01(x / 9, z / 22, 5) - 0.5) * 2; let h = snow(x, z); h += (H + 12 * (n01(x / 40, z / 40, 6) - 0.5) - spl * smooth(70, 4, d)) * (0.5 * smooth(-1.4, 0.6, d) + 0.28 * smooth(3.4, 5, d) + 0.22 * smooth(9, 11.5, d)) + 0.09 * Math.max(0, d); h -= 46 * crack(x, z) * (d < -4 ? 1 : 0); return h + smooth(600, 1500, Math.hypot(x, z)) * 560 * ridged(x, z, 1 / 800, 14, 5); },
+    eye: V3 = [-9, 0, 47], look: V3 = [8, 0, -70]; eye[1] = snow(-9, 47) + 8.4; look[1] = eye[1] + 1;
+  return { name: "Blue ice: the front of the glacier",
+    stage: {
+      camera: { at: eye, look, fov: 54 }, sun: { ...SUN, color: "#fff0d8", power: 5.2, reach: 170, centre: [0, 14, -60] },
+      sky: { top: "#5c9fdc", low: "#dcecf6", glow: "#fff8ea", glowPower: 0.4, clouds: 0.42, cloudColor: "#ffffff", cloudShade: "#b8cce4" }, ambient: { sky: "#a4c8f4", ground: "#c8dcf4", power: 1.35 },
+      air: { color: "#d0e2f2", glow: "#fff6e4", density: 0.0008, base: 0, fall: 120, start: 90, sky: 0.05 },
+      ground: { y, far: 2600, grain: 0.3, fine: [16, 330, 0.62],
+        colour: (x, z, h, sl) => { const r = Math.hypot(x, z), g = snow(x, z), deep = clamp((g - h) / 40), d = front(x) - z; if (r > 620) return mix(hex("#8aa4cc"), hex("#f4f8fe"), smooth(1.1, 0.5, sl)); if (h < g - 0.5) { const v = 0.6 * (n01(x / 2.2, h / 14, 13) - 0.5) + 0.5 * (n01(x / 9, h / 2.4, 14) - 0.5); return tone(mix(mix(hex("#a4e4f6"), hex("#3aa4e0"), smooth(0, 0.22, deep + 0.12 * v)), hex("#0a3a86"), smooth(0.16, 0.7, deep + 0.2 * v)), 1 + 0.5 * v); } if (d > -3 && sl > 0.6) return mix(mix(hex("#58b8ec"), hex("#a6e0f8"), smooth(0.35, 0.7, n01(x / 6, h / 16, 7))), hex("#1f78cc"), 0.8 * smooth(0.55, 0.8, n01(x / 3.4, h / 26, 8))); return mix(mix(hex("#eef4fc"), hex("#c4d8f2"), smooth(0.42, 0.72, n01(x / 15 + 0.4 * z / 15, z / 5, 9))), hex("#9cc0ea"), 0.55 * smooth(0.6, 0.8, n01(x / 34 + z / 40, z / 11, 10))); } },
+      grade: { exposure: 0.92, saturation: 1.14, contrast: 1.1, shadows: "#dce8ff", lights: "#fffaf0", vignette: 0.2 }, bloom: 0.75, film: { secs: 10, camera: () => ({ at: eye, look }), wind: 0.4, blow: [0.9, 0.2] },
+    },
+    build(s) {
+      const R = rng(7);
+      // what has broken off lies before the front; the ice stands in slabs along its edge
+      for (let i = 0; i < 46; i++) { const x = lerp(-190, 210, R()), z = front(x) + 4 + 26 * R() ** 1.6; if (crack(x, z) > 0) continue; s.model("painted-serac", i % 9, { detail: 1 }, { x, z, y: y(x, z) - 1.2, scale: 1.6 + 3.4 * R() ** 2, turn: i * 70, lean: [16 * (R() - 0.5), 16 * (R() - 0.5)], tag: "blocks" }); }
+      for (let i = 0; i < 24; i++) { const x = lerp(-170, 190, (i + R()) / 24), z = front(x) - 6 - 5 * R(); s.model("painted-serac", (i * 3) % 9, { detail: 1 }, { x, z, y: y(x, z) - 3, scale: 3 + 2.4 * R(), turn: i * 50, lean: [10 * (R() - 0.5), 8 * R()], tag: "slabs" }); }
+      // a ladder of poles over the first crack; those who are to cross it look down first
+      { const x = 5, a = CR[0].at(x) + CR[0].w(x) / 2 + 1.6, b = CR[0].at(x) - CR[0].w(x) / 2 - 1.6, h = snow(x, a) + 0.35, h2 = snow(x, b) + 0.35, m = new Mesh("solid"), W = hex("#7a5638"); const bar = (p: V3, q: V3, r: number) => { const d = norm(sub(q, p)), u = norm(cross(d, [0, 1, 0.01])), v = cross(d, u), ids = [p, q].map((c) => Array.from({ length: 6 }, (_, i) => { const w = (i / 6) * TAU, o: V3 = [0, 1, 2].map((k) => u[k] * Math.cos(w) + v[k] * Math.sin(w)) as V3; return m.v([c[0] + o[0] * r, c[1] + o[1] * r, c[2] + o[2] * r], W, o); })); for (let i = 0; i < 6; i++) m.quad(ids[0][i], ids[0][(i + 1) % 6], ids[1][(i + 1) % 6], ids[1][i]); }; for (const e of [-0.55, 0.55]) bar([x + e, h, a], [x + e, h2, b], 0.12); for (let i = 0; i <= 13; i++) { const u = i / 13; bar([x - 0.8, lerp(h, h2, u) + 0.1, lerp(a, b, u)], [x + 0.8, lerp(h, h2, u) + 0.1, lerp(a, b, u)], 0.08); } s.add(m.done(), { tag: "ladder" });
+        folk(s, [[x, lerp(a, b, 0.55), 90, { y: lerp(h, h2, 0.55) + 0.15, go: true, staff: true }], [x - 0.4, a + 2.6, 92, { coat: 1 }], [x + 2.4, a + 1.4, 110, { look: 0.3, coat: 2 }], [x + 1.4, b - 6, 88, { go: true, coat: 3 }]], 1.15); }
+      herd(s, "muskox", [[-44, -46, 20], [-51, -50, 200], [-39, -54, 160], [-58, -44, 40], [-47, -58, 100]], { scale: 1.5 });
+      plant(s, "snowhouse", 2, 52, -52, 0, { scale: 1.3 }); s.model("painted-dogsled", 1, { detail: 2 }, { x: 40, z: -20, turn: 150, scale: 1.2, tag: "sled" });
+    },
+    flows: (): Live[] => [mist({ from: Array.from({ length: 26 }, (_, i) => { const x = lerp(-150, 170, i / 26); return { at: [x, y(x, front(x) - 30) + 2, front(x) - 24] as V3, every: 2, size: 9, rise: 0.6, go: [9, 2] as [number, number], strength: 0.1 }; }), dark: "#cfe0f4", bright: "#ffffff", light: () => 0.8, life: 6, most: 160 }), flock({ way: along([{ p: [70, 50, -60], w: 5 }, { p: [20, 58, -100], w: 7 }, { p: [-40, 62, -120], w: 7 }, { p: [-90, 66, -130], w: 7 }]), n: 16, span: 80, head: 110, speed: 8, size: 1.5, back: "#ffffff", belly: "#c8d8ea", floor: 20 })] };
+}
+
+// ---- Giant forest.
+function forest(): View {
+  const SUN = { az: -100, el: 52 }, mid = (z: number) => 9 * Math.sin(z / 44 + 0.5) + 0.03 * z, D = 58, half = (z: number) => 17 + 5 * n01(z / 18, 1, 1) + 0.02 * Math.max(0, -z), FALL = -128,
+    floor = (z: number) => -D + 26 * smooth(FALL + 2, FALL - 2, z), top = (x: number, z: number) => 3.6 * (n01(x / 32, z / 32, 2) - 0.5) + 0.9 * (n01(x / 8, z / 8, 3) - 0.5) + 0.05 * Math.max(0, Math.abs(x) - 60),
+    y = (x: number, z: number) => { const d = Math.abs(x - mid(z)) - half(z) + 5 * (n01(x / 11, z / 11, 4) - 0.5) + 2 * (n01(x / 4, z / 4, 5) - 0.5), t = top(x, z), f = floor(z) + 1.6 * n01(x / 5, z / 5, 6), k = 0.07 * smooth(-14, -8, d) + 0.3 * smooth(-8, -6.4, d) + 0.05 * smooth(-6, -2, d) + 0.3 * smooth(-2.2, -0.8, d) + 0.05 * smooth(-0.6, 3, d) + 0.23 * smooth(2.6, 4, d); return lerp(f - 2.4 * smooth(-10, -16, d), t, k); },
+    LOG: { a: V3; b: V3; r: number } = { a: [-40, 1.8, -7], b: [54, 5.0, -44], r: 4.3 }, eye: V3 = [-19, 0, 33], look: V3 = [10, -14, -62]; eye[1] = top(-19, 33) + 10.5;
+  const on = (u: number): V3 => [lerp(LOG.a[0], LOG.b[0], u), lerp(LOG.a[1], LOG.b[1], u) - 1.4 * Math.sin(Math.PI * u), lerp(LOG.a[2], LOG.b[2], u)], thick = (u: number) => LOG.r * (1.12 - 0.42 * u), MOSS = hex("#6f9a3c"), BARK = hex("#a8713f"), sd = sunOf(SUN.az, SUN.el);
+  return { name: "Giant forest: the gorge",
+    stage: {
+      camera: { at: eye, look, fov: 56 }, sun: { ...SUN, color: "#ffeab4", power: 6.6, reach: 130, centre: [4, -8, -40] },
+      sky: { top: "#a8d0c4", low: "#eef4d8", glow: "#fff8d4", glowPower: 0.4, clouds: 0.3, cloudColor: "#ffffff", cloudShade: "#cfe0d0" }, ambient: { sky: "#a8ccc4", ground: "#5f7c40", power: 1.35 },
+      air: { color: "#c4dcc4", glow: "#fff4c8", density: 0.0026, base: -40, fall: 60, start: 30, sky: 0.2, shafts: 0.004 },
+      water: { level: -D + 0.4, at: (_x, z) => floor(z) + 0.4, shallow: "#6fb8a4", deep: "#1f5c5c", ripple: 0.6, size: 420, foam: 0.8, river: { v: [0.4, 2.2], white: () => 0.2 } },
+      ground: { y, far: 700, grain: 0.6, fine: [40, 260, 0.75], wide: 0.2, beds: { colours: ["#4c5444", "#5e6650", "#3c4438", "#6e7458"], thick: 2.6, from: 0.9, reach: 420, wild: true }, colour: (x, z, h, sl) => mix(mix(mix(MOSS, hex("#4f7a34"), n01(x / 6, z / 6, 7)), hex("#8a6a40"), 0.6 * smooth(0.5, 0.75, n01(x / 11, z / 11, 8))), mix(hex("#4c5444"), hex("#5f8a3c"), 0.6 * n01(x / 4, h / 4, 9)), smooth(0.8, 1.5, sl)) },
+      grade: { exposure: 1.0, saturation: 1.1, contrast: 1.12, shadows: "#d8ecdc", lights: "#fffae0", vignette: 0.3 }, bloom: 0.9, film: { secs: 10, camera: () => ({ at: eye, look }), wind: 0.3, blow: [0.8, 0.4] },
+    },
+    build(s) {
+      const R = rng(3);
+      // the fallen giant: bark in ridges, moss along its back, its roots in the air on our side
+      { const m = new Mesh("solid", true), A = 150, N = 44, d = norm(sub(LOG.b, LOG.a)), u = norm(cross(d, [0, 1, 0])), v = cross(u, d), pt = (i: number, j: number): V3 => { const t = i / A, c = on(t), w = (j / N) * TAU, r = thick(t) * (1 + 0.5 * smooth(0.1, 0, t) + 0.09 * Math.abs(Math.sin(w * 7 + 2.4 * n01(t * 9, w, 11))) + 0.1 * (n01(t * 30, Math.cos(w) * 2 + 3, 12) - 0.5)); return [0, 1, 2].map((k) => c[k] + (u[k] * Math.cos(w) + v[k] * Math.sin(w)) * r) as V3; }, ids: number[][] = []; for (let i = 0; i <= A; i++) ids.push(Array.from({ length: N + 1 }, (_, j) => { const p = pt(i, j % N), n0 = norm(cross(sub(pt(Math.min(A, i + 1), j % N), pt(Math.max(0, i - 1), j % N)), sub(pt(i, (j + 1) % N), pt(i, (j - 1 + N) % N)))), o = sub(p, on(i / A)), n: V3 = n0[0] * o[0] + n0[1] * o[1] + n0[2] * o[2] < 0 ? [-n0[0], -n0[1], -n0[2]] : n0, g = smooth(0.25, 0.75, n[1] + 0.5 * (n01(p[0] / 2.4, p[2] / 2.4, 13) - 0.5)); return m.v(p, tone(mix(mix(BARK, hex("#d09a5c"), n01(j * 0.9, i / 9, 14)), mix(MOSS, hex("#94b848"), n01(p[0] / 2, p[2] / 2, 15)), g), 0.85 + 0.3 * n01(i / 2, j / 2, 16)), n); })); for (let i = 0; i < A; i++) for (let j = 0; j < N; j++) m.quad(ids[i][j], ids[i][j + 1], ids[i + 1][j + 1], ids[i + 1][j]);
+        for (let q = 0; q < 22; q++) { const w = (q / 22) * TAU + 0.2 * R(), L = 5 + 6 * R(), c = on(0), dir = norm([0, 1, 2].map((k) => (u[k] * Math.cos(w) + v[k] * Math.sin(w)) - d[k] * (0.3 + 0.5 * R())) as V3); let was: number[] | null = null; for (let i = 0; i <= 8; i++) { const t = i / 8, r = 0.95 * (1 - t) + 0.08, p = [0, 1, 2].map((k) => c[k] + (u[k] * Math.cos(w) + v[k] * Math.sin(w)) * LOG.r * 0.9 + dir[k] * L * t + (k === 1 ? -1.6 * t * t : 1.3 * Math.sin(t * 4 + q) * t)) as V3, row = Array.from({ length: 7 }, (_, j) => { const a = (j / 6) * TAU, n = norm([Math.cos(a), Math.sin(a), 0.3 * Math.sin(a * 2)] as V3); return m.v([p[0] + n[0] * r, p[1] + n[1] * r, p[2] + n[2] * r], tone(BARK, 0.7 + 0.4 * R()), n); }); if (was) for (let j = 0; j < 6; j++) m.quad(was[j], was[j + 1], row[j + 1], row[j]); was = row; } }
+        s.add(m.done(), { tag: "giant", shadow: false }); }
+      // small trees, ferns and creepers have made it their ground
+      for (let i = 0; i < 40; i++) { const t = 0.1 + 0.84 * R(), c = on(t), e = 1.6 * (R() + R() - 1); if (t < 0.6 && t > 0.24 && Math.abs(e) < 0.7) continue; plant(s, ["fern", "fern", "bracken"][i % 3], i, c[0], c[2] + e, 0.8 + 0.8 * R(), { y: c[1] + thick(t) * 1.02 - 0.3 * e * e - 0.1 }); } for (const [t, k, h] of [[0.72, "birch", 8], [0.82, "spruce", 7], [0.16, "rowan", 5]] as const) { const c = on(t); if (k === "rowan") s.model("rowan", 3, { h, detail: 2 }, { x: c[0], z: c[2], y: c[1] + thick(t) - 0.4, tag: "plants" }); else plant(s, k, 4, c[0], c[2], h, { y: c[1] + thick(t) - 0.4 }); }
+      { const L: { p: V3; long: number; wide: number }[] = []; for (let i = 0; i < 90; i++) { const t = 0.14 + 0.8 * R(), c = on(t), e = R() < 0.5 ? -1 : 1; L.push({ p: [c[0], c[1] - thick(t) * 0.3, c[2] + e * thick(t) * 0.98], long: 3 + 9 * R(), wide: 0.22 + 0.2 * R() }); } s.add(strands(L, ["#5f8a3c", "#7ca84a", "#3f6a30"], 4), { tag: "creepers" }); }
+      const w = (t: number, c: number, o = {}) => { const p = on(t), q = on(t + 0.01); folk(s, [[p[0], p[2], (Math.atan2(-(q[2] - p[2]), q[0] - p[0]) * 180) / Math.PI, { y: p[1] + thick(t) * 1.06, go: true, coat: c, ...o }]], 1.4); }; w(0.3, 0, { staff: true }); w(0.35, 1); w(0.4, 2); w(0.53, 3);
+      // the wood on both sides: giants, few and each different, some at the very edge
+      let n = 0; for (let i = 0; i < 4000 && n < 88; i++) { const x = lerp(-170, 190, R()), z = lerp(26, -290, R()), d = Math.abs(x - mid(z)) - half(z); if (d < 6 || Math.hypot(x - eye[0], z - eye[2]) < 20 || (z > -20 && x > -46 && x < 0) || Math.abs((z - LOG.a[2]) - ((LOG.b[2] - LOG.a[2]) / (LOG.b[0] - LOG.a[0])) * (x - LOG.a[0])) < 9) continue; if (d > 14 && n01(x / 26, z / 26, 17) < 0.4) continue; const hh = 34, h = 44 + 24 * R(), far = Math.hypot(x - eye[0], z - eye[2]); for (const m of [MODELS[["painted-fir", "painted-spruce", "painted-pine", "painted-larch"][n % 4]](n % 17, { h: hh, detail: far < 90 ? 2 : 1 })].flat()) s.add(m, { at: [x, y(x, z) - 0.6, z], scale: h / hh, turn: n * 47, tag: "trees", shadow: far < 230 }); n++; }
+      for (let i = 0; i < 260; i++) { const x = eye[0] + 50 * (R() - 0.6), z = 28 - 34 * R(), d = Math.abs(x - mid(z)) - half(z); if (d < 3 || Math.hypot(x - eye[0], z - eye[2]) < 5) continue; plant(s, ["fern", "fern", "bracken", "aroid"][i % 4], i, x, z, 0.8 + 0.8 * R()); }
+      herd(s, "stag", [[-33, 6, 70]], { scale: 1.4, clip: "raise" });
+    },
+    flows: (s): Live[] => { const T = fan(eye, look, s.ground, (x, z) => (Math.abs(x - mid(z)) - half(z) < 4 ? null : { c: mix(MOSS, hex("#a8b850"), n01(x / 4, z / 4, 18)), h: 0.34 })); return [grasses(T(2, 7000, 3, 50, 1.2), { blades: 9, seg: 3, wide: 0.34, seed: 2, thick: 0.018, shadow: false }), ...[[-3, 9], [6, 6], [-10, 5]].map(([dx, wide], i) => plunge({ top: [mid(FALL) + dx, floor(FALL - 5) + 0.6, FALL], foot: [mid(FALL) + dx, floor(FALL + 5) + 0.2, FALL + 1], wide, a: Math.PI / 2, out: 3, clear: "#8fc8b8", shade: "#b0d0c8", white: "#fbfffa", warm: "#fff8dc", sun: sd, seed: 5 + i, left: 0.8, thick: 0.25 })), billow({ at: [mid(FALL), -D + 3, FALL + 12], r: 12, high: 16, n: 30, size: 6, life: 6, dark: "#b0ccbc", bright: "#fffff0", sun: sd, wind: [0.6, 1], thick: 0.12 }),
+      flock({ way: along([{ p: [40, -8, -10], w: 4 }, { p: [16, -16, -36], w: 5 }, { p: [4, -20, -70], w: 5 }, { p: [10, -14, -110], w: 5 }]), n: 16, span: 60, head: 80, speed: 7, size: 1.1, back: "#ffffff", belly: "#d8e8d8", floor: -50 })]; } };
+}
+const VIEWS: Record<string, () => View> = { maples, ice, forest };
+export default (view: string): Stage => { const v = (VIEWS[view] ?? maples)(); return { name: v.name, ...v.stage, build: v.build, flows: v.flows }; };

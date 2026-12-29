@@ -7,11 +7,11 @@ camp on, and trees at one side. `npx tsx recipes/night-lake.ts YYYYMMDD` counts 
 
 | world | standing water within 300 m | open for 150 m | mountains behind it |
 | --- | --- | --- | --- |
-| 2026-12-22 | 34 | 23 | 18 |
-| 2026-12-23 | 16 | 0 | 0 |
-| 2026-12-24 | 9 | 3 | 1 |
+| 2026-12-22 | 0 | 0 | 0 |
+| 2026-12-23 | 0 | 0 | 0 |
+| 2026-12-24 | 3 | 3 | 1 |
 
-(The point of land and the trees are not counted. Not tried on real land.) As the walk can choose where it stops for the night, one such place a day would do.
+(The point of land and the trees are not counted. Not tried on real land.) **Corrected 2026-12-23:** the table first said 34, 16 and 9; it had counted rivers as lakes. In truth the day's walk keeps away from lakes and the sea (on 2026-12-22 the nearest is 1650 m off), so the way itself would have to be led to one for the night.
 
 **What stands there.** The fire, a tent open toward it, the four round it: two sit, two stand at the water. Three or four pines at the side. The camera
 on the near shore, so that the camp stands dark against whatever shines behind it.

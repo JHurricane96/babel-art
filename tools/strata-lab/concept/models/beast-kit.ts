@@ -29,16 +29,26 @@ export interface Leg {
   hock?: number;
   /** How far its last bone leans, of what a hoofed foot's does (1); a paw or a column's foot also stays flat on the ground. */
   lean?: number;
+  /** A paw that hangs from the wrist when it is lifted, and does not stay level. */
+  soft?: boolean;
+  /** How far the shoulder blade stands up over the back while this foot carries weight (m). For the skeleton. */
+  blade?: number;
 }
+/** A dab of paint on the skin of a part: a leaf shape about a line over the skin, for a marking finer than the skin's own points. `t` along the part (0 to 1),
+ * `a` round it (degrees, 0 level at its near side, 90 on top, 180 level at the far one); from there it goes `along` and `round` (m) both ways, `wide` its half width, `bend` how
+ * far its middle is put aside (m); in so many pieces (2 a diamond of two triangles, each more two more). */
+export interface Dab { part: "trunk" | "neck" | "head" | "leg"; /** Near and far hind, near and far fore. */ leg?: number; t: number; a: number; along: number; round: number; wide: number; bend?: number; pieces: number; col: V3; /** Laid over another: 1, 2... */ over?: number }
 export interface Build {
+  /** Its spots or stripes, far, middle and near: the same in every pose. */
+  dabs?: [Dab[], Dab[], Dab[]];
   coat: V3;
   under: V3;
   trunk: Slice[];
-  /** Another colour at a place on the trunk (x, and how high round it, -1 to 1). */
-  mark?: (x: number, up: number, own: V3) => V3;
+  /** Another colour at a place on the trunk (x, and how high round it, -1 to 1; and which detail it is drawn in, for a marking too fine for the far ones). */
+  mark?: (x: number, up: number, own: V3, detail?: number) => V3;
   /** The same for its neck (0 to 1 along it) and its legs (0 to 1 down them). */
-  nape?: (s: number, up: number, own: V3) => V3;
-  limb?: (t: number, own: V3, up: number) => V3;
+  nape?: (s: number, up: number, own: V3, detail?: number) => V3;
+  limb?: (t: number, own: V3, up: number, detail?: number) => V3;
   /** And its head, near and in the middle (m along it from the poll). */
   face?: (s: number, up: number, own: V3) => V3;
   /** How shaggy its coat is at a place along it (m the tufts stand out). */
@@ -63,6 +73,12 @@ export interface Build {
   crouch?: number;
   /** It lies with its legs folded under it where the others graze, chewing; `raise` is its getting up, hind end first. */
   rests?: boolean;
+  /** It lies as a cat does, its forelegs stretched out before it, and gets up fore end first. */
+  lies?: "sphinx";
+  /** A long tail (`longTail` draws it): where it begins, how long it is, and how thick at places along it (0 to 1). */
+  tail?: { at: [number, number]; long: number; r: [number, number][] };
+  /** Degrees its trunk can bend from end to end, sideways and up or down. */
+  limber?: number;
   /** Lying down, its legs are under it, out of sight (long hair hangs over them). */
   tucks?: boolean;
   more: (k: Kit) => void;
@@ -257,11 +273,12 @@ function resting(b: Build, u: number, w: number): Pose {
     sink = Math.min(...b.trunk.map(([, y, , , down]) => y - down)) - 0.012 * leg,
     wide = (x: number) => Math.max(...b.trunk.filter(([q]) => Math.abs(q - x) < 0.35 * leg).map((q) => q[2])),
     up = Math.max(0, u),
-    back = smooth(0.05, 0.6, up),
-    front = smooth(0.34, 0.95, up),
+    cat = b.lies === "sphinx",
+    back = cat ? smooth(0.32, 0.95, up) : smooth(0.05, 0.6, up),
+    front = cat ? smooth(0.05, 0.6, up) : smooth(0.34, 0.95, up),
     [hy, fy] = [-sink * (1 - back), -sink * (1 - front)],
     // each foot is put down before there is weight on it
-    puts = [smooth(0.02, 0.3, up), smooth(0.06, 0.36, up), smooth(0.34, 0.58, up), smooth(0.42, 0.68, up)],
+    puts = cat ? [smooth(0.3, 0.56, up), smooth(0.38, 0.64, up), smooth(0.03, 0.3, up), smooth(0.08, 0.38, up)] : [smooth(0.02, 0.3, up), smooth(0.06, 0.36, up), smooth(0.34, 0.58, up), smooth(0.42, 0.68, up)],
     // the elbow back, the forearm along the ground, the foot under it again
     kneel = (() => {
       const [a, B, c, d] = f.len,
@@ -269,9 +286,12 @@ function resting(b: Build, u: number, w: number): Pose {
         h = f.at[1] - sink - r,
         ey = Math.max(0, h - 0.96 * a),
         ex = -Math.sqrt(Math.max(0, a * a - (h - ey) ** 2)),
+        // (stretched out: the forearm along the ground before it, to the paw)
+        out = ex + Math.sqrt(Math.max(0.01, (B + c) ** 2 * 0.985 - ey * ey)) + d,
         // (the knee is on the ground, and the shin lies back along the forearm)
         along = Math.max(0.06 * B, B - c) / B;
       // (0.8: the shoulder goes a fifth of the way with the foot)
+      if (cat) return { x: (out - 0.03 * f.at[1]) / 0.8, y: r * 0.8, fold: 0 };
       return { x: (ex + Math.sqrt(Math.max(0.01, B * B - ey * ey)) * along - d - 0.03 * f.at[1]) / 0.8, y: r + ey * (1 - along), fold: 1.488 };
     })(),
     foot = (i: number): Pose["feet"][0] => {
@@ -284,8 +304,8 @@ function resting(b: Build, u: number, w: number): Pose {
       return {
         x: lerp(x, STAND[i][0] * leg, e),
         y: e > 0.999 ? 0 : low * (1 - e) + 0.05 * leg * Math.sin(Math.PI * e),
-        lean: lerp(i < 2 ? 90 : -90, stand, e),
-        fold: i < 2 ? lerp((30 - (l.hock ?? -22)) / 20, 0, back) : lerp(kneel.fold, 0.62 * (1 - front), e), // (the knee goes up and forward as the foot is put down)
+        lean: lerp(i < 2 || cat ? 90 / (cat ? (l.lean ?? 1) : 1) : -90, stand, e),
+        fold: i < 2 ? lerp((30 - (l.hock ?? -22)) / 20, 0, back) : lerp(kneel.fold, (cat ? 0.3 : 0.62) * (1 - front), e), // (the knee goes up and forward as the foot is put down)
         out: (1 - e) * Math.max(0, (b.tucks ? 0.2 : i < 2 ? 0.95 : 0.8) * wide(l.at[0] + (i < 2 ? 0.3 : 0.1) * leg) - l.z),
       };
     },
@@ -296,7 +316,7 @@ function resting(b: Build, u: number, w: number): Pose {
     pitch: Math.atan2(fy - hy, f.at[0] - h.at[0]) / DEG + 0.6 * done,
     rise: (hy + fy) / 2 + (b.tall ?? 0) * done,
     bow: 0,
-    neck: b.carry.look[0] - 9 * (1 - done) + act([0, 0, 0, 6, 7, 7, 0, 0, -3, -3, 0, 0]) - 10 * Math.sin(Math.PI * back) * (1 - front),
+    neck: b.carry.look[0] - 9 * (1 - done) + act([0, 0, 0, 6, 7, 7, 0, 0, -3, -3, 0, 0]) - 10 * (cat ? 0 : 1) * Math.sin(Math.PI * back) * (1 - front),
     nose: b.carry.look[1] - 3 * (1 - done) + act([0, 3, 0, 1, 0, 0, 0, 0, 3, 0, 3, 0]),
     turn: act([0, 0, 0, 24, 27, 27, 0, 0, -13, -13, -13, 0]),
     tail: u < 0 ? act([0, 0.13, 0, 0, 0, 0.1, 0, 0, 0, 0, 0.14, 0]) : 0.1 * Math.sin(Math.PI * up),
@@ -379,6 +399,8 @@ export interface Posed {
   mesh: MeshData;
   /** Two to a point: how far along something that swings it is (hair, a tail; m), and a number of that thing's own. */
   flow: Float32Array;
+  /** For the points of its dabs, in order from `first`: the four points of the skin each lies on, and how much of each. */
+  stuck?: { first: number; on: Uint32Array; share: Float32Array };
   /** How far short of the ground any foot came that should be on it (m). For the checks. */
   short: number;
 }
@@ -429,6 +451,23 @@ export function skins(m: Mesh, flow: number[], R: () => number, detail: number) 
       const c = m.v(given[i].c, colour(e ? 1 : 0, 0, given[i].col), norm(sub(given[i].c, given[j].c)));
       for (let k = 0; k < sides; k++) m.tri(c, rows[e][k], rows[e][(k + 1) % sides]);
     }
+    /** The four points about a place on it, and how much of each. */
+    return (t: number, a: number): { on: number[]; share: number[] } => {
+      const q = clamp(t) * n,
+        k = Math.min(n - 1, Math.floor(q)),
+        f = q - k,
+        turn = (v: number) => ((v % TAU) + TAU) % TAU,
+        down = typeof round !== "number";
+      for (let j = 0; j < sides; j++) {
+        const j1 = (j + 1) % sides,
+          span = down ? turn(ring[j] - ring[j1]) : turn(ring[j1] - ring[j]),
+          into = down ? turn(ring[j] - a) : turn(a - ring[j]);
+        if (into > span + 1e-9) continue;
+        const g = into / span;
+        return { on: [rows[k][j], rows[k][j1], rows[k + 1][j], rows[k + 1][j1]], share: [(1 - f) * (1 - g), (1 - f) * g, f * (1 - g), f * g] };
+      }
+      throw new Error("no such place on a skin");
+    };
   };
   const tubes = (pts: V3[], rs: number[], c: (i: number) => V3, sides: number, along: (i: number) => number, stiff = false) => {
       const own = R(),
@@ -495,6 +534,21 @@ export function skins(m: Mesh, flow: number[], R: () => number, detail: number) 
   };
   return { hull, seen, SIDES, FINE, ...parts };
 }
+/** How long a part is, and how far its skin is from its middle at a place along it (m). */
+export const measured = (r: Slice[], long: number): [number, (t: number) => number] => [long, (t) => {
+  const q = clamp(t) * (r.length - 1),
+    i = Math.min(r.length - 2, Math.floor(q)),
+    half = (s: Slice) => (s[2] + (s[3] + s[4]) / 2) / 2;
+  return Math.max(0.01, lerp(half(r[i]), half(r[i + 1]), q - i));
+}];
+export const limbed = (l: Leg): [number, (t: number) => number] => [1.35 * l.len.reduce((a, v) => a + v, 0), (t) => {
+  const q = [0, 1, 1.5, 2, 2.6, 3, 3, 3, 4, 4.5, 5, 5],
+    k = clamp(t) * 11,
+    v = lerp(q[Math.floor(k)], q[Math.min(11, Math.ceil(k))], k % 1),
+    i = Math.min(4, Math.floor(v)),
+    half = (j: number) => (l.r[j][0] + l.r[j][1]) / 2;
+  return lerp(half(i), half(i + 1), v - i);
+}];
 export function build(b: Build, p: Pose, detail: number): Posed {
   const m = new Mesh("solid", true),
     flow: number[] = [],
@@ -506,7 +560,8 @@ export function build(b: Build, p: Pose, detail: number): Posed {
   // darker along the back's shaded underside, and the belly's own colour under it
   const [p0, p1] = b.pale ?? [-0.35, -0.72],
     skin = (up: number, own: V3, pale: number) => mix(own, b.under, pale * smooth(p0, p1, up));
-  hull(
+  const skinAt: Record<string, ReturnType<typeof hull>> = {};
+  skinAt.trunk = hull(
     b.trunk.map(([x, y, w, up, down, col]): Ring => {
       const a = F.leanAt(x);
       return { c: F.B(x, y), u: [-Math.sin(a), Math.cos(a), 0], s: [0, 0, 1], w, up, down, col: col ?? b.coat };
@@ -515,12 +570,12 @@ export function build(b: Build, p: Pose, detail: number): Posed {
     (t, up, own) => {
       const c = skin(up, own, 1),
         i = Math.min(b.trunk.length - 2, Math.floor(t * (b.trunk.length - 1)));
-      return b.mark ? b.mark(lerp(b.trunk[i][0], b.trunk[i + 1][0], t * (b.trunk.length - 1) - i), up, c) : c;
+      return b.mark ? b.mark(lerp(b.trunk[i][0], b.trunk[i + 1][0], t * (b.trunk.length - 1) - i), up, c, detail) : c;
     },
     (b.fine ?? [1, 2, 4])[detail],
     b.shag && detail ? (t) => b.shag!(lerp(b.trunk[0][0], b.trunk[b.trunk.length - 1][0], t)) * (detail > 1 ? 1 : 0.7) : undefined,
   );
-  hull(
+  skinAt.neck = hull(
     b.neck.r.map(([s, off, w, up, down, col]): Ring => {
       const q = F.onNeck(s);
       return { c: add(q.c, q.ax[1], off), u: q.ax[1], s: q.ax[2], w, up, down, col: col ?? b.coat };
@@ -529,12 +584,12 @@ export function build(b: Build, p: Pose, detail: number): Posed {
     (t, up, own) => {
       const c = skin(up, own, 0.6),
         i = Math.min(b.neck.r.length - 2, Math.floor(t * (b.neck.r.length - 1)));
-      return b.nape ? b.nape(lerp(b.neck.r[i][0], b.neck.r[i + 1][0], t * (b.neck.r.length - 1) - i), up, c) : c;
+      return b.nape ? b.nape(lerp(b.neck.r[i][0], b.neck.r[i + 1][0], t * (b.neck.r.length - 1) - i), up, c, detail) : c;
     },
     b.nape ? (b.fine ?? [1, 2, 4])[detail] : FINE,
     b.shag && detail ? () => b.shag!(b.neck.at[0]) * (detail > 1 ? 1 : 0.7) : undefined,
   );
-  hull(
+  skinAt.head = hull(
     b.head.map(([f, off, w, up, down, col]): Ring => ({ c: F.H(f, off), u: F.hx[1], s: F.hx[2], w, up, down, col: col ?? b.coat })),
     Math.max(6, SIDES - 3),
     (t, up, own) => {
@@ -570,8 +625,8 @@ export function build(b: Build, p: Pose, detail: number): Posed {
       half = (q: [number, number], z: [number, number], k = 0.94): [number, number] => [((q[0] + z[0]) / 2) * k, ((q[1] + z[1]) / 2) * k],
       knee = mix(b.coat, l.low, 0.55),
       // the sole is flat on the ground while the foot is
-      sole = (raw.lean - 40) * DEG * (l.lean === undefined ? (f.y > 0 ? 0.9 : 0.35) : 0.6 * smooth(0, 0.07 * l.at[1], f.y));
-    hull(
+      sole = (raw.lean - 40) * DEG * (l.lean === undefined ? (f.y > 0 ? 0.9 : 0.35) : (l.soft ? 1.05 : 0.6) * smooth(0, 0.07 * l.at[1], f.y));
+    skinAt["leg" + i] = hull(
       [
         ring(upper, 0, [mus[0] * 0.5, mus[1] * 0.55], b.coat),
         ring(P(0), 0, mus, b.coat),
@@ -588,9 +643,58 @@ export function build(b: Build, p: Pose, detail: number): Posed {
       ],
       [5, 7, 10][detail],
       // (far off there are too few rings for bars on a leg: it has the colour they come to)
-      (t, up, own) => (!b.limb ? own : detail ? b.limb(t, own, up) : ([0, 1, 2].map((c) => [0, 1, 2, 3, 4, 5].reduce((v, i) => v + b.limb!(t + (i - 2.5) * 0.023, own, up)[c] / 6, 0)) as V3)),
+      (t, up, own) => (!b.limb ? own : detail ? b.limb(t, own, up, detail) : ([0, 1, 2].map((c) => [0, 1, 2, 3, 4, 5].reduce((v, i) => v + b.limb!(t + (i - 2.5) * 0.023, own, up, 0)[c] / 6, 0)) as V3)),
       b.limb ? [1, 3, 4][detail] : detail ? 2 : 1,
     );
+  }
+  let stuck: Posed["stuck"];
+  if (b.dabs) {
+    const first = m.pos.length / 3,
+      on: number[] = [],
+      share: number[] = [],
+      thin = 0.004 * b.fore.at[1],
+      size: Record<string, [number, (t: number) => number]> = {
+        trunk: measured(b.trunk, b.trunk[b.trunk.length - 1][0] - b.trunk[0][0]),
+        neck: measured(b.neck.r, (b.neck.r[b.neck.r.length - 1][0] - b.neck.r[0][0]) * b.neck.long),
+        head: measured(b.head, b.head[b.head.length - 1][0] - b.head[0][0]),
+        hind: limbed(b.hind),
+        fore: limbed(b.fore),
+      };
+    for (const d of b.dabs[detail]) {
+      const skin = skinAt[d.part === "leg" ? "leg" + d.leg : d.part],
+        [long, girth] = size[d.part === "leg" ? (d.leg! < 2 ? "hind" : "fore") : d.part],
+        r = girth(d.t),
+        // (it goes straight from point to point, the skin round beneath it)
+        lift = thin * (1 + (d.over ?? 0)) + (d.part === "leg" ? 0.07 : 0.025) * r + (d.wide ** 2 + (d.round / d.pieces) ** 2) / (2 * r),
+        l = Math.hypot(d.along, d.round) || 1,
+        [ax, ay] = [d.along / l, d.round / l],
+        point = (s: number, w: number) => {
+          // s from -1 to 1 along it, w to its side
+          const x = d.along * s - ay * w,
+            y = d.round * s + ax * w,
+            q = skin(d.t + x / long, d.a * DEG + y / r),
+            at: V3 = [0, 0, 0],
+            nn: V3 = [0, 0, 0];
+          q.on.forEach((v, i) => { for (let e = 0; e < 3; e++) (at[e] += q.share[i] * m.pos[v * 3 + e]), (nn[e] += q.share[i] * m.nor[v * 3 + e]); });
+          on.push(...q.on), share.push(...q.share);
+          const dir = norm(nn);
+          return m.v(add(at, dir, lift), d.col, dir);
+        };
+      let was = [point(-1, 0)];
+      for (let i = 1; i <= d.pieces; i++) {
+        const s = (2 * i) / d.pieces - 1,
+          mid = (d.bend ?? 0) * (1 - s * s),
+          w = d.wide * (1 - s * s) ** 0.6 * (1 + 0.24 * Math.sin(i * 2.4 + d.t * 190 + d.a)),
+          now = i === d.pieces ? [point(1, 0)] : [point(s, mid - w), point(s, mid + w)],
+          // (wound so that it is seen from outside)
+          put = (p: number, q: number, z: number) => (d.part === "leg" ? m.tri(p, q, z) : m.tri(p, z, q));
+        if (was.length === 1 && now.length === 2) put(was[0], now[0], now[1]);
+        else if (was.length === 2 && now.length === 2) put(was[0], now[0], now[1]), put(was[0], now[1], was[1]);
+        else if (was.length === 2) put(was[0], now[0], was[1]);
+        was = now;
+      }
+    }
+    stuck = { first, on: Uint32Array.from(on), share: Float32Array.from(share) };
   }
   seen(0, 0);
   const on: Kit["on"] = (x, up, side = 1, off = 0) => {
@@ -608,7 +712,7 @@ export function build(b: Build, p: Pose, detail: number): Posed {
     P = mesh.positions;
   // what hangs lower than the ground when it lies (a tail, an udder, a beard) is spread out on it
   if (b.rests) for (let i = 1; i < P.length; i += 3) if (P[i] < 0.03) P[i] = 0.03 * Math.exp((P[i] - 0.03) / 0.09);
-  return { mesh, flow: Float32Array.from(flow), short };
+  return { mesh, flow: Float32Array.from(flow), short, stuck };
 }
 
 // ---- Parts they share.

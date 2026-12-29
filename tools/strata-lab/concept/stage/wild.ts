@@ -115,7 +115,7 @@ export const RABBIT: Build = {
   tilt: -22,
   more({ solid, lock, H, B, pose, R, flow, sides }) {
     // ears: up when it sits, laid back when it runs
-    const back = clamp((26 - Math.abs(pose.arch - 14)) / 26), up = pose.pitch > 30 ? 1 : pose.rise === 0 && pose.arch === 17 ? 0.75 : 0.12 + 0 * back;
+    const up = pose.ears ?? (pose.pitch > 30 ? 1 : pose.rise === 0 && pose.arch === 17 ? 0.75 : 0.12);
     for (const z of [1, -1]) {
       const n0 = solid.pos.length / 3;
       while (flow.length < n0 * 2) flow.push(0, 0);
@@ -141,11 +141,11 @@ export const SQUIRREL: Build = {
   more({ solid, H, B, pose, flow, sides, lock, R }) {
     for (const z of [1, -1]) { const a = H(-0.03, 0.1, 0.055 * z), e = H(-0.06, 0.26, 0.085 * z); loft(solid, [{ c: a, w: 0.036, h: 0.026 }, { c: mix(a, e, 0.5), w: 0.034, h: 0.02 }, { c: e, w: 0.006, h: 0.005, col: SOOT }], 6, [1, 0, 0], own, REDDISH); }
     // the tail: as long as itself, streaming when it runs, and up over its back when it sits
-    const n0 = solid.pos.length / 3, K = 12, long = 1.15, sit = pose.tail > 60, root = B(-0.68, 0.52);
+    const n0 = solid.pos.length / 3, K = 12, long = 1.15, sit = pose.curl ?? (pose.tail > 60 ? 1 : 0), root = B(-0.68, 0.52);
     while (flow.length < n0 * 2) flow.push(0, 0);
-    let p = root, a = (sit ? 152 : 200 - pose.tail) * deg;
+    let p = root, a = lerp(200 - pose.tail, 152, sit) * deg;
     const rings: Ring[] = [];
-    for (let i = 0; i < K; i++) { const s = i / (K - 1), r = 0.03 + 0.135 * Math.sin(Math.min(1, s * 1.05) * 3.0) ** 0.7; rings.push({ c: p, w: r * 0.72, h: r, col: mix(REDDISH, SNOW, 0.04 + 0.12 * s) }); a += sit ? (s < 0.62 ? -0.17 : 0.34) : -0.035; p = along(p, [Math.cos(a), Math.sin(a), 0], long / (K - 1)); }
+    for (let i = 0; i < K; i++) { const s = i / (K - 1), r = 0.03 + 0.135 * Math.sin(Math.min(1, s * 1.05) * 3.0) ** 0.7; rings.push({ c: p, w: r * 0.72, h: r, col: mix(REDDISH, SNOW, 0.04 + 0.12 * s) }); a += lerp(-0.035, s < 0.62 ? -0.17 : 0.34, sit); p = along(p, [Math.cos(a), Math.sin(a), 0], long / (K - 1)); }
     loft(solid, rings, Math.max(7, sides - 3), [0, 0.3, 1], own, REDDISH);
     for (let i = n0; i < solid.pos.length / 3; i++) flow.push(clamp(Math.hypot(solid.pos[i * 3] - root[0], solid.pos[i * 3 + 1] - root[1]) - 0.1, 0, 1.2) * 0.5, 0.41);
     for (let i = 0; i < 40; i++) { const k = 1 + Math.floor(R() * (K - 2)), q = rings[k], nx = rings[k + 1].c, w = R() * TAU, d = norm(sub(nx, q.c)), n: V3 = [-d[1] * Math.sin(w), d[0] * Math.sin(w), Math.cos(w)], L = 0.16 + 0.1 * R(); lock((s) => along(q.c, n, q.h * (0.8 + 0.5 * s), d, L * s), 0.03, n, 0.35, tone(mix(REDDISH, SNOW, 0.2 * R()), 0.8 + 0.4 * R())); }
