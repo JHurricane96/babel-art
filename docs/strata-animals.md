@@ -38,7 +38,7 @@ Common, for now: **something every 300 to 500 m** where animals live (at 1x ever
 
 - *small* (one or two animals, 5 to 15 s, near the way): a fox leaps on a mouse, hares box, a heron strikes. Two of three.
 - *middle* (a group, 20 to 60 s): stags lock antlers, elephants bathe, cranes dance. One of four.
-- *great* (many, a minute or more, seen from far): a hunt, a river crossed, a ring against wolves. One or two in each land that has them, never two in a row.
+- *great* (many, a minute or more, seen from far): a hunt, a river crossed, a ring against wolves. One or two in each land that has them, never two in a row. Many together are one too: a herd that gallops, bathes, drinks or files by, two males with both their herds looking on. None is of the kind of the last two.
 
 One number (`BUSY`) turns all of it up or down. Quiet stretches stay: after a great one some 400 m with small ones only.
 
@@ -109,6 +109,8 @@ Bodies are built in families, one maker with measures and coats for each, since 
 | 4 | Heavy ones | rhino, hippo, moose, yak, tapir, warthog, panda | plains, flooded forest, peaks, woods, bamboo |
 | 5 | Of the water | crocodile, otter, beaver, orca, whale, turtle, salmon | rivers, coast, maple lakes |
 | 6 | Small ones in groups | meerkat, marmot, prairie dog, monkeys | dunes, peaks, prairie, jungles |
+
+_29 December: first versions made of all four-legged ones in the table and of vulture, eagle, owl, ostrich, pelican, orca, whale, turtle, salmon (names, sizes, lands: [the models' README](../tools/strata-lab/concept/models/README.md), "Painted animals"). Not yet: a monkey that climbs; the finer work._
 
 Rough and a whole family together first, then fine. **More of them about, too:** herds larger and closer together where the land is open; how many can be near us is measured on the phone and the laptop (below), and what lies beyond is drawn simply.
 

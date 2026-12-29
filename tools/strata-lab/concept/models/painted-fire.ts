@@ -1,14 +1,14 @@
 // The fire land: hot springs that have built their own steps (`springs`), trees the fire has been through (`burnttree`), black glass rock (`glassrock`),
 // a vent with its yellow crust (`firevent`), and the turf houses of those who live by the warmth (`warmhouse`).
 // Each is a maker with measures: what is not given is drawn from the seed, so no two days have the same one.
-import { Mesh, UP, add, along, clamp, dot, hex, lerp, mix, mul, norm, rng, smooth, tone, tube, type V3 } from "./mesh";
+import { Mesh, UP, add, along, clamp, dot, hex, lerp, mix, mul, norm, rng, smooth, sub, tone, tube, type V3 } from "./mesh";
 import { TAU, azel, ramp } from "./painted";
 import { stones } from "./painted-fjord";
 import { built, quad, sheet, stick, timber, yard, type Yard } from "./painted-homes";
 import { chunk, colours, dab, detailOf, h1, mottle, r_ } from "./painted-kit";
 import { block, frame, type Block } from "./painted-rocks";
-import { carve, crate, drift, egg, join, wedge } from "./painted-sculpt";
 import { tufts } from "./painted-wayside";
+import { running, type Sheet } from "../../painted/running";
 import type { Model, Params } from "./types";
 
 const steps = (a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, i) => lerp(a, b, i / n)),
@@ -27,16 +27,16 @@ const SINTER = colours("#b9ab93", "#dccfb8", "#efe6d4"),
 interface Basin { c: V3; a: number; /** Half as far across, and half as far out. */ w: number; q: number; deep: number; k: number; dry: boolean; id: number }
 /** The measures of one: how many steps and how high each, how far round and how far out they go, how much has run dry, lived by or not. */
 export function springPlan(seed: number, P: Params = {}) {
-  const R = rng(Math.floor(seed) * 7919 + 31), n = Math.round(num(P.steps, 5 + Math.floor(R() * 5))), drop = num(P.drop, r_(R, 1.0, 1.75)), H = drop * (n - 0.45), out = num(P.out, r_(R, 1.35, 2.3)), top = r_(R, 2.1, 3.9), half = num(P.round, r_(R, 1.15, 2.7)), side = num(P.side, r_(R, -0.5, 0.5)),
+  const R = rng(Math.floor(seed) * 7919 + 31), n = Math.round(num(P.steps, 5 + Math.floor(R() * 5))), drop = num(P.drop, r_(R, 0.7, 1.2)), H = drop * (n - 0.45), out = num(P.out, r_(R, 1.75, 2.8)), top = r_(R, 2.6, 4.8), half = num(P.round, r_(R, 1.15, 2.7)), side = num(P.side, r_(R, -0.5, 0.5)),
     age = num(P.age, R() ** 1.5 * 0.7), lived = num(P.lived, R() < 0.45 ? 1 : 0) > 0.5, ph = R() * 9, long = r_(R, 1, 1.5), basins: Basin[] = [];
   /** How far out a step goes toward `a`, in shares: long tongues here, short ones there, and close and steep behind. */
-  const far = (a: number) => { const d = Math.abs(Math.atan2(Math.sin(a - side), Math.cos(a - side))), c = 1 + 0.24 * Math.sin(2 * a + ph) + 0.16 * Math.sin(3 * a + ph * 2.3) + 0.09 * Math.sin(7 * a + ph); return lerp(c, 0.42, smooth(half - 0.25, half + 0.5, d)); };
+  const far = (a: number) => { const d = Math.abs(Math.atan2(Math.sin(a - side), Math.cos(a - side))), c = 1 + 0.24 * Math.sin(2 * a + ph) + 0.16 * Math.sin(3 * a + ph * 2.3) + 0.09 * Math.sin(7 * a + ph); return lerp(c, 0.5, smooth(half - 0.25, half + 0.5, d)); };
   const at = (a: number, lev: number): number => (top + out * lev * far(a)) * (1 + 0.1 * (long - 1) * Math.cos(2 * a + ph)), height = (lev: number) => H - drop * lev;
   basins.push({ c: [0, H + 0.22 * drop, 0], a: side, w: top * r_(R, 0.9, 1.15), q: top * r_(R, 0.85, 1.05), deep: 1.7 * drop, k: 0, dry: false, id: 1 });
   for (let k = 1; k < n; k++) {
     let a = side - half + 0.1 * R();
     while (a < side + half) {
-      const r = at(a, k), w = Math.min(0.62 * r, r_(R, 0.85, 2.1) * out), step = (1.5 * w) / r;
+      const r = at(a, k), w = Math.min(0.62 * r, (R() < 0.3 ? r_(R, 1.3, 2.1) : r_(R, 0.6, 1.2)) * out), step = (1.5 * w) / r;
       a += step / 2;
       // (some steps have a gap, where the wall above goes down two at once)
       if (R() < 0.94) basins.push({ c: [Math.cos(a) * (r - 0.1 * out), height(k + r_(R, -0.24, 0.24)), Math.sin(a) * (r - 0.1 * out)], a, w, q: out * Math.max(0.5, far(a)) * r_(R, 0.75, 1.3), deep: drop * (k === n - 1 ? 1.05 : 1.5), k, dry: h1(Math.floor((a + ph) * 1.3) * 7.7 + ph) < age && Math.abs(a - side) > 0.25, id: k * 31 + basins.length });
@@ -48,7 +48,7 @@ export function springPlan(seed: number, P: Params = {}) {
 /** Where steam rises from a `springs`, in its own frame, strongest first. */
 export const springSteam = (seed: number, P: Params = {}): V3[] => { const S = springPlan(seed, P); return S.basins.filter((b, i) => !i || (!b.dry && b.k < 4 && h1(b.id * 3.3) < 0.3)).slice(0, 7).map((b) => add(b.c, [0, 0.1, 0])); };
 /** How far a `springs` reaches from its middle, and how high it is. */
-export const springFoot = (seed: number, P: Params = {}) => { const S = springPlan(seed, P); return { r: Math.max(...S.basins.map((b) => Math.hypot(b.c[0], b.c[2]) + Math.max(b.w, b.q))), h: S.H }; };
+export const springFoot = (seed: number, P: Params = {}) => { const S = springPlan(seed, P); return { r: Math.max(...S.basins.map((b) => Math.hypot(b.c[0], b.c[2]) + Math.max(b.w, b.q))) + 2, h: S.H }; };
 
 const springs: Model = (seed, P) => {
   const Y = yard(seed, P), D = Y.detail, S = springPlan(seed, P), { ph, drop, n } = S;
@@ -61,8 +61,11 @@ const springs: Model = (seed, P) => {
     const run = h1(Math.round(a * 17) * 3.1 + ph), c = ramp(DRY, 0.45 + 0.4 * Math.sin(a * 7 + lev * 2.2 + ph) * Math.sin(a * 3 - lev) + 0.25 * (run - 0.5));
     return tone(mix(c, STAIN[Math.floor(run * 5)], run > 0.66 ? 0.32 : 0.06), mottle(p, 1.3, ph) * lerp(0.86, 1.04, clamp(lev - Math.floor(lev))));
   }, { flat: D < 2 });
-  for (const b of S.basins) basin(Y, b, S);
+  const falls: Sheet[] = []; for (const b of S.basins) basin(Y, b, S, falls);
 
+  // the crust it has laid over the ground round it: thin, pale, lobed at its edge, warm brown where water still creeps over it
+  const E = yard(seed, P), nb = [20, 48, 110][D], shore = (a: number) => S.at(a, n - 0.4), lobes = (a: number) => (3.2 + 0.9 * S.out) * (0.75 + 0.3 * Math.sin(a * 3 + ph * 3) + 0.22 * Math.sin(a * 7 + ph) + 0.14 * Math.sin(a * 13 + ph * 2)) * lerp(1, 0.55, smooth(S.half, S.half + 0.6, Math.abs(Math.atan2(Math.sin(a - S.side), Math.cos(a - S.side)))));
+  sheet(E.m, steps(0, TAU, nb), [-1, 0, 0.3, 0.6, 0.85, 1, 1.12], (a, t) => { const r = t < 0 ? 0.45 * shore(a) : shore(a) + lobes(a) * t; return [Math.cos(a) * r, t > 1 ? -1.2 : 0.3 * (1 - Math.max(0, t)) ** 1.3 + 0.07 + 0.05 * Math.sin(a * 21 + t * 9) * (1 - t), Math.sin(a) * r]; }, () => UP, (p, a, t) => { const wet = smooth(0.35, 0.85, 0.5 + 0.5 * Math.sin(a * 5 + ph * 2 + 0.8 * Math.sin(a * 11)) * Math.cos(a * 2 + ph)) * smooth(1, 0.5, t), c = mix(ramp(SINTER, 0.75 - 0.5 * t), DRY[0], 0.55 * smooth(0.6, 1, t)); return tone(mix(c, STAIN[Math.floor(h1(Math.floor(a * 3) + ph) * 3)], 0.75 * wet), mottle(p, 1.6, ph)); });
   // trees the crust has killed and bleached: they stood here before the water came this way
   const R = rng(Math.floor(seed) * 97 + 5), dead = [2, 3, 5][D] + Math.floor(R() * 3);
   for (let i = 0; i < dead; i++) {
@@ -70,15 +73,15 @@ const springs: Model = (seed, P) => {
     snagged(Y, [Math.cos(a) * r, b.c[1] - 0.5, Math.sin(a) * r], r_(R, 2.2, 5.5), i * 3.1 + ph);
   }
   if (S.lived) bathing(Y, S);
-  return built(Y, [0, 0], 2.5);
+  return [...built(Y, [0, 0], 2.5), ...built(E, [0, 0], 0), ...(falls.length ? [running(falls)] : [])];
 };
 /** One basin: its water, its pale lip, and the wall it has let down itself, fluted, streaked where it runs over. */
-function basin(Y: Yard, b: Basin, S: ReturnType<typeof springPlan>) {
+function basin(Y: Yard, b: Basin, S: ReturnType<typeof springPlan>, falls: Sheet[]) {
   const D = Y.detail, m = Y.m, e = (k: number) => h1(b.id * 2.7 + k * 3.9 + S.ph), size = Math.sqrt(b.w * b.q), N = Math.max([6, 11, 18][D], Math.round((TAU * size) / ([2.4, 1.15, 0.5][D] * Math.max(1, Math.sqrt(S.basins.length / 34))))), O = azel(b.a, 0), T: V3 = [-O[2], 0, O[0]], heat = (0.85 * b.k) / Math.max(1, S.n - 1) + 0.12 * (e(1) - 0.5);
   /** Its outline: bellied outward, with small bays. */
-  const r = (t: number) => 1 + 0.07 * Math.sin(3 * t + 9 * e(2)) + 0.05 * Math.sin(5 * t + 9 * e(3)) + 0.035 * Math.sin(9 * t + 9 * e(4)), P = (t: number, k: number, y: number, more = 0): V3 => along([b.c[0], y, b.c[2]], O, Math.cos(t) * (b.q * r(t) * k + more), T, Math.sin(t) * (b.w * r(t) * k + more)), way = (t: number): V3 => norm(along([0, 0, 0], O, Math.cos(t) / b.q, T, Math.sin(t) / b.w));
-  const lip = Math.min(0.17, 0.07 * size + 0.04), y = b.c[1], wet = b.dry ? 0 : 1, i0 = b.dry ? DRY : SINTER, t = (i: number) => (i / N) * TAU,
-    flute = (i: number) => h1(((i % N) + N) % N * 1.9 + b.id), runs = (i: number) => (wet ? smooth(0.38, 0.8, 0.5 + 0.5 * Math.sin(t(i) * 2 + 7 * e(5))) : 0.12);
+  const r = (t: number) => 1 + 0.07 * Math.sin(3 * t + 9 * e(2)) + 0.055 * Math.sin(5 * t + 9 * e(3)) + 0.045 * Math.abs(Math.sin((4 + Math.round(size)) * 0.5 * t + 9 * e(4))), P = (t: number, k: number, y: number, more = 0): V3 => along([b.c[0], y - 0.07 * Math.cos(t) * b.q * r(t) * k, b.c[2]], O, Math.cos(t) * (b.q * r(t) * k + more), T, Math.sin(t) * (b.w * r(t) * k + more)), way = (t: number): V3 => norm(along([0, 0, 0], O, Math.cos(t) / b.q, T, Math.sin(t) / b.w));
+  const lip = Math.min(0.12, 0.03 * size + 0.035), y = b.c[1], wet = b.dry ? 0 : 1, i0 = b.dry ? DRY : SINTER, t = (i: number) => (i / N) * TAU,
+    flute = (i: number) => h1(((i % N) + N) % N * 1.9 + b.id), runs = (i: number) => (wet ? smooth(0.25, 0.7, 0.5 + 0.5 * Math.sin(t(i) * 2 + 7 * e(5))) : 0.12);
   // the wall: out over its foot at the lip, then hanging in folds
   const prof: [number, number][] = [[[0, 0.02], [0.4, 0.06], [1, 0.5]], [[0, 0.0], [0.1, 0.1], [0.5, 0.1], [1, 0.5]], [[0, 0.0], [0.06, 0.09], [0.2, 0.11], [0.45, 0.08], [0.72, 0.22], [1, 0.55]]][D] as [number, number][];
   const rings = prof.map(([d, o], j) => Array.from({ length: N }, (_, i) => { const f = flute(i), fold = (i % 2 ? 1 : -1) * [0, 0.02, 0.03][D] * smooth(0, 0.3, d) * size + 0.05 * (f - 0.5) * size * d; return P(t(i), 1, y - d * b.deep * (0.92 + 0.16 * f), o * Math.min(1.15, 0.75 * size) + fold); }));
@@ -89,6 +92,12 @@ function basin(Y: Yard, b: Basin, S: ReturnType<typeof springPlan>) {
     }, d0 = prof[j][0], d1 = prof[j + 1][0], up = j ? 0.12 : 0.7, ps = [rings[j][i], rings[j][q], rings[j + 1][q], rings[j + 1][i]], ks = [i, i + 1, i + 1, i], ds = [d0, d0, d1, d1];
     const id = ps.map((p, v) => { const w = way(t(ks[v])), side = (D && ds[v] > 0.02 ? (ks[v] % 2 ? 1 : -1) * 0.0 : 0) + (flute(ks[v] + 1) - flute(ks[v] - 1)) * 0.5, l: V3 = [-w[2], 0, w[0]]; return m.v(p, col(ks[v], ds[v], p), norm(along(w, UP, up * (1 - ds[v]) - 0.05, l, side)), 0, lerp(0.98, 0.55, ds[v])); });
     m.quad(id[0], id[1], id[2], id[3]);
+  }
+  // where it runs over: a thin warm sheet down the wall, to the step below, in one or two places
+  if (wet && D && b.k < S.n - 1) for (let g = 0; g < (b.w > 2 ? 2 : 1); g++) {
+    let best = 0, at = 0; for (let k = -12; k <= 12; k++) { const a = k * 0.1 + (g ? 0.6 : 0) * (e(6) < 0.5 ? 1 : -1), v = smooth(0.25, 0.7, 0.5 + 0.5 * Math.sin(a * 2 + 7 * e(5))) + 0.3 * h1(k + b.id + g * 5) - 0.25 * Math.abs(a); if (v > best) (best = v), (at = a); }
+    const wide = Math.min(b.w * 1.1, 0.6 + b.w * lerp(0.25, 0.75, e(8 + g))), cols = D === 2 ? 4 : 2, rows = D === 2 ? 7 : 3, fold = Math.min(1.15, 0.75 * size), o = (d: number) => { for (let j = 0; j + 1 < prof.length; j++) if (d <= prof[j + 1][0]) return lerp(prof[j][1], prof[j + 1][1], (d - prof[j][0]) / (prof[j + 1][0] - prof[j][0])); return prof[prof.length - 1][1]; };
+    falls.push({ wide, to: [0.5, 0.7, 0], far: (q) => 0.04 + 0.25 * q, p: Array.from({ length: rows + 1 }, (_, j) => Array.from({ length: cols + 1 }, (_, i): V3 => { const d = j ? ((j - 0.5) / (rows - 0.5)) * 0.92 : 0, a = at + ((i / cols - 0.5) * wide * (1 + 0.35 * d)) / b.w + 0.05 * Math.sin(d * 7 + b.id); return P(a, j ? 1 : 0.95, j ? y + 0.03 - d * b.deep * 0.95 : y + lip * 0.5, (j ? o(d) * fold : 0) + 0.09); })) });
   }
   // the lip, wider and higher where it runs least; then what it holds
   const inner = 1 - lip * 1.5 / size, water = (k: number): V3 => { const c = mix(part(SHOAL, heat), part(DEEP, heat), smooth(1, 0.35, k)); return k > 0.93 ? mix(c, STAIN[Math.floor(e(7) * 3)], 0.35 * heat + 0.12) : c; };
@@ -156,20 +165,31 @@ const GLASS = colours("#131217", "#201e27", "#33323d"),
   RUST = colours("#2c1816", "#4b2620"),
   SHEEN = hex("#7f8a9c"),
   FROST = hex("#8b8994");
-/** Black glass that came up with the fire: leaning blocks, their faces struck off in shells; red-brown bands run through some, grey and foamy at the crust. */
+/** Black glass that came up with the fire: leaning blocks with flat breaks, each a shallow shell with a thin bright edge; red-brown bands run through some. */
 // (glass gives the sky back where it looks a certain way: two such ways, painted on, as a painter would)
 const SKY1 = norm([0.5, 0.75, 0.35]), SKY2 = norm([-0.45, 0.5, -0.7]);
 const glassrock: Model = (seed, P) => {
-  const detail = detailOf(P), R = rng(Math.floor(seed) * 3571 + 7), H = num(P.h, r_(R, 1.5, 5)), n = 2 + Math.floor(R() * 4), red = num(P.red, R() ** 1.3), ph = seed * 1.7, m = new Mesh("solid");
-  const lumps = Array.from({ length: n }, (_, i) => { const h = H * (i ? r_(R, 0.3, 0.75) : 0.62), a = i * 2.2 + R(), d = i ? H * r_(R, 0.28, 0.6) : 0, tip = r_(R, -0.45, 0.45), up = norm([Math.sin(tip), 1, r_(R, -0.35, 0.35)]), y = R() * TAU, x0 = azel(y, 0), x = norm(along(x0, up, -dot(x0, up))), z: V3 = [x[1] * up[2] - x[2] * up[1], x[2] * up[0] - x[0] * up[2], x[0] * up[1] - x[1] * up[0]]; return { c: [Math.cos(a) * d, h * 0.62, Math.sin(a) * d] as V3, r: [h * r_(R, 0.34, 0.62), h * r_(R, 0.7, 0.95), h * r_(R, 0.3, 0.55)] as V3, f: [x, up, z] as [V3, V3, V3] }; });
-  // shells struck off: the hollows of great balls, a few large and many small
-  const bites = Array.from({ length: 26 }, (_, i) => { const l = lumps[i % n], u = azel(R() * TAU, r_(R, -0.1, 1.2)), q = H * (i < 14 ? r_(R, 0.35, 0.8) : r_(R, 0.12, 0.3)), e = l.r[0] * Math.abs(dot(u, l.f[0])) + l.r[1] * Math.abs(dot(u, l.f[1])) + l.r[2] * Math.abs(dot(u, l.f[2])); return { c: along(l.c, u, e * r_(R, 0.76, 0.93) + q), q }; });
-  const f = (p: V3) => { let d = 9; for (const l of lumps) d = join(d, crate(p, l.c, l.r, l.f, 0.004 * H), 0.004 * H); for (const b of bites) d = wedge(d, -egg(p, b.c, [b.q, b.q, b.q]), 0.002 * H); return d; };
-  const b = 1.25 * H; carve(m, f, [-b, -0.16 * H, -b], [b, 1.35 * H, b], FIRE_BUDGET.glassrock[detail] * 0.95, { soft: [0.4, 0.6, 0.85][detail], play: 0.02, shut: 0.15 * H, look: (p, q, _t, open, k) => {
-    const flow = Math.sin((p[1] * 1.1 + p[0] * 0.55 + 0.35 * H * drift(mul(p, 1.6 / H), 3)) * (15 / H) + ph), crust = smooth(0.55, 0.95, q[1]) * smooth(-0.1, 0.5, drift(mul(p, 3.4 / H), 6)), c = ramp(GLASS, 0.3 + 0.35 * Math.max(0, q[1]) + 0.06 * (h1(k * 1.7) - 0.5)), a = dot(q, SKY1), b1 = dot(q, SKY2), shine = 0.7 * smooth(0.8, 0.97, a) + 0.45 * smooth(0.84, 0.98, b1) + 0.16 * smooth(0.3, 0.9, a);
-    return mix(mix(mix(c, ramp(RUST, 0.5 + 0.5 * flow), 0.8 * smooth(0.55, 0.85, flow * 0.5 + 0.5 * red)), SHEEN, shine), FROST, 0.45 * crust + 0.08 * (1 - open));
-  } });
-  if (detail) for (let i = 0; i < [0, 9, 26][detail]; i++) { const a = R() * TAU, d = H * r_(R, 0.55, 1.15), s = H * r_(R, 0.02, 0.075); chunk(m, [Math.cos(a) * d, s * 0.3, Math.sin(a) * d], [s * 1.5, s, s], i * 3.3 + ph, h1(i + ph) < red * 0.5 ? RUST[1] : GLASS[2], detail === 1); }
+  const D = detailOf(P), R = rng(Math.floor(seed) * 3571 + 7), H = num(P.h, r_(R, 1.6, 5)), n = 3 + Math.floor(R() * 4), red = num(P.red, R() ** 1.3), ph = seed * 1.7, m = new Mesh("solid"), lean = R() * TAU;
+  for (let i = 0; i < n; i++) {
+    // one block: what is left between a dozen or two of flat breaks, taller than broad, most of them leaning the same way
+    const h = H * (i ? r_(R, 0.28, 0.8) : 0.62), a = i * 2.2 + R(), d = i ? H * r_(R, 0.24, 0.52) : 0, tip = r_(R, 0.05, 0.42), w0 = azel(lean + r_(R, -0.7, 0.7), 0), up = norm([w0[0] * tip, 1, w0[2] * tip]), y = R() * TAU, x0 = azel(y, 0), x = norm(along(x0, up, -dot(x0, up))), z: V3 = [x[1] * up[2] - x[2] * up[1], x[2] * up[0] - x[0] * up[2], x[0] * up[1] - x[1] * up[0]], c: V3 = [Math.cos(a) * d, h * 0.45, Math.sin(a) * d], rx = h * r_(R, 0.3, 0.5), ry = h * r_(R, 0.75, 1), rz = h * r_(R, 0.26, 0.45);
+    const cuts = [5, 9, 15][D], planes: { n: V3; d: number }[] = Array.from({ length: 6 + cuts }, (_, k) => { const u: V3 = k < 6 ? norm([(k === 0 ? 1 : k === 1 ? -1 : 0) + r_(R, -0.22, 0.22), (k === 2 ? 1 : k === 3 ? -1 : 0) + r_(R, -0.22, 0.22), (k === 4 ? 1 : k === 5 ? -1 : 0) + r_(R, -0.22, 0.22)]) : norm([r_(R, -1, 1), r_(R, -0.25, 1), r_(R, -1, 1)]), e = Math.hypot(u[0] * rx, u[1] * ry, u[2] * rz), nn = norm([0, 1, 2].map((q) => x[q] * u[0] + up[q] * u[1] + z[q] * u[2]) as V3); return { n: nn, d: e * (k < 6 ? r_(R, 0.92, 1.05) : r_(R, 0.72, 0.98)) }; });
+    planes.forEach((p, k) => {
+      const s0 = norm(Math.abs(p.n[1]) > 0.9 ? [1, 0, 0] : [p.n[2], 0, -p.n[0]]), s1: V3 = norm(along(s0, p.n, -dot(s0, p.n))), t1: V3 = [p.n[1] * s1[2] - p.n[2] * s1[1], p.n[2] * s1[0] - p.n[0] * s1[2], p.n[0] * s1[1] - p.n[1] * s1[0]], b = 3 * h, o = mul(p.n, p.d);
+      let poly: V3[] = [along(o, s1, -b, t1, -b), along(o, s1, b, t1, -b), along(o, s1, b, t1, b), along(o, s1, -b, t1, b)];
+      planes.forEach((q, e) => { if (e === k || poly.length < 3) return; const out: V3[] = []; poly.forEach((v, g) => { const w = poly[(g + 1) % poly.length], dv = dot(v, q.n) - q.d, dw = dot(w, q.n) - q.d; if (dv <= 0) out.push(v); if (dv * dw < 0) out.push(mix(v, w, dv / (dv - dw))); }); poly = out; });
+      if (poly.length < 3) return; const mid = mul(poly.reduce((q, v) => add(q, v), [0, 0, 0] as V3), 1 / poly.length), wide = Math.max(...poly.map((v) => Math.hypot(v[0] - mid[0], v[1] - mid[1], v[2] - mid[2]))); if (wide < 0.02 * H) return;
+      const id = i * 31 + k, band = Math.sin((mid[1] + 0.6 * mid[0]) * (4 / H) + ph) * 0.5 + 0.5 * red, own = h1(id * 3.7 + ph), hollow = k >= 6 ? r_(R, 0.12, 0.4) : 0.1;
+      // each break is a shallow shell: it gives the sky back in one part of it and is black in another; its edge is thin, and light comes through
+      const col = (v: V3, nn: V3, edge: number): V3 => { const shine = 0.75 * smooth(0.45, 0.95, dot(nn, SKY1)) + 0.5 * smooth(0.5, 0.95, dot(nn, SKY2)) + 0.14 * own, base = mix(ramp(GLASS, 0.1 + 0.55 * own + 0.25 * Math.max(0, nn[1])), ramp(RUST, own), 0.75 * smooth(0.6, 0.85, band)); return tone(mix(mix(base, SHEEN, clamp(shine)), FROST, edge), v[1] + c[1] < 0.2 ? 0.8 : 1); };
+      const put = (v: V3, nn: V3, edge: number) => m.v(add(c, v), col(v, nn, edge), nn, 0, clamp(0.55 + (v[1] + c[1]) / (0.5 * H), 0.55, 1));
+      const bow = (v: V3) => norm(along(p.n, norm(add(sub(mid, v), mul(p.n, 1e-4))), hollow)), N = poly.length;
+      if (!D) { const ids = poly.map((v) => put(v, bow(v), 0.06)); for (let g = 1; g + 1 < N; g++) m.tri(ids[0], ids[g], ids[g + 1]); return; }
+      const rim = Math.min(0.3, (0.028 * H) / wide), inner = poly.map((v) => mix(v, mid, rim)), I = inner.map((v) => put(v, bow(v), 0)), M = put(along(mid, p.n, -0.05 * hollow * wide), p.n, 0);
+      poly.forEach((v, g) => { const g1 = (g + 1) % N, w = poly[g1], e = norm(add(p.n, mul(norm(sub(mix(v, w, 0.5), mid)), 0.8))), l = 0.3 + 0.45 * Math.max(0, dot(e, SKY1)), a0 = put(v, e, l), b0 = put(w, e, l); m.quad(a0, b0, I[g1], I[g]); m.tri(I[g], I[g1], M); });
+    });
+  }
+  if (D) for (let i = 0; i < [0, 9, 26][D]; i++) { const a = R() * TAU, d = H * r_(R, 0.55, 1.15), s = H * r_(R, 0.02, 0.075); chunk(m, [Math.cos(a) * d, s * 0.3, Math.sin(a) * d], [s * 1.5, s, s], i * 3.3 + ph, h1(i + ph) < red * 0.5 ? RUST[1] : GLASS[2], D === 1); }
   return [m.done()];
 };
 
@@ -246,5 +266,5 @@ function lava(Y: Yard, blocks: Block[]) {
   for (let i = at; i < Y.m.col.length; i += 3) { const l = (Y.m.col[i] + Y.m.col[i + 1] + Y.m.col[i + 2]) / 3, c = ramp(LAVA, clamp((l - 0.25) * 2.6)); for (let e = 0; e < 3; e++) Y.m.col[i + e] = c[e]; }
 }
 
-export const FIRE_BUDGET: Record<string, number[]> = { springs: [6200, 19500, 49000], burnttree: [220, 700, 1900], glassrock: [180, 920, 4500], firevent: [240, 860, 3700], warmhouse: [700, 4300, 20000] };
+export const FIRE_BUDGET: Record<string, number[]> = { springs: [8200, 27500, 71000], burnttree: [220, 700, 1900], glassrock: [230, 1500, 2300], firevent: [240, 860, 3700], warmhouse: [700, 4300, 20000] };
 export const FIRE: Record<string, Model> = { springs, burnttree, glassrock, firevent, warmhouse };

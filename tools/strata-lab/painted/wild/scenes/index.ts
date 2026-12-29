@@ -1,5 +1,9 @@
 // All scenes there are, by name.
 import type { Scene } from "../kinds";
 import { hunt } from "./hunt";
+import { birds } from "./birds";
+import { acts } from "./herd";
 import { ring } from "./ring";
-export const SCENES: Record<string, Scene> = { hunt, ring };
+import { rivals } from "./rivals";
+import { waters } from "./water";
+export const SCENES: Record<string, Scene> = { hunt, ring, rivals, wrestle: { ...rivals, name: "wrestle", size: "small", cast: [[["bear", 2, 2]], [["bear-white-cub", 2, 2]], [["panda", 2, 2]], [["marmot", 2, 4]], [["prairie-dog", 2, 5]]] }, ...acts, ...waters, ...birds };
