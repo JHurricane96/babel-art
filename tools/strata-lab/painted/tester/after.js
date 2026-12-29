@@ -5,7 +5,7 @@ const had = R.renderBufferDirect; let side = {}; R.renderBufferDirect = function
 for (const km of o.at) {
   P.walk(false, o.pace); await P.stand(km * 1000); let waited = 0; for (; P.busy() && waited < 9000; waited++) P.step(0), await rest(1); P.settle?.(); P.walk(true, o.pace); out.push(`== ${km} km (${waited} steps till all was there)`);
   for (let k = 0; k < o.n; k += o.by) {
-    const l = [], side0 = {}; let w; for (let q = 0; q < o.by; q++) { await rest(1); end(); side = {}; const a = performance.now(); P.step(1 / 30); const b = performance.now(); P.set({ time: P.time() + 1 / 30 }); P.draw(1 / 30); const c = performance.now(); end(); l.push([performance.now() - a, b - a, c - b, R.info.render.triangles]); for (const s in side) side0[s] = (side0[s] ?? 0) + side[s] / o.by; } w = P.waits?.() ?? {};
+    const l = [], side0 = {}; let w; for (let q = 0; q < o.by; q++) { await rest(1); end(); side = {}; const a = performance.now(); P.onward(1 / 30); const b = performance.now(); P.set({ time: P.time() + 1 / 30 }); P.draw(1 / 30); const c = performance.now(); end(); l.push([performance.now() - a, b - a, c - b, R.info.render.triangles]); for (const s in side) side0[s] = (side0[s] ?? 0) + side[s] / o.by; } w = P.waits?.() ?? {};
     out.push(`${k}\t${mid(l.map((q) => q[0])).toFixed(1)} (mean ${mean(l.map((q) => q[0])).toFixed(1)})\tstep ${mid(l.map((q) => q[1])).toFixed(1)}\tdrawing told ${mid(l.map((q) => q[2])).toFixed(1)}\t${Math.round(mid(l.map((q) => q[3])) / 1000)}k\t${["1024x1024", "2048x3072", "1536x1536", "512x210", "1024x64"].map((s) => `${s}: ${(side0[s] ?? 0).toFixed(1)}`).join(" ")}\t${JSON.stringify(w)}`);
   }
 }
