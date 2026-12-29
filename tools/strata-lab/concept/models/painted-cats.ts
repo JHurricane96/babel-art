@@ -312,7 +312,7 @@ const T = {
     tiger: hex("#935f39"), tigerBack: hex("#7d5031"), white: hex("#cdc4b4"), black: hex("#28211e"),
     leopard: hex("#a88c62"), leopardBack: hex("#957848"), jaguar: hex("#a67f4b"), jaguarBack: hex("#8f6a3b"),
     cheetah: hex("#ae9469"), cheetahBack: hex("#9c8056"), snow: hex("#a5a199"), snowBack: hex("#8f8b84"), snowDark: hex("#4b4744"),
-    puma: hex("#8c705a"), pumaBack: hex("#735a48"), lynx: hex("#8b7a68"), lynxBack: hex("#6f6154"), caracal: hex("#8a5f42"), caracalBack: hex("#77503a"),
+    puma: hex("#b0977a"), pumaBack: hex("#4a3226"), lynx: hex("#8b7a68"), lynxBack: hex("#6f6154"), caracal: hex("#8a5f42"), caracalBack: hex("#77503a"),
   },
   LIONESS: Shape = { tall: 1.02, long: 1.36, deep: 0.42, wide: 1, bone: 1, paw: 1, leg: 1, neck: [0.32, 1], head: [1.12, 0.92], ear: [0.075, 1.1, 0, 0], tail: { long: 0.86, thick: 0.03, tuft: 0.11 } },
   LIONCOAT: Coat = { coat: T.lion, under: T.lionUnder, back: T.lionBack, ear: T.maneDark, tip: T.maneDark },
@@ -373,7 +373,8 @@ export const KINDS: Record<string, [Shape, Coat]> = {
   ],
   puma: [
     { ...LIONESS, tall: 0.7, long: 1.5, deep: 0.4, wide: 0.98, bone: 1.02, paw: 1.12, rump: 0.035, neck: [0.33, 0.96], head: [0.98, 0.76], ear: [0.075, 1, 0.15, 0], tail: { long: 1.12, thick: 0.05 } },
-    { coat: T.puma, under: hex("#b7a693"), back: T.pumaBack, ear: T.black, tip: T.black },
+    // (pale, its back darker by a line: seen on red rock and in its shade, where the brown one was lost; tried in the page, 2026-12-29)
+    { coat: T.puma, under: hex("#dfd4c1"), back: T.pumaBack, ear: T.black, tip: T.black, low: [-0.05, -0.45], ridge: [0.42, 0.66, 0.46] },
   ],
   // the one that is a runner: long thin legs, a deep narrow chest, a waist, a small round head
   cheetah: [
