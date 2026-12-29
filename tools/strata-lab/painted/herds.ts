@@ -13,7 +13,7 @@ import { Gait, Lane, type Over } from "./lane";
 import type { Passer } from "./shots";
 import { snowy } from "./motes";
 import { SIZE } from "./wild/builds";
-import { Thrown } from "./wild/thrown";
+import { Thrown, earthy } from "./wild/thrown";
 import { PLAYED, type Show, Stage, drawn, part } from "./wild/stage";
 import { SCENES } from "./wild/scenes";
 import { Wayfarer } from "./wayfarer";
@@ -971,7 +971,7 @@ export class Herds {
   }
   /** Tell the card (each frame that is drawn). */
   tell(now: number) {
-    this.thrown.tell(this.stage.on.flatMap((o) => o.play.marks?.(now) ?? []), this.g.origin, this.g.height, (x, z) => snowy(BIOMES[this.g.kind(x, z)]));
+    this.thrown.tell(this.stage.on.flatMap((o) => o.play.marks?.(now) ?? []), this.g.origin, this.g.height, (x, z) => snowy(BIOMES[this.g.kind(x, z)]), (x, z) => earthy(BIOMES[this.g.kind(x, z)].earth));
     for (const h of this.all) {
       const come = h.soft ? 1 - Math.min(1, (now - h.since) / 3) : 0,
         go = h.until === undefined ? 0 : Math.min(1, (now - h.until) / 1.5),

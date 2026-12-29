@@ -46,7 +46,7 @@ import { BLADE, Grass, LEAN, PARTS, Wood, SHADE, SHADE1, levelled, sharpen } fro
 import { Looks, type Thing, overDeck, worthOf } from "./looks";
 import { passes } from "./passes";
 import { LAMP, Works } from "./works";
-import { type Led, type Plot, type Road, type Spur, alongOf, clearOf, climbAt, comes, goes, lanes, lead, markOf, metreOf, stretch, whole } from "./road";
+import { type Led, type Plot, type Road, type Spur, alongOf, clearOf, climbAt, comes, goes, lanes, lead, markOf, dayOf, metreOf, stretch, whole } from "./road";
 import { Roofs } from "./roofs";
 import { type Deck, footing, nearing, onStones, roomOn, shoulder, spanned, treads } from "./decks";
 import type { Day } from "./pack";
@@ -2744,6 +2744,8 @@ function tune(o: { once?: boolean; poses?: boolean; byPoint?: boolean; tufts?: b
   road: () => road1,
   /** How far along the road one is so many metres along the way. */
   mark: (s = along) => markOf(stones, s),
+  /** Which metre of the day (`seek`) a metre of its road is. */
+  dayAt: async (m: number) => dayOf(await roads, m),
   renderer,
   wood: () => wood,
   low: () => low,

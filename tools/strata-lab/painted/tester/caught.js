@@ -11,11 +11,11 @@ const g = P.parts.grids, v3 = cam.position.clone();
 const seen = (x, y, z) => { const p = v3.clone().set(x - P.origin().x, y, P.origin().z - z), d = p.distanceTo(cam.position), q = p.clone().project(cam), me = P.where(); if (q.z > 1) return { in: false, u: 9, d }; let clear = true; for (let k = 1; k < 16 && clear; k++) if (g.height(me.x + ((x - me.x) * k) / 16, me.z + ((z - me.z) * k) / 16) > cam.position.y + ((y - cam.position.y) * k) / 16) clear = false; return { in: Math.abs(q.x) < 1 && Math.abs(q.y) < 1 && clear, u: q.x, d }; };
 const tall = (a, m) => (1.35 * a.size) / (2 * Math.tan((cam.fov * Math.PI) / 360) * Math.max(1, m)) * 100;
 for (const [from, pace = 1, secs = 90] of o.at) {
-  let km = from, there = false; P.walk(false, pace);
+  let km = o.road ? (await P.dayAt(from * 1000)) / 1000 : from, there = false; P.walk(false, pace);
   // (metres of the road and of the day's walk are not the same: once there, one sees by how much)
   for (let n = 0; n < (o.road ? 3 : 1); n++) {
     const t0 = performance.now(); there = false; void P.seek(km * 1000); for (let k = 0; performance.now() - t0 < o.wait * 1000; k++) { await rest(5); if (k > 4 && P.ready() && P.aim() === undefined && Math.abs(P.where().day - km * 1000) < 250) { there = true; break; } }
-    const by = from - P.mark() / 1000; if (!there || Math.abs(by) < 0.05) break; if (o.road && n < 2) km += by;
+    const by = from - P.mark() / 1000; if (!there || Math.abs(by) < 0.05) break; if (o.road && n < 2) km += 0.5 * by;
   }
   if (!there) { out.push(`${km} km: NOT there`); continue; }
   // (whoever stands there is made and put there before we set out: the page's clock goes faster here than its workers)
