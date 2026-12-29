@@ -88,26 +88,32 @@ export function pilePlan(seed: number, P: Params = {}) {
   const R = rng(Math.floor(seed) * 5119 + 17), n = Math.round(num(P.n, r_(R, 9, 25))), size = num(P.size, r_(R, 2.9, 5.4)), stretch = num(P.stretch, r_(R, 0.9, 2.1)), top = R(), flat = num(P.flat, top < 0.3 ? 1 : 0) > 0.5, poised = num(P.poised, top > 0.72 ? 1 : 0) > 0.5, green = num(P.green, r_(R, 0.2, 1)), ph = R() * 40, spread = size * 0.72 * Math.sqrt(n / 1.6), yaw = R() * TAU, balls: Ball[] = [], G = 0.5, half = Math.ceil((spread * 2.4 + size * 2) / G), W = half * 2 + 1, H = new Float32Array(W * W).fill(0);
   const under = (b: Ball) => { const T = turnBy(b), e = Math.max(...b.r) * 1.1, q: [number, number, number, number][] = []; for (let x = -e; x <= e; x += G) for (let z = -e; z <= e; z += G) { // the under and the upper side over this spot, by feeling along
         let lo = 9, hi = -9; for (let y = -e; y <= e; y += e / 9) { const p = T.back([x, y, z]), l = Math.hypot(...p) || 1e-3; if (l < reach(b, mul(p, 1 / l))) (lo = Math.min(lo, y - e / 18)), (hi = Math.max(hi, y + e / 18)); } if (hi > lo) q.push([x, z, lo, hi]); } return q; };
+  /** Whether it is held where it lies: what it touches lies on every side of its middle. (Nothing hangs in the air, and nothing leans out over nothing.) */
+  const lies = (q: [number, number, number, number][], x: number, y: number, z: number, r: number, H: Float32Array) => { const on: [number, number][] = []; for (const [e, g, lo] of q) { const I = Math.round((x + e) / G) + half, J = Math.round((z + g) / G) + half; if (I < 0 || J < 0 || I >= W || J >= W) continue; if (y + lo - H[I * W + J] < 0.1 + 0.07 * r) on.push([e, g]); } for (let k = 0; k < 10; k++) { const c = Math.cos(k * TAU / 10), s = Math.sin(k * TAU / 10); if (!on.some(([e, g]) => e * c + g * s > 0.06 * r)) return false; } return true; };
+  const cap = spread * 1.15 + size * 0.7;
   // the whaleback of rock they all lie on
   const back: Ball = { c: [0, 0, 0], r: [spread * r_(R, 1.05, 1.3) * stretch ** 0.5, spread * r_(R, 0.34, 0.6), (spread * r_(R, 0.9, 1.15)) / stretch ** 0.5], yaw, tip: r_(R, 0, 0.12), way: R() * TAU, p: 2.3, id: ph + 0.7, cuts: [{ n: norm([r_(R, -1, 1), 0.3, r_(R, -1, 1)]), d: 0.7 }] };
   back.c[1] = -0.12 * back.r[1]; balls.push(back); for (const [e, g, , hi] of under(back)) { const I = Math.round(e / G) + half, J = Math.round(g / G) + half; if (I >= 0 && J >= 0 && I < W && J < W) H[I * W + J] = Math.max(H[I * W + J], back.c[1] + hi); }
   for (let i = 0; i < n + (flat ? 1 : 0) + (poised ? 1 : 0); i++) {
     const last = i >= n, slab = last && flat && i === n, s = slab ? size * r_(R, 0.7, 0.95) : last ? size * r_(R, 0.4, 0.6) : size * (i < 2 + n * 0.2 ? r_(R, 0.8, 1) : lerp(0.85, 0.26, (i / n) ** 0.7) * r_(R, 0.7, 1.15)),
       b: Ball = { c: [0, 0, 0], r: slab ? [s, s * 0.34, s * 0.8] : [s, s * r_(R, 0.5, 0.86), s * r_(R, 0.68, 1)], yaw: -yaw + Math.floor(R() * 4) * (TAU / 4) + (i > n * 0.55 && !last ? r_(R, -0.7, 0.7) : r_(R, -0.16, 0.16)), tip: slab ? r_(R, 0, 0.07) : r_(R, 0, last ? 0.12 : i > n * 0.55 ? 0.5 : 0.14), way: R() * TAU, p: i > n * 0.55 ? r_(R, 2.6, 4.2) : r_(R, 3.4, 6), id: i + ph, flat: slab, cuts: Array.from({ length: Math.floor(R() * 4) }, () => ({ n: norm([r_(R, -1, 1), slab ? 0 : r_(R, -0.4, 0.8), r_(R, -1, 1)]), d: r_(R, 0.55, 0.85) })) }, q = under(b);
-    let best: { y: number; v: number; c: V3 } | undefined; for (let k = 0; k < (last ? 60 : 26); k++) {
+    let best: { y: number; v: number; c: V3; held: boolean } | undefined; for (let k = 0; k < (last ? 90 : 60) && (k < (last ? 60 : 26) || !best?.held); k++) {
       const a = R() * TAU, d = spread * Math.sqrt(R()) * (last ? 0.5 : i < 2 + n * 0.2 ? 0.75 : i > n * 0.6 ? 1.15 : 0.9), u = Math.cos(a) * d * stretch ** 0.5, w = Math.sin(a) * d / stretch ** 0.5, x = u * Math.cos(yaw) - w * Math.sin(yaw), z = u * Math.sin(yaw) + w * Math.cos(yaw); let y = -9; for (const [e, g, lo] of q) { const I = Math.round((x + e) / G) + half, J = Math.round((z + g) / G) + half; if (I < 0 || J < 0 || I >= W || J >= W) continue; y = Math.max(y, H[I * W + J] - lo); }
       // how much air there would be under it: it lies where it lies snug, and low; what goes on top looks for the highest such place
       let air = 0, cells = 0; for (const [e, g, lo] of q) { const I = Math.round((x + e) / G) + half, J = Math.round((z + g) / G) + half; if (Math.hypot(e, g) > b.r[0] * 0.75 || I < 0 || J < 0 || I >= W || J >= W) continue; (air += Math.min(3, y + lo - H[I * W + J])), cells++; }
       air /= Math.max(1, cells);
       // (and never on top of a pole: how far it falls away round the place)
       let fall = 0; for (let a = 0; a < 12; a++) { const I = clamp(Math.round((x + Math.cos(a * TAU / 12) * b.r[0] * 1.5) / G) + half, 0, W - 1), J = clamp(Math.round((z + Math.sin(a * TAU / 12) * b.r[0] * 1.5) / G) + half, 0, W - 1); fall += Math.max(0, y - H[I * W + J]) / 12; }
-      const v = last ? -0.6 * y + (slab ? 2 : 1.2) * air + (slab ? 1.3 : 0.45) * fall + 0.1 * d : y * 0.7 + 1.1 * air + 0.8 * fall + 0.05 * d; if (!best || v < best.v) best = { y, v, c: [x, y - (last ? 0.1 : y < b.r[1] ? 0.42 : 0.2) * b.r[1], z] };
+      const v = last ? -0.6 * y + (slab ? 2 : 1.2) * air + (slab ? 1.3 : 0.45) * fall + 0.1 * d : y * 0.95 + 0.9 * air + 0.8 * fall + 0.05 * d, sinks = last ? [0.1, 0.25] : y < b.r[1] ? [0.42, 0.6] : [0.2, 0.34, 0.48]; let sink = 0, held = false; for (const g of sinks) { sink = g * b.r[1]; if ((held = lies(q, x, y - sink, z, b.r[0], H))) break; }
+      // (a heap and not a pole: never much higher than it is broad)
+      const over = Math.max(0, y + b.r[1] * 0.8 - cap - (last ? 0.9 * size : 0)), cost = v + 4 * over + 0.8 * sink; if (over > size) held = false; if (!best || (held && !best.held) || (held === best.held && cost < best.v)) best = { y, v: cost, c: [x, y - sink, z], held };
     }
-    b.c = best!.c; balls.push(b);
+    if (!best!.held) continue;
+    b.c = best!.c; balls.push(b); const H0 = H.slice();
     const settle = (b: Ball) => { for (const [e, g, , hi] of q) { const I = Math.round((b.c[0] + e) / G) + half, J = Math.round((b.c[2] + g) / G) + half; if (I >= 0 && J >= 0 && I < W && J < W) H[I * W + J] = Math.max(H[I * W + J], b.c[1] + hi); } };
     settle(b);
     // the frost has split some: two halves, face to face, a hand or a man's breadth apart
-    if (!last && s > size * 0.45 && R() < 0.4) { const g = norm([r_(R, -1, 1), r_(R, -0.15, 0.15), r_(R, -1, 1)]), d = r_(R, 0.25, 0.5), t: Ball = { ...b, id: b.id + 0.31, r: [b.r[0] * r_(R, 0.8, 1), b.r[1] * r_(R, 0.7, 1), b.r[2] * r_(R, 0.8, 1)], cuts: [...b.cuts.slice(0, 1), { n: mul(g, -1), d: 0.35 }] }, o = turnBy(b).out(g); b.cuts.push({ n: g, d }); t.c = along(b.c, [o[0], 0, o[2]], d * b.r[0] + 0.35 * t.r[0] + r_(R, 0.1, 0.5)); t.c[1] -= r_(R, 0, 0.25) * b.r[1]; balls.push(t); const q2 = under(t); for (const [e, g2, , hi] of q2) { const I = Math.round((t.c[0] + e) / G) + half, J = Math.round((t.c[2] + g2) / G) + half; if (I >= 0 && J >= 0 && I < W && J < W) H[I * W + J] = Math.max(H[I * W + J], t.c[1] + hi); } }
+    if (!last && s > size * 0.45 && R() < 0.4) { const g = norm([r_(R, -1, 1), r_(R, -0.15, 0.15), r_(R, -1, 1)]), d = r_(R, 0.25, 0.5), t: Ball = { ...b, id: b.id + 0.31, r: [b.r[0] * r_(R, 0.8, 1), b.r[1] * r_(R, 0.7, 1), b.r[2] * r_(R, 0.8, 1)], cuts: [...b.cuts.slice(0, 1), { n: mul(g, -1), d: 0.35 }] }, o = turnBy(b).out(g); b.cuts.push({ n: g, d }); t.c = along(b.c, [o[0], 0, o[2]], d * b.r[0] + 0.35 * t.r[0] + r_(R, 0.1, 0.5)); t.c[1] -= r_(R, 0, 0.25) * b.r[1]; const q2 = under(t); { let y = -9; for (const [e, g2, lo] of q2) { const I = Math.round((t.c[0] + e) / G) + half, J = Math.round((t.c[2] + g2) / G) + half; if (I >= 0 && J >= 0 && I < W && J < W) y = Math.max(y, H0[I * W + J] - lo); } t.c[1] = Math.min(t.c[1], y - 0.15 * t.r[1]); if (!lies(q2, t.c[0], t.c[1], t.c[2], t.r[0], H0)) continue; } balls.push(t); for (const [e, g2, , hi] of q2) { const I = Math.round((t.c[0] + e) / G) + half, J = Math.round((t.c[2] + g2) / G) + half; if (I >= 0 && J >= 0 && I < W && J < W) H[I * W + J] = Math.max(H[I * W + J], t.c[1] + hi); } }
   }
   const h = (x: number, z: number) => H[clamp(Math.round(x / G) + half, 0, W - 1) * W + clamp(Math.round(z / G) + half, 0, W - 1)];
   return { balls, green, ph, size, spread, h, high: Math.max(...H), r: Math.max(...balls.map((b) => Math.hypot(b.c[0], b.c[2]) + b.r[0])) };
@@ -136,13 +142,13 @@ const boulderpile: Model = (seed, P) => {
     }
   });
   // grass out of the cracks and round its foot
-  const ps: V3[] = []; for (let i = 0, k = 0; i < [14, 60, 190][D] * (0.4 + green) && k < 900; k++) { const a = h1(k * 1.31 + ph) * TAU, d = S.r * (0.15 + 1.0 * h1(k * 2.77 + ph)), x = Math.cos(a) * d, z = Math.sin(a) * d, y = Math.max(0, S.h(x, z)); if (y > 0.4 && near([x, y, z], -1) > -0.05 && y > S.high * 0.5) continue; const lo = Math.min(...[0, 1, 2, 3].map((e) => Math.max(0, S.h(x + Math.cos(e * 1.57) * 0.8, z + Math.sin(e * 1.57) * 0.8)))); if (y - lo > 0.5) continue; ps.push([x, lo - 0.05, z]), i++; }
-  tufts(Y, ps, 0.75);
+  const ps: V3[] = []; for (let i = 0, k = 0; i < [14, 60, 190][D] * (0.4 + green) && k < 900; k++) { const a = h1(k * 1.31 + ph) * TAU, d = S.r * (0.15 + 1.0 * h1(k * 2.77 + ph)), x = Math.cos(a) * d, z = Math.sin(a) * d, y = Math.max(0, S.h(x, z)); if (y > 0.4 && near([x, y, z], -1) > -0.05 && y > S.high * 0.5) continue; const lo = Math.min(...[0, 1, 2, 3].map((e) => Math.max(0, S.h(x + Math.cos(e * 1.57) * 0.8, z + Math.sin(e * 1.57) * 0.8)))); if (y - lo > 0.5 || (lo > 0.25 && Math.abs(near([x, lo, z], -1)) > 0.18)) continue; ps.push([x, lo - 0.05, z]), i++; }
+  tufts(Y, ps, 0.75, [hex("#8a7434"), hex("#c4a553"), hex("#dcc67c")]);
   return built(Y, [0, 0], 1.5);
 };
 
 /** Triangles, far, middle and near. */
 export const RED_BUDGET: Record<string, number[]> = { rockbridge: [2700, 11000, 34000] };
-export const PLAIN_BUDGET: Record<string, number[]> = { boulderpile: [1950, 6200, 24800] };
+export const PLAIN_BUDGET: Record<string, number[]> = { boulderpile: [1950, 6200, 26200] };
 export const RED_THINGS: Record<string, Model> = { rockbridge };
 export const PLAIN_THINGS: Record<string, Model> = { boulderpile };

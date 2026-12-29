@@ -10,14 +10,14 @@ import type { Model } from "./types";
 
 const steps = (a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, i) => lerp(a, b, i / n));
 /** Grass that has grown up about a foot, where nobody mows. */
-export function tufts(Y: Yard, ps: V3[], h: number) {
+export function tufts(Y: Yard, ps: V3[], h: number, /** Its colour at the foot, and two at the tips. */ cs: V3[] = [hex("#4c5632"), hex("#7f8250"), hex("#a39a68")]) {
   const n = [0, 5, 14][Y.detail];
   ps.forEach((p, j) => {
     for (let i = 0; i < n; i++) {
       const e = (k: number) => h1(i * 1.7 + j * 5.3 + k * 2.9 + Y.ph),
         a = e(1) * TAU,
         b = along(p, azel(a, 0), 0.14 * e(2));
-      dab(Y.leaf, b, along(b, norm(along(UP, azel(a, 0), 0.5)), h * (0.6 + 0.7 * e(3))), azel(a + 1.57, 0), h * (Y.detail === 2 ? 0.16 : 0.34), norm(along(UP, azel(a, 0), 0.3)), hex("#4c5632"), mix(hex("#7f8250"), hex("#a39a68"), e(4)), 0, 0.6);
+      dab(Y.leaf, b, along(b, norm(along(UP, azel(a, 0), 0.5)), h * (0.6 + 0.7 * e(3))), azel(a + 1.57, 0), h * (Y.detail === 2 ? 0.16 : 0.34), norm(along(UP, azel(a, 0), 0.3)), cs[0], mix(cs[1], cs[2], e(4)), 0, 0.6);
     }
   });
 }
