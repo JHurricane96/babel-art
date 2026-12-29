@@ -38,6 +38,10 @@ interface Coat {
   ear: V3;
   tip: V3;
   nose?: V3;
+  /** How low round its body the pale of its belly begins and is whole (-1 right under). */
+  low?: [number, number];
+  /** From where to where round it the dark of its back comes in (0.45, 1), and how much of it there is (0.7). */
+  ridge?: [number, number, number];
   /** Its markings, laid on the skin as dabs of paint; `S` its height, `b` the body they are for. */
   marks?: (b: Build, S: number) => Build["dabs"];
   /** Rings round the tail: how far apart (shares of its height), and how dark. */
@@ -50,7 +54,7 @@ interface Coat {
 const MARKED: Build["round"] = [[60, 14, -28, -70], [72, 42, 12, -16, -44, -76], [82, 63, 44, 26, 8, -10, -28, -47, -66, -83]],
   ROUND: Build["round"] = [[60, 14, -28, -70], [72, 42, 12, -16, -44, -76], [80, 56, 34, 12, -10, -32, -56, -80]];
 
-function cat(s: Shape, c: Coat): Build {
+export function cat(s: Shape, c: Coat): Build {
   const S = s.tall,
     L = s.long * S,
     u = (v: number) => v * S,
@@ -109,16 +113,16 @@ function cat(s: Shape, c: Coat): Build {
     maned: !!c.ruff,
     coat: c.coat,
     under: c.under,
-    pale: [-0.3, -0.8],
+    pale: c.low ?? [-0.3, -0.8],
     fine: [1, 2, c.marks ? 4 : 3],
     round: c.marks ? MARKED : ROUND,
     trunk,
     shag: c.shag ? () => u(c.shag!) : undefined,
-    mark: (_x, up, own) => mix(own, c.back, 0.7 * smooth(0.45, 1, up)),
-    nape: (t, up, own) => (c.ruff ? tone(mix(T.mane, T.maneDark, smooth(0.95, 0.35, t)), 0.92 + 0.1 * Math.sin(t * 19 + up * 7)) : mix(own, c.back, 0.6 * smooth(0.45, 1, up) * smooth(1.2, 0.8, t))),
+    mark: (_x, up, own) => mix(own, c.back, (c.ridge?.[2] ?? 0.7) * smooth(c.ridge?.[0] ?? 0.45, c.ridge?.[1] ?? 1, up)),
+    nape: (t, up, own) => (c.ruff ? tone(mix(T.mane, T.maneDark, smooth(0.95, 0.35, t)), 0.92 + 0.1 * Math.sin(t * 19 + up * 7)) : mix(own, c.back, (c.ridge?.[2] ?? 0.6) * smooth(c.ridge?.[0] ?? 0.45, c.ridge?.[1] ?? 1, up) * smooth(1.2, 0.8, t))),
     // pale cheeks and chin, the forehead as its back
     face: (f, up, own) => {
-      const o = mix(mix(own, c.under, 0.85 * smooth(-0.15, -0.6, up) * smooth(h(0.0), h(0.1), f)), c.back, 0.45 * smooth(0.3, 0.9, up) * smooth(h(0.2), h(0.08), f));
+      const o = mix(mix(own, c.under, 0.85 * smooth(-0.15, -0.6, up) * smooth(h(0.0), h(0.1), f)), c.back, (c.ridge ? 0.8 * c.ridge[2] : 0.45) * smooth(0.3, 0.9, up) * smooth(h(0.2), h(0.08), f));
       // the nose: dark, on the upper half of the muzzle's end
       return mix(o, nose, smooth(h(lerp(0.1, 0.24, mz)), h(lerp(0.1, 0.256, mz)), f) * smooth(0.45, 0.8, up));
     },
@@ -192,7 +196,7 @@ function longTail(k: Kit, at: [number, number], long: number, thick: number, c: 
   }
   k.rod(pts, pts.map((_, i) => r(i / n)), (i) => {
     const t = i / n,
-      own = mix(mix(c.coat, c.back, 0.35), c.tip, smooth(0.84, 0.93, t));
+      own = mix(mix(c.coat, c.back, c.ridge?.[2] ?? 0.35), c.tip, smooth(0.84, 0.93, t));
     return c.rings && t < 0.86 ? mix(own, c.tip, c.rings[1] * smooth(-0.1, 0.5, Math.sin((t * long * 2 * Math.PI) / (c.rings[0] * S)))) : own;
   }, long * 0.35, [5, 6, 8][k.detail]);
   if (tuft)
@@ -308,7 +312,7 @@ const T = {
     tiger: hex("#935f39"), tigerBack: hex("#7d5031"), white: hex("#cdc4b4"), black: hex("#28211e"),
     leopard: hex("#a88c62"), leopardBack: hex("#957848"), jaguar: hex("#a67f4b"), jaguarBack: hex("#8f6a3b"),
     cheetah: hex("#ae9469"), cheetahBack: hex("#9c8056"), snow: hex("#a5a199"), snowBack: hex("#8f8b84"), snowDark: hex("#4b4744"),
-    puma: hex("#8c705a"), pumaBack: hex("#735a48"), lynx: hex("#8b7a68"), lynxBack: hex("#6f6154"), caracal: hex("#8a5f42"), caracalBack: hex("#77503a"),
+    puma: hex("#b0977a"), pumaBack: hex("#4a3226"), lynx: hex("#8b7a68"), lynxBack: hex("#6f6154"), caracal: hex("#8a5f42"), caracalBack: hex("#77503a"),
   },
   LIONESS: Shape = { tall: 1.02, long: 1.36, deep: 0.42, wide: 1, bone: 1, paw: 1, leg: 1, neck: [0.32, 1], head: [1.12, 0.92], ear: [0.075, 1.1, 0, 0], tail: { long: 0.86, thick: 0.03, tuft: 0.11 } },
   LIONCOAT: Coat = { coat: T.lion, under: T.lionUnder, back: T.lionBack, ear: T.maneDark, tip: T.maneDark },
@@ -341,7 +345,7 @@ const T = {
     // under its chest, and at its elbows
     each([4, 10, 22][k.detail], (t, i) => k.lock(k.on(u(lerp(0.2, 0.62, t)), -0.88, i % 2 ? 1 : -1, -0.01), [-0.35, -1, (i % 2 ? 1 : -1) * 0.15], u(0.14 + 0.05 * k.R()), u([0.07, 0.048, 0.034][k.detail]), tone(T.maneDark, 0.9 + 0.4 * k.R()), u(0.08)));
   };
-const KINDS: Record<string, [Shape, Coat]> = {
+export const KINDS: Record<string, [Shape, Coat]> = {
   // a fifth heavier than she is, high and deep in front
   lion: [{ ...LIONESS, tall: 1.18, deep: 0.45, wide: 1.1, bone: 1.1, paw: 1.08, neck: [0.32, 1.24], head: [1.18, 0.98], carry: { walk: [6, -14], look: [34, -12] } }, { ...LIONCOAT, ruff, more: mane }],
   lioness: [LIONESS, LIONCOAT],
@@ -369,7 +373,8 @@ const KINDS: Record<string, [Shape, Coat]> = {
   ],
   puma: [
     { ...LIONESS, tall: 0.7, long: 1.5, deep: 0.4, wide: 0.98, bone: 1.02, paw: 1.12, rump: 0.035, neck: [0.33, 0.96], head: [0.98, 0.76], ear: [0.075, 1, 0.15, 0], tail: { long: 1.12, thick: 0.05 } },
-    { coat: T.puma, under: hex("#b7a693"), back: T.pumaBack, ear: T.black, tip: T.black },
+    // (pale, its back darker by a line: seen on red rock and in its shade, where the brown one was lost; tried in the page, 2026-12-29)
+    { coat: T.puma, under: hex("#dfd4c1"), back: T.pumaBack, ear: T.black, tip: T.black, low: [-0.05, -0.45], ridge: [0.42, 0.66, 0.46] },
   ],
   // the one that is a runner: long thin legs, a deep narrow chest, a waist, a small round head
   cheetah: [

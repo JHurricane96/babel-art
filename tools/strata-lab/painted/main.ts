@@ -1294,7 +1294,7 @@ function meet(want: number) {
   shot.up = escort.up;
   const x1 = x + shot.x, z1 = z + shot.z,
     // (as `pose` will have it)
-    y = Math.max(trodden(under(), x, z) + eye.up + shot.up, grids.height(x1, z1) + 1.9), { yaw, pitch } = holding(x1, y, z1, want, -0.03, 0.28, Math.atan2(onWay(along + 12)[0] - x, onWay(along + 12)[1] - z));
+    y = Math.max(trodden(under(), x, z) + eye.up + shot.up, grids.height(x1, z1) + 1.9), { yaw, pitch } = holding(x1, y, z1, want, -0.03, /* (and in a narrow picture nearer to them: one or two of the three were cut off in the first picture after every jump, on a phone held upright; the tester, 2026-12-29) */ half() < 0.45 ? Math.max(0.12, 0.72 * half()) * 0.55 : 0.28, Math.atan2(onWay(along + 12)[0] - x, onWay(along + 12)[1] - z));
   (eye.x += shot.x), (eye.z += shot.z);
   Object.assign(eye, { yaw, pitch });
   Object.assign(gaze, { yaw, pitch });
