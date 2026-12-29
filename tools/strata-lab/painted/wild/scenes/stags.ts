@@ -34,7 +34,7 @@ function away(p: Planned, g: Place, x: number, z: number, others: { x: number; z
   return best;
 }
 export const stags: Scene = {
-  name: "stags",
+  name: "stags", clips: true,
   size: "middle",
   cast: [[["stag", 2, 2], ["hind", 0, 7]]],
   room: 20,

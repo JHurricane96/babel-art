@@ -48,8 +48,8 @@ function dissolving<M extends THREE.Material>(m: M): M {
   };
   return m;
 }
-/** Of how many bones a skeleton is at most; and what the bands without any have in the place of their picture. */
-const JOINTS = 17, /** A cloak's net is at most so many rows (motion/cloth.ts). (It was 17, and the longer cloaks have 18 and 20: their hems were drawn at the neck, a sheet of cloth over the hood. The owner saw it, 2026-12-26: "the cape clipping through at the neck".) */ ROWS = 24, NONE = new THREE.DataTexture(new Float32Array(4), 1, 1, THREE.RGBAFormat, THREE.FloatType); NONE.needsUpdate = true;
+/** Of how many bones one of the three is, and an animal of the scenes (wild/rig.ts; three rows of its own for each of a band); and what the bands without any have in the place of their picture. */
+const JOINTS = 17, WILD = 30, /** A cloak's net is at most so many rows (motion/cloth.ts). (It was 17, and the longer cloaks have 18 and 20: their hems were drawn at the neck, a sheet of cloth over the hood. The owner saw it, 2026-12-26: "the cape clipping through at the neck".) */ ROWS = 24, NONE = new THREE.DataTexture(new Float32Array(4), 1, 1, THREE.RGBAFormat, THREE.FloatType); NONE.needsUpdate = true;
 export class Band implements Figure {
   g = new THREE.InstancedBufferGeometry();
   mesh: THREE.Mesh;
@@ -94,9 +94,9 @@ export class Band implements Figure {
           vec3 o = cross(V, U); float l = length(o); m = l > 1e-9 ? o * (side / l) : vec3(-side, 0.0, 0.0); v += 0.003 * m; }
         // (somebody on a skeleton: motion/skin.ts. The bones at a moment lie between where they are now, one step ago and two)
         void hung(float t, out vec3 v, out vec3 m){ t = clamp(t, -0.5, 2.6); /* (after a long pause between two pictures "was" lies far back, and the body grew to the size of the land) */ vec3 p = key(poseP, 0), q = key(poseN, 0) * 2.0 - 1.0, at = vec3(0.5 * (1.0 - t) * (2.0 - t), t * (2.0 - t), 0.5 * t * (t - 1.0)); ivec4 b = ivec4(raw(poseN, 1) * 255.0 + 0.5); vec4 much = raw(poseN, 2); if (b.x == 255) { clothed(floor(much.xy * 255.0 + 0.5) / float(b.y), b.z == 1 ? -1.0 : 1.0, at, v, m); return; } much /= dot(much, vec4(1.0)); vec4 X = vec4(0.0), Y = X, Z = X;
-          for (int j = 0; j < 4; j++) { if (much[j] <= 0.0) continue; for (int k = 0; k < 3; k++) { float w = much[j] * at[k]; int c = b[j] * 3; X += w * texelFetch(bones, ivec2(c, k), 0); Y += w * texelFetch(bones, ivec2(c + 1, k), 0); Z += w * texelFetch(bones, ivec2(c + 2, k), 0); } }
+          for (int j = 0; j < 4; j++) { if (much[j] <= 0.0) continue; for (int k = 0; k < 3; k++) { float w = much[j] * at[k]; ivec2 c = ivec2(b[j] * 3, boned == 2 ? 3 * gl_InstanceID + k : k); X += w * texelFetch(bones, c, 0); Y += w * texelFetch(bones, c + ivec2(1, 0), 0); Z += w * texelFetch(bones, c + ivec2(2, 0), 0); } }
           v = vec3(dot(X, vec4(p, 1.0)), dot(Y, vec4(p, 1.0)), dot(Z, vec4(p, 1.0))); m = normalize(vec3(dot(X.xyz, q), dot(Y.xyz, q), dot(Z.xyz, q))); }
-        void body(float t, out vec3 v, out vec3 m){ if (boned == 1) { hung(t, v, m); return; } float T = windT - t * ${APART.toFixed(3)}; clipAt(int(mine.z + 0.5), phaseAt(t), v, m); vec2 b = mix(second.xz, second.yw, 0.5 * t); if (b.y > 0.0) { vec3 v2, m2; clipAt(int(mine.w + 0.5), b.x, v2, m2); v = mix(v, v2, min(b.y, 1.0)); m = mix(m, m2, min(b.y, 1.0)); }
+        void body(float t, out vec3 v, out vec3 m){ if (boned > 0) hung(t, v, m); if (boned == 1) return; float T = windT - t * ${APART.toFixed(3)}; if (boned == 0) clipAt(int(mine.z + 0.5), phaseAt(t), v, m); vec2 b = mix(second.xz, second.yw, 0.5 * t); if (boned == 0 && b.y > 0.0) { vec3 v2, m2; clipAt(int(mine.w + 0.5), b.x, v2, m2); v = mix(v, v2, min(b.y, 1.0)); m = mix(m, m2, min(b.y, 1.0)); }
           m = normalize(m); float s = flow.x, d = flow.y * 6.2832, e = mine.x * 40.0, wild = 0.35 + 0.65 * clamp(length(s0.xyz - s2.xyz) / 0.5, 0.0, 1.0);
           v += wild * s * vec3(0.04 * sin(T * 12.0 - s * 5.0 + d), 0.13 * sin(T * 10.5 - s * 5.0 + d * 0.3 + e) + 0.05 * sin(T * 19.0 - s * 9.0 + d * 2.0), 0.17 * sin(T * 8.5 - s * 4.5 + d * 0.4 + e) + 0.06 * sin(T * 17.0 - s * 9.0 + d * 3.0));
           v.x -= smear * s * s * 0.16 * wild * (0.3 + 1.2 * fract(flow.y * 37.0)); }
@@ -144,6 +144,13 @@ export class Band implements Figure {
   }
   private upright = false;
   private frame?: THREE.DataTexture;
+  /** The bones of all of them, for so many: three rows for each. */
+  private rows?: THREE.DataTexture;
+  private herd(n: number) {
+    if (this.rows?.image.height !== 3 * n) this.rows?.dispose(), (this.rows = new THREE.DataTexture(new Float32Array(WILD * 3 * 3 * n * 4), WILD * 3, 3 * n, THREE.RGBAFormat, THREE.FloatType));
+    this.rows.needsUpdate = true;
+    return (this.u.bones.value = this.rows), this.rows;
+  }
   take(c: Cast) {
     this.cast = c;
     this.upright = c.upright;
@@ -154,10 +161,11 @@ export class Band implements Figure {
     this.g.setIndex(new THREE.BufferAttribute(o.idx, 1));
     (this.u.poseP.value = c.tex[0]), (this.u.poseN.value = c.tex[1]);
     this.u.points.value = o.n;
-    this.u.boned.value = o.boned ? 1 : 0;
-    if (o.boned && !this.frame) this.frame = new THREE.DataTexture(new Float32Array(JOINTS * 3 * (3 + 3 * ROWS) * 4), JOINTS * 3, 3 + 3 * ROWS, THREE.RGBAFormat, THREE.FloatType);
+    const wild = !!o.boned && o.kind.endsWith("+");
+    this.u.boned.value = wild ? 2 : o.boned ? 1 : 0;
+    if (o.boned && !wild && !this.frame) this.frame = new THREE.DataTexture(new Float32Array(JOINTS * 3 * (3 + 3 * ROWS) * 4), JOINTS * 3, 3 + 3 * ROWS, THREE.RGBAFormat, THREE.FloatType);
     if (o.cloak) { if (o.cloak.rows > ROWS || o.cloak.cols > JOINTS * 3) throw new Error(`a cloak of ${o.cloak.cols} by ${o.cloak.rows} points: there is room for ${JOINTS * 3} by ${ROWS}`); this.u.net.value.set(o.cloak.cols, o.cloak.rows); }
-    this.u.bones.value = o.boned ? this.frame! : NONE;
+    this.u.bones.value = o.boned && !wild ? this.frame! : NONE;
     this.large = 0;
     for (let i = 0; i < o.pos.length; i += 3) this.large = Math.max(this.large, 1.25 * Math.hypot(o.pos[i], o.pos[i + 1], o.pos[i + 2]));
     this.u.form.value.copy(c.form);
@@ -216,7 +224,8 @@ export class Band implements Figure {
       const flat = a.bones ? () => 0 : height;
       this.stand(a, o.size, flat, this.qa);
       this.stand(e, o.size, flat, this.qe);
-      if (a.bones && this.frame) { [a, b, e].forEach((s, j) => { const F = this.frame!.image.data as unknown as Float32Array, n = this.cast?.of.cloak; F.set(s.bones!, j * JOINTS * 12); if (n && s.cloth) for (let r = 0, q = 0; r < n.rows; r++) for (let c = 0, k = ((3 + j * ROWS + r) * JOINTS * 3) * 4; c < n.cols; c++, k += 4) (F[k] = s.cloth[q++]), (F[k + 1] = s.cloth[q++]), (F[k + 2] = s.cloth[q++]); }); this.frame.needsUpdate = true; }
+      if (a.bones && this.u.boned.value === 2) for (const [j, s] of [a, b, e].entries()) (this.herd(n).image.data as unknown as Float32Array).set(s.bones!, (k * 3 + j) * WILD * 12);
+      else if (a.bones && this.frame) { [a, b, e].forEach((s, j) => { const F = this.frame!.image.data as unknown as Float32Array, n = this.cast?.of.cloak; F.set(s.bones!, j * JOINTS * 12); if (n && s.cloth) for (let r = 0, q = 0; r < n.rows; r++) for (let c = 0, k = ((3 + j * ROWS + r) * JOINTS * 3) * 4; c < n.cols; c++, k += 4) (F[k] = s.cloth[q++]), (F[k + 1] = s.cloth[q++]), (F[k + 2] = s.cloth[q++]); }); this.frame.needsUpdate = true; }
       const same = this.qa.reduce((s, v, j) => s + v * this.qe[j], 0) < 0 ? -1 : 1;
       for (const [to, s] of [[arr.s0, a], [arr.s1, b], [arr.s2, e]] as const) (to[k * 4] = s.x - origin.x), (to[k * 4 + 1] = s.y ?? height(s.x, s.z)), (to[k * 4 + 2] = origin.z - s.z), (to[k * 4 + 3] = of(s, a.clip) - w1);
       for (let j = 0; j < 4; j++) (arr.q0[k * 4 + j] = this.qa[j]), (arr.q2[k * 4 + j] = this.qe[j] * same);

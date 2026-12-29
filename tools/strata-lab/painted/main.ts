@@ -213,7 +213,7 @@ if (poses) for (const b of herds.bands) b.single(true);
 if (lite) land.tell.px = Number(Q.get("px")) || 2;
 light.storm = squall;
 SKY.stormView.value = squall.view;
-scene.add(struck.mesh, squall.group, light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, kites.group, ...life.meshes, ...herds.bands.flatMap((b) => [b.mesh, b.mirror]), works.group, motes.mesh, sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
+scene.add(struck.mesh, herds.thrown.mesh, squall.group, light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, kites.group, ...life.meshes, ...herds.bands.flatMap((b) => [b.mesh, b.mirror]), works.group, motes.mesh, sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
 
 let origin = { x: 0, z: 0 },
   places: Spot[] = [],

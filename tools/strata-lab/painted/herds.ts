@@ -11,7 +11,8 @@ import { PEOPLE, type Poses } from "./poses";
 import { DEEP, lies, stands } from "./shallows";
 import { Gait, Lane, type Over } from "./lane";
 import type { Passer } from "./shots";
-import { type Show, Stage, part } from "./wild/stage";
+import { Thrown } from "./wild/thrown";
+import { type Show, Stage, drawn, part } from "./wild/stage";
 import { SCENES } from "./wild/scenes";
 import { Wayfarer } from "./wayfarer";
 
@@ -286,6 +287,8 @@ export class Herds {
   constructor(private g: Ground, private get: (kind: string) => Promise<Poses>, private upload: (t: THREE.Texture) => void) {
     for (const b of this.bands) (b.filmy = g.filmy), (b.pool = g.pool);
   }
+  /** What they throw up in it: snow, dust, water. */
+  thrown = new Thrown();
   /** What is played beside the way: who takes part is one of `all`, a stand for each kind. */
   stage: Stage = new Stage(SCENES, {
     place: {
@@ -303,7 +306,7 @@ export class Herds {
     lives: (kind, x, z) => groupsOf(this.g.film(x, z) ? this.g.here() : this.g.kind(x, z)).some((g) => g.some(([k]) => k === kind)),
     bring: (o, soft) => {
       for (const kind of new Set(o.play.animals.map((a) => a.kind))) {
-        const cast = this.want(kind), band = this.free1(), herd = part(o, kind);
+        const cast = this.want(drawn(o.scene, kind)), band = this.free1(), herd = part(o, kind);
         if (!cast || !band) continue;
         band.take(cast);
         this.all.push({ site: -5, s: this.way?.of?.(o.p.s) ?? o.p.s, herd, band, kind, who: herd.animals.map((_, i) => hash2(o.p.seed + kind.length, i, 919)), since: o.since, next: Infinity, soft: soft && this.met1, show: o });
@@ -988,6 +991,7 @@ export class Herds {
   }
   /** Tell the card (each frame that is drawn). */
   tell(now: number) {
+    this.thrown.tell(this.stage.on.flatMap((o) => o.play.marks?.(now) ?? []), this.g.origin, this.g.height);
     for (const h of this.all) {
       const come = h.soft ? 1 - Math.min(1, (now - h.since) / 3) : 0,
         go = h.until === undefined ? 0 : Math.min(1, (now - h.until) / 1.5),

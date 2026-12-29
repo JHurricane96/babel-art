@@ -88,7 +88,7 @@ export class Stage {
       if (!scene || (this.had.get(p) ?? -1e9) > w.now - 1.5 || s < w.along - 40) continue;
       if (s > w.along + 1200) break;
       if (s - w.along > Math.max(AHEAD, 1.25 * scene.best * Math.min(v, FASTEST) + 170) || Math.hypot(p.x - w.x, p.z - w.z) > 560) continue;
-      if (!this.house.ready(p.cast.map(([k]) => k)) || !this.house.room(p.cast.length)) continue;
+      if (!this.house.ready(p.cast.map(([k]) => drawn(scene, k))) || !this.house.room(p.cast.length)) continue;
       const of = this.fitted(p, scene);
       if (scene.needs(of, this.house.place) <= 0) { this.had.set(p, w.now); continue; }
       this.had.set(p, 1e9);
@@ -147,7 +147,7 @@ export class Stage {
         face = Math.atan2(vx - x, vz - z) - (scene.from ?? 6.283 * R(k + 300)) + 0.4 * (R(k + 400) - 0.5),
         eyes = [110, 80, 55, 35, 18].map((b) => w.at(Math.max(0, s - b))), see = eyes.filter(([a, b]) => sees(a, b, x, z)).length / eyes.length;
       if (see < 0.6 || this.holds(x, z, 60)) continue;
-      const cast = scene.cast[Math.floor(R(1) * scene.cast.length)].map(([kind, a, b], i): [string, number] => [kind, a + Math.floor((b - a + 0.99) * R(i + 7))]).filter(([, n]) => n > 0),
+      const casts = scene.cast.filter((c) => c.some(([k]) => this.house.lives(k, x, z))), who = casts.length ? casts : scene.cast, cast = who[Math.floor(R(1) * who.length)].map(([kind, a, b], i): [string, number] => [kind, a + Math.floor((b - a + 0.99) * R(i + 7))]).filter(([, n]) => n > 0),
         m = w.mark ?? ((q: number) => q), p: Planned = { scene: name, size: scene.size, s: m(s), x, z, face, side: side as 1 | -1, cast, ends: "", seed: seed % 100003, seen: [m(Math.max(0, s - (see > 0.9 ? 130 : 70))), m(Math.min(w.long, s + 20))], worth: 0.7 },
         v = scene.needs(p, place) * see * (1.25 - Math.abs(off - (scene.size === "great" ? 45 : 16)) / 60);
       if (v > most) (most = v), (best = p);
@@ -169,6 +169,8 @@ export class Stage {
     }
   }
 }
+/** By which name the card has one of a scene. */
+export const drawn = (s: Scene, kind: string) => (s.clips ? kind : `${kind}+`);
 /** Those of one kind out of a scene, as the herds have them. */
 export function part(o: Show, kind: string): { animals: Actor[]; home: { x: number; z: number }; live(now: number): void } {
   const animals = o.play.animals.filter((a) => a.kind === kind), home = { x: o.p.x, z: o.p.z };
