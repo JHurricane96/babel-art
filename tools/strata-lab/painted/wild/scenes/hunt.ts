@@ -30,6 +30,8 @@ class Hunt extends Scene0 {
     // (they have lain there for a while when we come)
     for (let i = 0; i < 200; i++) for (const w of this.wolves) w.step(); for (const w of this.wolves) w.t = 0, w.start();
   }
+  /** Which way the open line lies from there: on along the way the scene faces, and back to it, if they have got far to one side. (So the chase comes past us, as the stage lays it, and does not run out behind the hills.) */
+  private line(at: { x: number; z: number }, hard: number) { return this.p.face - clamp(this.from(at.x, at.z)[1] * hard, -1.1, 1.1); }
   /** How it went, in words (for the checks). */ story() { const s = (t: number) => t.toFixed(1); return `heads up at ${s(this.told)}, off at ${s(this.bolted)}, one cut off at ${s(this.split)}, sprung at ${this.tries} times, ${this.kill ? "caught" : this.over >= 0 ? `given up at ${s(this.over)}` : "nothing"}`; }
   /** What it is about just now: the herd and those who come; then the one they are after. */
   about(): { x: number; z: number; r: number } { const W = this.wolves, all = this.bolted < 0 ? [...this.prey, ...W] : this.kill ? [this.kill, ...W] : this.one && this.over < 0 ? [this.one, ...W.filter((w) => Math.hypot(w.x - this.one!.x, w.z - this.one!.z) < 26), ...this.prey.filter((h) => Math.hypot(h.x - this.one!.x, h.z - this.one!.z) < 14)] : this.over >= 0 && this.b < this.over + 9 ? [...W, this.one!] : this.over >= 0 ? W : [...W, ...this.prey]; let [a, b, c, d] = [1e9, -1e9, 1e9, -1e9]; for (const q of all) (a = Math.min(a, q.x)), (b = Math.max(b, q.x)), (c = Math.min(c, q.z)), (d = Math.max(d, q.z)); return { x: (a + b) / 2, z: (c + d) / 2, r: clamp(Math.hypot(b - a, d - c) / 2 + 2, 6, 26) }; }
@@ -60,7 +62,8 @@ class Hunt extends Scene0 {
       if (m.fear > 0.24) {
         m.is = "flees"; m.since = 0; h.is = "goes"; const l = Math.hypot(fx, fz); let a = l > 1e-4 ? Math.atan2(fx, fz) : h.yaw; if (run < 1.2) a = this.p.face + near(this.p.face, a) * 0.5;
         // one that is cut off turns sharply as a wolf comes up to it; they are lighter on their feet than who chases them
-        if (chased) { m.jink -= 1 / 60; if (d < 4.6 && m.jink < -0.7 && w && !h.busy) { const s = near(w.yaw, Math.atan2(me.x - w.x, me.z - w.z)) > 0 ? 1 : -1; m.jink = 0.75; m.way = h.yaw + s * (0.9 + 0.7 * R()); this.puff(h.x, h.z, 0.5, 0.8); if (R() < 0.3 && this.clear(h, 5.5)) h.leap(5.5, 0.55); } if (m.jink > 0) a = m.way; else a = h.yaw + clamp(near(h.yaw, a), -0.7, 0.7); h.four.able.lean = m.jink > 0 ? 1.35 : 0.95; }
+        if (chased) { m.jink -= 1 / 60; if (d < 4.6 && m.jink < -0.7 && w && !h.busy) { const s = near(w.yaw, Math.atan2(me.x - w.x, me.z - w.z)) > 0 ? 1 : -1; m.jink = 0.75; m.way = h.yaw + s * (0.9 + 0.7 * R()); this.puff(h.x, h.z, 0.5, 0.8); if (R() < 0.3 && this.clear(h, 5.5)) h.leap(5.5, 0.55); } if (m.jink > 0) a = m.way; else { a = h.yaw + clamp(near(h.yaw, a), -0.7, 0.7); a += 0.55 * near(a, this.line(me, 0.055)); } h.four.able.lean = m.jink > 0 ? 1.35 : 0.95; }
+        if (!chased && run > 1.2) a += 0.3 * near(a, this.line(me, 0.03));
         const v = most * lerp(0.62, 1, clamp(m.fear * 1.3)) * (chased ? (this.caught ? /* (it tires) */ Math.min(this.tries >= this.most ? 0.9 : 1, 1 - 0.2 * sm(0.3, 0.8, run / this.how.long)) : 1) : lerp(0.7, 0.96, sm(2.5, 6.5, run))); return { vx: Math.sin(a) * v, vz: Math.cos(a) * v, most: v, herd: chased ? 0 : 0.8, room: chased ? 2 : 3.1 };
       }
       // it is over for this one: it falls into a trot to the others, stands, looks back, and grazes again
@@ -104,7 +107,7 @@ class Hunt extends Scene0 {
   }
 }
 /** So far they have run by the best moment (m). */
-const goes = (cast: [string, number][]) => { const k = cast.map((c) => c[0]).join(" "); return /cheetah|coyote|jackal/.test(k) ? 48 : /puma|jaguar|leopard|lynx|tiger|caracal/.test(k) ? 9 : 26; };
+const goes = (cast: [string, number][]) => { const k = cast.map((c) => c[0]).join(" "); return /cheetah/.test(k) ? 58 : /coyote|jackal|hyena/.test(k) ? 30 : /sheep|goat|boar|tapir/.test(k) ? 14 : 22; };
 export const hunt: Scene = {
   name: "hunt", size: "great", cast: [[["caribou", 9, 18], ["wolf", 3, 6]], [["hind", 7, 12], ["wolf", 3, 5]], [["zebra", 7, 12], ["lioness", 2, 4]], [["wildebeest", 9, 16], ["lioness", 2, 4]], [["gazelle", 8, 16], ["cheetah", 1, 1]], [["ibex", 6, 11], ["snow-leopard", 1, 1]], [["hind", 5, 9], ["tiger", 1, 1]], [["bison", 8, 14], ["wolf", 4, 6]], [["wildebeest", 9, 15], ["hyena", 3, 6]], [["pronghorn", 7, 12], ["coyote", 2, 4]], [["gazelle", 7, 12], ["jackal", 2, 3]], [["sheep", 7, 12], ["wolf", 2, 4]], [["ibex", 5, 10], ["puma", 1, 1]], [["horse-bay", 5, 10], ["puma", 1, 1]], [["hind", 5, 9], ["bear", 1, 1]], [["ibex", 5, 9], ["bear", 1, 1]], [["hind", 3, 7], ["lynx", 1, 1]], [["hare", 1, 4], ["fox", 1, 1]], [["hare", 2, 4], ["lynx", 1, 1]], [["boar", 1, 3], ["piglet", 3, 6], ["wolf", 3, 5]], [["tapir", 1, 3], ["jaguar", 1, 1]], [["gazelle", 5, 10], ["leopard", 1, 1]], [["gazelle", 3, 8], ["caracal", 1, 1]], [["caribou", 6, 12], ["bear-white", 1, 1]], [["hind", 5, 9], ["leopard", 1, 1]], [["boar", 1, 3], ["piglet", 2, 5], ["tiger", 1, 1]], [["ibex", 6, 11], ["wolf", 3, 5]], [["goat", 5, 9], ["wolf", 2, 4]]], room: ROOM, from: Math.PI / 2, /* (the cats that lie in wait spring near by; a cheetah and the dogs run it down) */ goes, long: [38, 55], near: 24, best: 16,
   // (they go round trees and stones by themselves: what it takes is a stretch before them where one can run, not a bare plain all about. A wide one is better)
