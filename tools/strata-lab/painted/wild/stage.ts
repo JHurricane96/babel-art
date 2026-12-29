@@ -179,11 +179,11 @@ export class Stage {
       const { s, off, on } = this.view(o.p, w), far = Math.hypot(o.p.x - w.x, o.p.z - w.z), aside = Math.abs(turned(Math.atan2(o.p.x - w.x, o.p.z - w.z) - w.yaw)), best = o.scene.best;
       if (w.long > 60 && v > 0.2) {
         o.stood = 0;
-        // (what is left to go till its best moment, and till it lies too far to the side to be looked at)
-        const left = on - w.along, last = s + 0.1 * off - w.along;
+        // (what is left to go till its best moment; and how far it would lie before us then, if it began now)
+        const left = on - w.along, then = s - w.along - g * best;
         if (o.as !== undefined ? clockOf(o.play) < o.as || left > 1.1 * g * best : left > g * best) continue;
         // (we came to it late, by a jump or because we went too fast till now: if enough of it is seen, still; else they graze on)
-        if (last < 0.75 * g * best) { o.missed = true; continue; }
+        if (then < 0.45 * (s - on)) { o.missed = true; continue; }
       } else {
         // (we stand: after a while, if we look that way and are near enough)
         o.stood = far < 45 + 5 * o.scene.room && aside < w.half + 0.1 ? o.stood + dt : 0;
