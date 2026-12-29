@@ -1,0 +1,48 @@
+// Many who are steered at once: what a scene needs beside its story. Its own clock, everybody's steps, room between bodies, and how a herd goes together (each looks at its neighbours, at what it fears, and at the edge of the room it has).
+import type { Build } from "../../concept/models/beast-kit";
+import { clamp } from "../motion/steer/gaits";
+import { Body, TICK } from "./body";
+import type { Actor, Place, Planned, Played } from "./kinds";
+import { rng } from "../../concept/models/mesh";
+export const near = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), sm = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+export type P2 = [number, number];
+/** What one of a herd wants just now (m/s, world), and how much of its mind it has for the others. */
+export interface Mind { vx: number; vz: number; /** So fast at most. */ most: number; /** How near it keeps to the others, and goes their way (0 to 1). */ herd: number; /** Room it keeps from others (m from middle to middle). */ room: number }
+/** The scenes' common ground: a clock of their own that never runs behind by more than it can catch up with (after a pause they go on where they were), and everybody's steps in it. */
+export abstract class Scene0 implements Played {
+  bodies: Body[] = []; animals: Actor[] = []; home: { x: number; z: number }; /** Seconds since it was made, and since it began (-1: not yet). */ t = 0; b = -1; protected R: () => number; private shift?: number; private left = 0; protected gone = false;
+  constructor(readonly p: Planned, readonly g: Place) { this.home = { x: p.x, z: p.z }; this.R = rng((p.seed >>> 0) || 1); }
+  /** A place of the scene's own: ahead (the way it faces) and to its right (m). */ spot(on: number, right: number): P2 { const s = Math.sin(this.p.face), c = Math.cos(this.p.face); return [this.p.x + s * on + c * right, this.p.z + c * on - s * right]; }
+  /** And back: how far ahead and how far right somebody is. */ from(x: number, z: number): P2 { const s = Math.sin(this.p.face), c = Math.cos(this.p.face), dx = x - this.p.x, dz = z - this.p.z; return [s * dx + c * dz, c * dx - s * dz]; }
+  protected add(kind: string, build: Build, size: number, at: P2, yaw: number): Body { const b = new Body(kind, build, size, at[0], at[1], yaw, this.g.height, 1 + this.R() * 99); b.start(); b.lands = (x, z, v) => { if (v > 3.2 && this.R() < 0.55) this.puff(x, z, 0.16 * size * (0.6 + 0.6 * this.R()) * (0.5 + v / 12), 0.35 + v / 22); }; this.bodies.push(b); this.animals.push({ kind, size, at: (t) => b.at(this.own(t) - 0.05), end: b.end }); return b; }
+  /** From the page's time to the scene's. */ private own(t: number) { return t - (this.shift ?? t); }
+  live(now: number) { this.shift ??= now; let to = this.own(now); if (to - this.t > 0.5) (this.shift += to - this.t - 0.05), (to = this.own(now)); while (this.t < to) { this.t += TICK; if (this.b >= 0) this.b += TICK; this.step(TICK); for (const b of this.bodies) b.step(); this.part(); } }
+  begin(_now: number) { if (this.b < 0) this.b = 0; }
+  abstract step(dt: number): void; abstract long: number;
+  done(_now: number) { return this.b < 0 ? 0 : clamp(this.b / this.long); }
+  leave(now: number) { this.gone = true; return now + (this.left ||= 12); }
+  /** What is thrown up here: snow, or dust. */ throws: "snow" | "dust" = "snow"; private puffs: { t: number; x: number; z: number; r: number; much: number }[] = []; protected lying: ReturnType<NonNullable<Played["marks"]>> = [];
+  /** Something is thrown up: so wide at first (m), and so much of it (0 to 1). It spreads and settles within two seconds. */
+  puff(x: number, z: number, r: number, much: number) { this.puffs.push({ t: this.t, x, z, r, much }); if (this.puffs.length > 90) this.puffs.shift(); }
+  marks(now: number) { const t = this.own(now); this.puffs = this.puffs.filter((q) => t - q.t < 2); return [...this.lying, ...this.puffs.filter((q) => q.t <= t).map((q) => { const u = (t - q.t) / 2; return { is: this.throws, x: q.x, z: q.z, r: q.r * (1 + 3.2 * Math.sqrt(u)), much: q.much * (1 - u) ** 1.6 * sm(0, 0.04, u) }; })]; }
+  /** Two bodies are not in one place: whoever comes too near another is pushed off it, a little in each step, so that they shoulder past each other. */
+  private part() { const B = this.bodies; for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) { const a = B[i], b = B[j]; if (a.passes === b || b.passes === a) continue; const A = a.mid, C = b.mid, dx = C.x - A.x, dz = C.z - A.z; if (dx * dx + dz * dz > 25) continue;
+    // (each a line from hips to shoulders with some breadth: where the two lines are nearest)
+    let best = 1e9, nx = 0, nz = 0; const sa = Math.sin(a.lie), ca = Math.cos(a.lie), sb = Math.sin(b.lie), cb = Math.cos(b.lie), la = a.long * 0.62, lb = b.long * 0.62; for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) { const x = dx + sb * lb * v - sa * la * u, z = dz + cb * lb * v - ca * la * u, d = x * x + z * z; if (d < best) (best = d), (nx = x), (nz = z); }
+    const d = Math.sqrt(best) || 0.01, over = a.wide + b.wide - d; if (over <= 0) continue; const k = Math.min(0.055, over * 0.3) / d, m = a.heavy + b.heavy, wa = b.down ? 1 : a.down ? 0 : b.heavy / m; a.shove(-nx * k * wa, -nz * k * wa); b.shove(nx * k * (1 - wa), nz * k * (1 - wa)); } }
+  /** They go together: each as it wants, held to its neighbours and off them, and inside the room there is. */
+  protected flock(H: Body[], mind: (b: Body, i: number) => Mind, room: number) {
+    const V = H.map((b) => { const m = b.mid; return { x: m.x, z: m.z, vx: Math.sin(b.yaw) * b.v, vz: Math.cos(b.yaw) * b.v }; });
+    H.forEach((b, i) => {
+      if (b.down) return; const m = mind(b, i), me = V[i]; let [vx, vz] = [m.vx, m.vz], cx = 0, cz = 0, ax = 0, az = 0, n = 0, sx = 0, sz = 0;
+      for (let j = 0; j < H.length; j++) if (j !== i && !H[j].down) { const o = V[j], dx = o.x - me.x, dz = o.z - me.z, d = Math.hypot(dx, dz) || 0.1; if (d < 16) { const w = 1 / (1 + d * 0.25); (cx += dx * w), (cz += dz * w), (ax += o.vx * w), (az += o.vz * w), (n += w); } 
+        // (room: as it is now, and as it will be in half a second if both go on so)
+        for (const f of [0, 0.5]) { const px = dx + (o.vx - me.vx) * f, pz = dz + (o.vz - me.vz) * f, e = Math.hypot(px, pz) || 0.1; if (e < m.room) { const k = ((m.room - e) / m.room) ** 1.5 / e; (sx -= px * k), (sz -= pz * k); } } }
+      if (n) { const q = m.herd, fast = Math.hypot(vx, vz); (vx = vx * (1 - 0.55 * q) + (ax / n) * 0.55 * q + clamp(cx / n / 6, -1, 1) * q * fast * 0.45), (vz = vz * (1 - 0.55 * q) + (az / n) * 0.55 * q + clamp(cz / n / 6, -1, 1) * q * fast * 0.45); }
+      const fast = Math.max(0.6, Math.hypot(vx, vz)); (vx += sx * fast * 1.5), (vz += sz * fast * 1.5);
+      // (the edge of the room: they bend along it, the way they are going already)
+      { const dx = me.x - this.home.x, dz = me.z - this.home.z, d = Math.hypot(dx, dz) || 1, k = sm(room * 0.62, room, d); if (k > 0) { const out = (vx * dx + vz * dz) / d, s = Math.hypot(vx, vz), turn = me.vx * dz - me.vz * dx > 0 ? 1 : -1; if (out > -0.2 * s) (vx += (-dx / d) * k * s * 0.9 + (dz / d) * turn * k * s * 0.6), (vz += (-dz / d) * k * s * 0.9 - (dx / d) * turn * k * s * 0.6); } }
+      const v = Math.min(m.most, Math.hypot(vx, vz)); if (v < 0.12) b.go(0); else b.go(v, Math.atan2(vx, vz));
+    });
+  }
+}
