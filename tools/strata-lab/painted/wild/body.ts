@@ -29,7 +29,7 @@ export class Body {
   get x() { return this.four.x * this.size; } get z() { return this.four.z * this.size; } get v() { return this.four.v * this.root; } get yaw() { return this.four.yaw; } get mid() { const a = this.four.at; return { x: a.x * this.size, z: a.z * this.size }; }
   /** How long it is, from the hips to the shoulders (m). */ get long() { return this.four.D * this.size; }
   /** Busy with a deed of its own. */ get busy() { return this.deed?.name; } get lying() { return this.lies > 0.02 || this.lay > 0; }
-  /** Which way its body lies; half its breadth (m); how heavy it is against others (by its size). */ get lie() { return this.four.back; } readonly wide: number; readonly heavy: number; /** Whom it goes through just now, as one who has hold of another. */ passes?: Body;
+  /** Which way its body lies; half its breadth (m); how heavy it is against others (by its size). */ get lie() { return this.four.back; } readonly wide: number; readonly heavy: number; /** Whom it goes through just now, as one who has hold of another. */ passes?: Body; /** Whom it goes for, and so does not step aside for. */ seeks?: Body; /** How it steps aside just now (radians to its right), and how much it slows for that. */ aside = 0; slows = 1;
   /** It is pushed aside (m, world): its feet stay and follow as they step. */ shove(x: number, z: number) { this.four.x += x / this.size; this.four.z += z / this.size; }
   /** So fast (m/s), that way (radians from north toward east). */
   go(v: number, yaw = this.four.wish.yaw) { this.four.wish.v = v / this.root; this.four.wish.yaw = yaw; }

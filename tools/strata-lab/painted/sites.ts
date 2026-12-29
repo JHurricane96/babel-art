@@ -47,7 +47,10 @@ export interface Site {
   /** Where nothing may grow: x, z, r. */
   clear: [number, number, number][];
   /** Chimneys, from the middle. */
-  smoke: [number, number, number][];
+  /** (With a 1 at its end: steam.) */
+  smoke: [x: number, y: number, z: number, steam?: number][];
+  /** What it is worth to look at, and from how far off (looks.ts), if that is not told by its kind. */
+  worth?: [number, number];
   /** Kites that are tied to a post here (kites.ts), from the middle. */
   kites?: Tied[];
   /** It hangs in the air. */
@@ -264,7 +267,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
     zone = BIOMES[biome]?.zone ?? -1,
     parts: Part[] = [],
     taken: [number, number, number][] = [],
-    smoke: [number, number, number][] = [],
+    smoke: Site["smoke"] = [],
     folk: Site["folk"] = [],
     flocks: Site["flocks"] = [],
     mown: Site["mown"] = [],
@@ -301,7 +304,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
       parts.push({ model: q.model, seed: q.seed, params: q.params ?? {}, x, y: (level ?? (q.mid ? ground(x, z) : g.lo * 0.7 + g.hi * 0.3)) - (q.sink ?? 0), z, fx, fz, fine: q.fine ?? (i ? 1 : 2), size });
       taken.push([x, z, r]);
     }
-    if (parts[0]) for (const [a, b, c] of o.m.smoke ?? []) smoke.push([parts[0].x + a * parts[0].fx + c * parts[0].fz, parts[0].y + b, parts[0].z + a * parts[0].fz - c * parts[0].fx]);
+    if (parts[0]) for (const [a, b, c] of o.m.smoke ?? []) smoke.push([parts[0].x + a * parts[0].fx + c * parts[0].fz, parts[0].y + b, parts[0].z + a * parts[0].fz - c * parts[0].fx, o.m.steam ? 1 : 0]);
     for (const q of o.m.folk ?? []) {
       const [x, z] = o.at(q.u, q.v), g = under(x, z, 0.6), [fx, fz] = turned(q.turn);
       if (g.dry && g.hi - g.lo < 0.5 && clearOfWay(lane, x, z, 2.2) && free(x, z, 0.4)) folk.push({ kind: q.kind, x, z, fx, fz }), taken.push([x, z, 0.4]);
@@ -732,7 +735,8 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
       return { built: made([p], () => 1), at: [p.x - x + ax, p.y - y + at[1], -(p.z - z) + az], axis: [dx, axis[1], dz], speed: (p.model === "windsails" ? 0.55 : 0.42) * (0.85 + 0.3 * hash2(p.seed, 3, 811)) };
     }),
     clear: taken.map(([a, b, c]) => [a, b, c + 1.2]),
-    smoke: smoke.map(([a, b, c]) => [a - x, b - y, -(c - z)]),
+    smoke: smoke.map(([a, b, c, d]) => [a - x, b - y, -(c - z), d]),
+    ...(kind === "mark" && of!.startsWith("wonder:") && { worth: [2.6, 900] as [number, number] }),
     kites: parts.filter((p) => p.model === "kitepost").map((p) => ({ at: [p.x - x, p.y - y, -(p.z - z)], seed: p.seed, long: Number(p.params?.long ?? 42), size: p.size ?? 1 })),
     floats: kind === "skystone",
     still: kind === "isle" || undefined,

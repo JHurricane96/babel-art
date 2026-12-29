@@ -1733,7 +1733,7 @@ function sights(): Thing[] {
     out.push({ id: names.get(h)!, x: a.x, y: grids.height(a.x, a.z) + 1.2, z: a.z, worth: Math.min(1.7, 0.75 + 0.12 * h.herd.animals.length), near: 14, far: 300 });
   }
   for (const { site: w, tall } of works.on ? works.all : []) {
-    const [worth, far] = worthOf(w.kind);
+    const [worth, far] = w.worth ?? worthOf(w.kind);
     // (one does not look round for the island one stands on)
     if (w.kind === "isle" && Math.hypot(w.x - eye.x - origin.x, w.z - eye.z - origin.z) < w.r + 20) continue;
     out.push({ id: `${w.kind}:${Math.round(w.x)}:${Math.round(w.z)}`, x: w.x, y: w.y + (w.kind === "isle" ? tall - 45 : w.floats ? 60 : Math.min(14, 0.45 * tall)), z: w.z, worth, near: Math.max(12, 0.8 * w.r), far });
