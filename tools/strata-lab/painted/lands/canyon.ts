@@ -113,7 +113,7 @@ function lay(seed: number, go: number): Canyon {
     crossing: (s) => void (C.crossing = add({ name: "crossing", at: s, half: 190, hand: 1, ...((g, kind) => ({ kind, gap: kind === "pillar" ? 70 : g, pillar: kind === "pillar" ? 21 : 0 }))(D.from(21, 29), (["bridge", "pillar", "village"] as const)[third]) })),
     bend: (s) => { const thick = D.from(62, 88); C.bend = add({ name: "bend", at: s, half: 270, hand: hand(s), kind: (["table", "village", "towers"] as const)[great === "bend" ? third : (third + 1) % 3], thick, out: D.from(385, 430), top: -D.from(26, 95), round: thick + D.from(135, 150) }); },
     lookout: (s) => void (C.lookout = add({ name: "lookout", at: s, half: 120, hand: hand(s), thick: D.from(18, 26), gap: D.from(33, 44), by: D.from(38, 60) })),
-    side: (s) => void (C.side = add({ name: "side", at: s, half: 170, hand: hand(s), mouth: D.from(30, 52), rim: D.from(100, 150) })),
+    side: (s) => void (C.side = add({ name: "side", at: s, half: 170, hand: hand(s), mouth: D.from(28, 46), rim: D.from(58, 84) })),
     stones: (s) => { const n = D.pick([1, 1, 2, 3]); C.stones.push(add({ name: "stones", at: s, half: 60, hand: hand(s), bed: C.stones.filter((q) => q.bed).length < 2 && D.chance(0.6), stones: Array.from({ length: n }, (_, i) => ({ s: s + D.from(-50, 50) + 45 * i, u: -(52 + 34 * i + D.from(0, 60)), seed: D.whole(0, 3) + 4 * D.whole(0, 5), round: D.from(0, 6.28), size: D.from(0.75, 1.35) * (i ? 0.8 : 1) })) })); },
     rest: (s) => void C.rests.push(add({ name: "rest", at: s, half: 30, hand: hand(s), kind: (C.rests.length * 3 + nth) % 7, seed: D.whole(0, 40) })),
     narrows: (s) => { const down = s < (C.down[1] + C.up[0]) / 2, deep = D.from(24, 42), long = deep / grade, from = down ? C.down[0] + 40 : C.up[1] - long, to = down ? C.down[0] + long : C.up[1] - 40; if (long < 180) return; C.narrows.push(add({ name: "narrows", at: (from + to) / 2, half: (to - from) / 2 + 20, hand: hand(s), from, to, wide: D.from(0, 2.5) })); },
@@ -149,8 +149,9 @@ function lay(seed: number, go: number): Canyon {
 function tables(C: Canyon) {
   const [a, b] = C.down, [c, e] = C.up, W: Line = [[0, 0], [a, 0], [b, C.bench], [c, C.bench], [e, 0], [LONG, 0]], X = C.crossing, wideAt = (s: number) => C.wide + 110 * (vnoise(s / 900, 3.5, 535 + C.n) - 0.5) + (C.bend ? 250 * smooth(640, 300, Math.abs(s - C.bend.at)) : 0) /* (where people live in the far wall it comes near: from half a kilometre off they were specks in a shadow, 29 December 2026) */ - (C.cave ? Math.max(0, C.wide - (C.great === "cave" ? 385 : 450)) * smooth(620, 210, Math.abs(s - C.cave.at)) : 0),
     near = (s: number) => {
-      const [every, least, more] = C.bays, t = s / every + 0.3 * (vnoise(s / 700, 1.5, 531 + C.n) - 0.5), k = Math.floor(t), bay = 0.5 - 0.5 * Math.cos((t - k) * 6.2832); let on = 15 + (least + more * hash2(k, 1, 532 + C.n)) * bay ** 1.6;
-      if (C.side) on = lerp(on, C.side.rim, smooth(C.side.half + 130, C.side.half - 20, Math.abs(s - C.side.at)));
+      const [every, least, more] = C.bays, t = s / every + 0.3 * (vnoise(s / 700, 1.5, 531 + C.n) - 0.5), k = Math.floor(t), bay = 0.5 - 0.5 * Math.cos((t - k) * 6.2832); let on = 13.5 + (least + more * hash2(k, 1, 532 + C.n)) * bay ** 3;
+      // (at 100 to 150 m off, for 600 m and more, one walked over a plain and saw no gorge: 31 December 2026, `sums/gorge.ts`)
+      if (C.side) on = lerp(on, C.side.rim, smooth(C.side.half + 70, C.side.half - 70, Math.abs(s - C.side.at)));
       // (between the walls of the narrows the rim keeps off: they end where it comes in)
       const n1 = C.narrows.find((q) => q.from < (b + c) / 2), n2 = C.narrows.find((q) => q.from >= (b + c) / 2), p = n1 ? n1.to - 60 : a, q = n2 ? n2.from + 60 : e;
       // (each only on its own side of the bench: the rim before the way down stood 118 m off all along because of narrows on the way up, one walked there without seeing the gorge, and the road fell down a wall behind the lookout; `steep`, 15 and 30 January 2027)

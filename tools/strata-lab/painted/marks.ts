@@ -112,6 +112,7 @@ const MARKS: Record<string, () => Piece[][]> = {
       // (on those one only sees: the larger ones, each with something else on it; where it stands from its island's middle, in shares of how far that reaches, toward the way)
       seen = far.filter((o) => (o.kind === "wood" || o.kind === "meadow" || o.kind === "orchard") && o.r > 42).slice(0, 6), on = (o: (typeof far)[number], u: number, v: number) => ({ s: o.s + u * o.r, d: o.d - Math.sign(o.d) * v * o.r });
     return [
+    ...islesLooms().map((p) => loom(p, N)),
     // the landing: a shrine for whoever has come over
     [{ model: "shrine", seed: 3, params: { lit: 1 }, s: land.s + 8 * e, d: -8, to: "out" }, { model: "cairn", seed: 1, s: land.s - 14 * e, d: 9 }, { model: "polelantern", seed: 0, params: { lit: 1 }, s: land.s - 0.8 * land.r, d: -5 }],
     // the ridge: a watchman's fire on its crest, a hoist on its edge
@@ -192,6 +193,12 @@ export function passLooms(): Parameters<typeof loom>[0][] {
     if (kind === was || P.lakes.some((l) => Math.sign(l[1]) === k && Math.hypot(s - l[0], (k * off - l[1]) * 1.25) < 1.35 * l[2] + 20)) { s += 6; continue; }
     out.push({ s, d: k * off, kind, seed: Math.floor(6 * R(5)) }); was = kind; s += 2 * half + 95 + 95 * R(6);
   }
+  return out;
+}
+/** What stands on the plain before the wall at the islands and behind it: pines, a wall that is left of a house, a heap of stones, every 110 to 190 m (a kilometre of bare meadow lay behind the last wall, 2 and 5 January 2027). */
+export function islesLooms(): Parameters<typeof loom>[0][] {
+  const N = SKY.n, out: Parameters<typeof loom>[0][] = [], KINDS = ["grove", "wall", "pine", "oldwall", "grove", "cairn"] as const, FAR = { grove: [15, 24], oldwall: [8, 13], pine: [10, 20], cairn: [8, 11], wall: [15, 26] };
+  let was = -1, i = 0; for (const [from, to] of [[40, 380], [4600, 4975]]) for (let s = from + 70 * hash2(i, 1, 698 + N); s < to; i++) { let k = Math.floor(KINDS.length * hash2(i, 2, 698 + N)); if (k === was) k = (k + 1) % KINDS.length; const kind = KINDS[k], [a, b] = FAR[kind], half = kind === "grove" || kind === "oldwall" ? 30 : 8; out.push({ s: s + half, d: (hash2(i, 4, 698 + N) < 0.5 ? -1 : 1) * (a + (b - a) * hash2(i, 3, 698 + N)), kind, seed: Math.floor(6 * hash2(i, 5, 698 + N)) }); was = k; s += 2 * half + 80 + 80 * hash2(i, 6, 698 + N); }
   return out;
 }
 /** How far they reach (m): nothing else is built there, and nothing grows. */
