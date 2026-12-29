@@ -15,6 +15,7 @@ import { TEAMS } from "./painted-team";
 import { CARAVAN } from "./painted-caravan";
 import { TAME_BEASTS } from "./painted-tame";
 import { CATS } from "./painted-cats";
+import { MORE_BEASTS } from "./painted-beasts-more";
 import { YOUNG } from "./painted-young";
 import { SEALING } from "./painted-seals";
 import { WADING } from "./painted-waders";
@@ -292,9 +293,9 @@ export interface Beast {
   budget?: number[];
   pose(clip: ClipName, u: number, detail: number): Posed;
 }
-export const STANDING: Record<string, Build> = { bison: BISON, pronghorn: PRONGHORN, gazelle: GAZELLE, wildebeest: WILDEBEEST, zebra: ZEBRA, ...HORSES, ...FAR_BEASTS, ...WASTE_BEASTS, ...GREAT_BEASTS, ...TAME_BEASTS, ...WET_BEASTS, ...CARAVAN, ...YOUNG, ...CATS };
+export const STANDING: Record<string, Build> = { bison: BISON, pronghorn: PRONGHORN, gazelle: GAZELLE, wildebeest: WILDEBEEST, zebra: ZEBRA, ...HORSES, ...FAR_BEASTS, ...WASTE_BEASTS, ...GREAT_BEASTS, ...TAME_BEASTS, ...WET_BEASTS, ...CARAVAN, ...YOUNG, ...CATS, ...MORE_BEASTS };
 /** Those that lie down where the others graze. */
-const RESTING = ["camel", "camel-pale", "camel-pack", "camel-pack-pale", "camel-pack-dark", "cow", "cow-pied", "sheep", "bison", "wildebeest", "hind", "caribou", "oryx", "muskox", "buffalo", ...Object.keys(CATS)];
+const RESTING = ["camel", "camel-pale", "camel-pack", "camel-pack-pale", "camel-pack-dark", "cow", "cow-pied", "sheep", "bison", "wildebeest", "hind", "caribou", "oryx", "muskox", "buffalo", "hyena", "moose-cow", ...Object.keys(CATS)];
 const BUILDS: Record<string, Build> = { ...STANDING, ...Object.fromEntries(RESTING.map((name) => [name + "-lying", { ...STANDING[name], rests: true }])) };
 export const BEASTS: Record<string, Beast> = Object.fromEntries(
   Object.entries(BUILDS).map(([name, b]) => {

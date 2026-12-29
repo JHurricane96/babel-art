@@ -219,12 +219,12 @@ function places(b: Build, gap: number, o: { neck?: number; leg?: number; head?: 
     };
   over("trunk", measured(b.trunk, b.trunk[b.trunk.length - 1][0] - b.trunk[0][0]), 0.06, 0.95, gap, -75, 255);
   over("neck", measured(b.neck.r, (b.neck.r[b.neck.r.length - 1][0] - b.neck.r[0][0]) * b.neck.long), 0.22, 0.98, gap * (o.neck ?? 0.8), -50, 230);
-  over("head", measured(b.head, b.head[b.head.length - 1][0] - b.head[0][0]), 0.12, 0.42, gap * (o.head ?? 0.42), 5, 175);
+  if (o.head !== 0) over("head", measured(b.head, b.head[b.head.length - 1][0] - b.head[0][0]), 0.12, 0.42, gap * (o.head ?? 0.42), 5, 175);
   for (const leg of [0, 1, 2, 3]) over("leg", limbed(leg < 2 ? b.hind : b.fore), 0.12, o.low ?? 0.72, gap * (o.leg ?? 0.72), -180, 180, leg);
   return out;
 }
 /** Solid spots, `size` (share of the gap between them). */
-const solid = (gap: number, size: number, dark: V3, o: Parameters<typeof places>[2] = {}, soft = 0): Coat["marks"] => (b, S) => {
+export const solid = (gap: number, size: number, dark: V3, o: Parameters<typeof places>[2] = {}, soft = 0): Coat["marks"] => (b, S) => {
   const at = places(b, gap * S, o),
     dab = (p: Place, detail: number): Dab => {
       const small = p.part === "leg" ? (o.leg ?? 0.72) * lerp(1, 0.75, p.t) : p.part === "head" ? (o.head ?? 0.42) : p.part === "neck" ? (o.neck ?? 0.8) : 1,
