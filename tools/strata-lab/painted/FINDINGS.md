@@ -4,6 +4,22 @@ Open faults, worst first; the day is 20261223 unless said. Pictures are in [`fin
 
 ## Open
 
+### The first joined version 07e1514e: targeted walks, 1 to 4 January (2026-12-29, 12:00 to 15:30 UTC)
+Not a full round. Laptop at 2258x1153, or in software (said so). Worst first:
+
+1. **A whole hillside lights up at once, 2 January, 37.504 km, 6x, walked from 36.5** ([before and after](findings/hill-lights-up-20270102-37.50km-6x-07e1514.jpg), the pair on the left): 18 of 336 fields go from the cliff's shadow into sun from one picture to the next. The same smaller at 36.922 km (13 fields, the pair on the right). One walk; three shorter ones in software (from 37.44, 37.46 and 37.49 km) did not jump. But set down at 37.49 km the slope's top lies in sun, and walked there from 37.44 km it is all in shadow at 37.495 km: on the way the shadow is an old one. Which of the shadows: not known.
+2. **People walk through the three on hanging bridges**, 6x: 3 January 18.13 km ([picture](findings/through-on-the-bridge-20270103-18.13km-07e1514.jpg); walked from 18.0, twice of two; not from 17.0, 17.6 or 18.05) and 2 January 40.02 km (three people; from 38.5, twice of two). Also at 41.30 km of 2 January, behind a rock.
+3. **None of the three is in the picture** (`inview.js`, by angles), 6x: 2 January from 37.959 km for 10.8 s ([third picture](findings/three-out-of-the-picture-20270102-37.96km-6x-07e1514.jpg)); 3 January from 16.199 km for 3.0 s and from 19.022 km for 3.5 s. 1 January, the reindeer, 1x: they stand at the left edge from 39.77 km on, none for 2.2 s from 39.787 km.
+4. **A dead straight slanting edge goes across the whole picture in the cave**, 3 January, 23.467 to 23.514 km, 6x, some 6 s ([pictures](findings/straight-edge-in-the-cave-20270103-23.48km-6x-07e1514.jpg)): light haze on one side, dark on the other, after the hall with the tree and the shaft of light. Laptop and software.
+5. **The camera looks at bare ground after a hanging bridge**, 3 January, 16.078 to 16.12 km, 6x, some 6 s: of the three one sees legs, or bodies without heads ([pictures](findings/heads-cut-off-20270103-16.09km-6x-07e1514.jpg)).
+6. For the owner's eye, no fault by numbers: at the stop for the ibex (3 January, 4.338 km, 1x) the three stand one behind the other as seen from the camera, and then the picture turns away from the ibex.
+7. **Two great things that one walks past without seeing them** (`sight.js`): the falls of 4 January ([as one has it, and turned to it](findings/falls-not-in-the-picture-20270104-30.95km-07e1514.jpg)) lie 67 degrees to the right of the picture's middle at 30.95 km, 69 m off, behind a maple, and right behind us from 31.04 km on; in 34 pictures from 30.90 to 31.16 km, 6x and 1x, they are never to be seen. The beavers' lodge of 1 January, 35.1 km: a bush before it at 35.0 km, 57 degrees to the right at 35.05 km, behind us at 35.1. The other great things of 1 and 2 January are seen as one walks.
+
+- **Looked at, nothing else found.** 3 January: canyon 15.6 to 16.4, 17.6 to 18.5 and 19.0 to 19.7 km, caves 22.3 to 24.5 (the mouth looks whole now, one picture at 22.746 km), moor 32.6 to 33.4, scenes at 4.3, 7.6 and 12.3 (1x). 2 January: 36.5 to 39.5, 12.9, 23.6, caves 27.5 to 29.4, forest 19.5 to 20.4. 1 January: the six great things, the reindeer (1x), high pass 17.5 to 18.8, sea cliffs 28.5 to 30.3. Light and dark at every step (`flips.js`), a whole picture every 4 to 20 s. From 40 to 60 m up: three short walks.
+- **Everybody followed step by step** (`mingle.js`, software): 33 walks on the four days, all but those above fine. A gazelle and a gnu leap 0.9 and 1.5 m in a step at 8.61 km of 1 January, 6x, out of the picture.
+- **The stops for scenes:** seen at 4.338 km of 3 January and 39.769 km of 1 January, 1x: they stop some 10 s and go on.
+- **Not looked at:** a phone; 30x; storms and night; the end of 2 January past 39.5 km but for stills and `mingle.js`; most of it at 1x; 30 and 31 December.
+
 ### ca15aa1d against b951f20e, 29 and 30 December and 3 January (2026-12-29, 08:35 to 10:20 UTC)
 Laptop at 2258x1153 unless said otherwise. **Nothing found that is worse than b951f20e.** Three old faults, in both versions, worst first:
 
