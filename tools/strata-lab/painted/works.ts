@@ -186,12 +186,15 @@ export class Works {
   casters?: THREE.Scene;
   cast = false;
   /** How far over level ground a thing's shadow goes (m). */
+  /** How far from its middle something reaches (m). (Not only by how much ground is kept clear for it, `site.r`: that is 6 m for the roof over the glowing caves, which reaches 480 m each way. So it threw its shadow only while we
+   * were within 200 m of its middle, and on the way out the floor we stood on went from dark to bright from one picture to the next, under solid rock: 29 December, 20.663 km) */
+  private wide = (w: Work) => Math.max(w.site.r, w.reach);
   private goes = (w: Work) => Math.min(1500, (w.tall * Math.hypot(this.sun.x, this.sun.z)) / Math.max(0.05, this.sun.y));
   /** All that is built, and throws its shadow, within `r` m, as those shadows need it. */
   *shades(cam: { x: number; z: number }, r: number, origin: { x: number; z: number }): Generator<THREE.Mesh[]> {
     if (!this.on) return;
     for (const w of this.all) {
-      if (Math.hypot(w.site.x - origin.x - cam.x, w.site.z - origin.z - cam.z) > r + w.site.r + this.goes(w)) continue;
+      if (Math.hypot(w.site.x - origin.x - cam.x, w.site.z - origin.z - cam.z) > r + this.wide(w) + this.goes(w)) continue;
       for (const m of w.shades) m.matrixWorld.makeTranslation(w.u.siteAt.value.x, w.u.siteAt.value.y, w.u.siteAt.value.z);
       yield w.shades;
     }
@@ -386,7 +389,7 @@ export class Works {
       const flat = Math.hypot(this.sun.x, this.sun.z) || 1,
         [sx, sz] = [-this.sun.x / flat, this.sun.z / flat],
         t = Math.max(0, Math.min(this.goes(q), (w.x - q.site.x) * sx + (w.z - q.site.z) * sz)),
-        casts = Math.hypot(q.site.x + sx * t - w.x, q.site.z + sz * t - w.z) < 190 + q.site.r;
+        casts = Math.hypot(q.site.x + sx * t - w.x, q.site.z + sz * t - w.z) < 190 + this.wide(q);
       for (const m of q.turns) (m.visible = d < 1500), (m.castShadow = casts);
       // (each version up to where the next one's cubes are no wider than a third of a point, even at its nearest side)
       const from = q.plainer.map((p) => Math.min(q.fine, q.reach + (p.q * this.points) / SEEN)),
