@@ -69,7 +69,10 @@ export function held(az: number, want: number, most: number, way: number): numbe
   return want + t(az + Math.max(-most, Math.min(most, t(want - az))) - want) * k;
 }
 /** Where to look while something is played beside the way: at the three and at it, so that neither is out of the picture; and where it lies too far round for both, at it. `az`: the three, `to`: the scene; `half`: half of what is seen (radians). */
-export function both(az: number, to: number, half: number) { const e = Math.atan2(Math.sin(to - az), Math.cos(to - az)), a = Math.abs(e); return az + Math.sign(e) * (a < 1.4 * half ? 0.64 * a : a - 0.504 * half); }
+export function both(az: number, to: number, half: number, /** They are never out of the picture for it: where it lies too far round, one looks at them again. (Sheep by the way at 6x: 10.8 s without the three, 20270102, 37.96 km; the tester.) */ keep = false): number {
+  const e = Math.atan2(Math.sin(to - az), Math.cos(to - az)), a = Math.abs(e), off = a < 1.4 * half ? 0.64 * a : a - 0.504 * half;
+  return az + Math.sign(e) * (keep ? Math.min(off, 0.8 * half) * smooth(2.3, 1.75, a / half) : off);
+}
 /** Whether the three are with us. They are only as long as we go no faster than they can run, and never behind us: after 30x, two seconds of it, the page still went at 40 m/s when they were put before it; it ran past them, waited for them at a crawl for most of a minute, and
  * looked round at them all the while (the owner's mark, 2026-12-26; `sums/lag.ts`). */
 export class Apart {

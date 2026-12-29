@@ -116,6 +116,18 @@ export function floodMarks(): Piece[][] {
   for (let i = 0; i < 2; i++) out.push([{ model: "flatboat", seed: any(3, 400 + i), s: lerp(F.lake[0] + 60, F.lake[1] - 60, R(410 + i)), d: k * (36 + 40 * R(420 + i)), at: "water", round: 6 * R(430 + i), afloat: true }]);
   // a shrine by itself, half drowned; and lotus, sometimes with those who gather it
   { const { s, d } = F.shrine, h = Math.sign(d); out.push([{ model: "drownedshrine", seed: any(3, 440), s, d, to: "out", round: to(d), at: "water" }, { model: "polelantern", seed: 1, params: { lit: 1 }, s: s - 10, d: d - 6 * h, at: "water" }, { model: "polelantern", seed: 3, params: { lit: 1 }, s: s + 13, d: d - 5 * h, at: "water" }]); }
+  // the meadow that drowns, at either end: what belongs to those who live by the water, every hundred and fifty metres or so, near enough to the way to be looked at (there were 900 m of grass with nothing in it, 20261229, 8.9 km; the lands session, 2026-12-29). It begins some 700 m before the land's own first metre, as the country does
+  for (const e of [0, 1]) for (let u = -620 + 60 * R(500 + e), i = 0, was = -1, h = R(510 + e) < 0.5 ? -1 : 1; u < 790; u += 105 + 95 * R(520 + 20 * e + i), i++, h = R(600 + 20 * e + i) < 0.75 ? -h : h) {
+    const q = 700 + 40 * e + 4 * i, at = (du: number) => (e ? LONG - u - du : u + du), wet = u > 520; let what = any(5, q); if (what === was) what = (what + 1) % 5; /* (no boat and no net where there is no water yet) */ if (u < -60 && (what === 0 || what === 3)) what = was === 2 ? 1 : 2; was = what;
+    const d = h * (what === 1 ? 27 + 9 * R(q + 1) : 15 + 8 * R(q + 1)), P: Piece[] = [], lamp = (du: number, x: number, n: number): Piece => ({ model: "polelantern", seed: n % 4, params: { lit: 1 }, s: at(du), d: h * x });
+    // a boat that was drawn up, its traps beside it; a hut on stilts for whoever watches the buffalo; lanterns along the way, for the evening; a net on its beam by a pond; a small shrine with a lantern on either side
+    if (what === 0) P.push({ model: "flatboat", seed: any(3, q + 2), s: at(0), d, round: 6 * R(q + 3), ...(wet ? { at: "water" as const, afloat: true } : {}) }, { model: "fishtrap", seed: any(6, q + 2), s: at(6), d: d + 3 * h, round: R(q + 3) }, { model: "fishtrap", seed: any(6, q + 3), s: at(9), d: d + h, round: 2 * R(q + 2) });
+    else if (what === 1) P.push({ model: "stilthut", seed: any(4, q + 2), s: at(0), d, to: "out", round: to(h) + 0.8 * (R(q + 3) - 0.5) }, lamp(9, Math.abs(d) - 9, i));
+    else if (what === 2) for (let n = 0; n < 3 + any(3, q + 2); n++) P.push(lamp(17 * n, 9 + 2.5 * R(q + n), i + n));
+    else if (what === 3) P.push({ model: "levernet", seed: any(3, q + 2), params: { up: 0.9 }, s: at(0), d: d + 8 * h, to: "out", round: to(h) + 0.6 * (R(q + 3) - 0.5) }, { model: "fishtrap", seed: any(6, q + 3), s: at(8), d: d + 2 * h, round: R(q + 2) });
+    else P.push({ model: "drownedshrine", seed: any(3, q + 2), size: 0.85, s: at(0), d: d + 5 * h, to: "out", round: to(h) }, lamp(-7, Math.abs(d), i), lamp(7, Math.abs(d), i + 1));
+    out.push(P);
+  }
   F.lotus.forEach((l, q) => out.push([...Array.from({ length: l.n }, (_, i): Piece => ({ model: "lotusbed", seed: (i + 2 * q) % 6, s: l.s + 25 * i, d: l.d + Math.sign(l.d) * (i % 2 ? 10 : 0), at: "water" })), ...(l.work ? [0, 1, 2].slice(0, l.n).map((i): Piece => ({ model: "flatboat", seed: i, s: l.s + 12 + 25 * i, d: l.d + Math.sign(l.d) * [5, 3, 21][i], round: 0.6 + 1.3 * i, at: "water", afloat: true })) : [])]));
   return out;
 }
