@@ -1,6 +1,6 @@
 // A question for walk.mjs ask (put by run.mjs, which sets O): is what is played beside the way (wild/stage.ts) caught? Walked as it is walked, everything on, from a little before each place; and of every scene whose place lies on the stretch: did it begin, was its best moment in the picture, how large, and how much of
 // the rest of it.
-// at: [[km, pace, seconds, first], ...]: from there, so long (`first`: the day's kilometre to begin looking from, near the end of a road that is longer than the day's walk. `road`: km of the road, as the day's file has them, not of the day's walk). `scene`: a name, put by hand 170 m on from each place, if the day has none there (the stage does it by itself without `&scenes=`).
+// at: [[km, pace, seconds], ...]: from there, so long (`road`: km of the road, as the day's file has them, not of the day's walk). `scene`: a name, put by hand 170 m on from each place, if the day has none there (the stage does it by itself without `&scenes=`).
 // Told of each: at which second of the page's clock and where it began, how far off it was at its best, how far to the side of the picture's middle (1: at its edge), how high the largest of those who take part stands in it (% of its height), how many of them are in it (within its edges, and no land before them), and for which part of its length
 // the middle of it was in the picture. BAD: not in the picture at its best, or smaller than `least` (4%), or hidden: less than `much` (0.15%) of the picture is they, then or three seconds later. NOT: it lay there and never began (at 30x none does). POP: one of them came or went in view, nearer than 250 m.
 // why: 1 has the stage tell of each place it looked for how it went (`Stage.why`).
@@ -11,12 +11,12 @@ const g = P.parts.grids, v3 = cam.position.clone();
 // where in the picture a place is, and whether the land lets one see it
 const seen = (x, y, z) => { const p = v3.clone().set(x - P.origin().x, y, P.origin().z - z), d = p.distanceTo(cam.position), q = p.clone().project(cam), me = P.where(); if (q.z > 1) return { in: false, u: 9, d }; let clear = true; for (let k = 1; k < 16 && clear; k++) if (g.height(me.x + ((x - me.x) * k) / 16, me.z + ((z - me.z) * k) / 16) > cam.position.y + ((y - cam.position.y) * k) / 16) clear = false; return { in: Math.abs(q.x) < 1 && Math.abs(q.y) < 1 && clear, u: q.x, d }; };
 const tall = (a, m) => (1.35 * a.size) / (2 * Math.tan((cam.fov * Math.PI) / 360) * Math.max(1, m)) * 100;
-for (const [from, pace = 1, secs = 90, first = from] of o.at) {
-  let km = first, there = false; P.walk(false, pace);
+for (const [from, pace = 1, secs = 90] of o.at) {
+  let km = o.road ? (await P.dayAt(from * 1000)) / 1000 : from, there = false; P.walk(false, pace);
   // (metres of the road and of the day's walk are not the same: once there, one sees by how much)
   for (let n = 0; n < (o.road ? 3 : 1); n++) {
     const t0 = performance.now(); there = false; void P.seek(km * 1000); for (let k = 0; performance.now() - t0 < o.wait * 1000; k++) { await rest(5); if (k > 4 && P.ready() && P.aim() === undefined && Math.abs(P.where().day - km * 1000) < 250) { there = true; break; } }
-    const by = from - P.mark() / 1000; if (!there || Math.abs(by) < 0.05) break; if (o.road && n < 2) km += by;
+    const by = from - P.mark() / 1000; if (!there || Math.abs(by) < 0.05) break; if (o.road && n < 2) km += 0.5 * by;
   }
   if (!there) { out.push(`${km} km: NOT there`); continue; }
   // (whoever stands there is made and put there before we set out: the page's clock goes faster here than its workers)

@@ -5,7 +5,7 @@ import type { Params } from "../concept/models/types";
 import { CAVE, caveLine } from "./caves";
 import { canyonMarks } from "./lands/canyon-things";
 import { floodMarks } from "./lands/flood";
-import { moorMarks } from "./lands/moor";
+import { loom, moorMarks } from "./lands/moor";
 import { CLOVEN, COAST, LONG, SKY, fjordAt, GREAT, ISLES, onRim, onStep, PASS, PASS_LONG, RIDGE, aloftWay, coastEdge } from "./newlands";
 import { hash2 } from "../vista/common";
 import { ropeWay } from "../concept/models/painted-canyon";
@@ -83,7 +83,7 @@ const MARKS: Record<string, () => Piece[][]> = {
     // on the island, under the hole in the roof, the one tree there is
     ((): Piece[] => { const over = Math.abs(CAVE.hd - caveLine(CAVE.mid)) < 20, side = CAVE.foot[1] > 0 ? 1 : -1; return [{ model: "ancient-oak", seed: CAVE.seed % 7, s: CAVE.mid + 2, d: CAVE.hd + (over ? 0.78 * CAVE.isle * side : 0), size: 1.5 }, { model: "shrine", seed: 1, params: { lit: 1 }, s: CAVE.mid - 8, d: CAVE.hd - 14 * side, to: "out", round: side > 0 ? 0 : Math.PI }]; })(),
     // lanterns along the ravine that leads up to the mouth, nearer to each other the nearer one is; and away from it on the other side
-    ...[[-600, 450, -340], [250, -170, 100], [90, -180, 300], [-460, 640]].map((l, t) => l.map((m) => Math.sign(m) * ((t < 2 ? CAVE.mouth - Math.abs(m) : CAVE.out + Math.abs(m))))).map((l, t): Piece[] => l.map((m, i): Piece => ({ model: "polelantern", seed: (t + i) % 4, params: { lit: 1 }, s: Math.abs(m), d: m > 0 ? 4.4 : -4.4, round: i }))),
+    ...[[-600, 450, -340], [250, -170, 100], [90, -180, 300], [-240, 370]].map((l, t) => l.map((m) => Math.sign(m) * ((t < 2 ? CAVE.mouth - Math.abs(m) : CAVE.out + Math.abs(m))))).map((l, t): Piece[] => l.map((m, i): Piece => ({ model: "polelantern", seed: (t + i) % 4, params: { lit: 1 }, s: Math.abs(m), d: m > 0 ? 4.4 : -4.4, round: i }))),
   ],
   "High pass": () => {
     const P = PASS, two = P.over > P.top + 1, great = P.lakes[P.lakes.length - 1], small = P.lakes[0] !== great && P.lakes[0][0] < P.top ? P.lakes[0] : undefined, R = (i: number, a: number, b: number) => a + (b - a) * hash2(i, 5, 695 + P.n), K = P.side, face = (d: number, t: number) => (d < 0 ? Math.PI : 0) + t;
@@ -103,6 +103,8 @@ const MARKS: Record<string, () => Piece[][]> = {
     // on the way down: a hamlet above the great lake
     [0, 1, 2, 3].slice(0, 2 + Math.floor(3 * hash2(2, 5, 695 + P.n))).map((i): Piece => ({ model: i === 3 ? "hayrack" : "timberhouse", seed: (i + P.seed) % 4, params: { lit: 0.6 }, s: great[0] - 108 + 42 * i - (i === 3 ? 100 : 0), d: K * (i === 3 ? 104 : 118 + 14 * (i % 2)), to: "out", round: face(K, 0.2 - 0.3 * (i % 2)) })),
     [{ model: "ruin", seed: 3, s: Math.min(PASS_LONG - 500, great[0] + 350), d: -34 * K, size: 1.4, to: "out" }],
+    // (and beside the way, up to the gap and down from it, something every 120 to 220 m: over 2.5 km of meadow one saw the same two mountains and nothing near, 4 January 2027)
+    ...passLooms().map((p) => loom(p, P.seed)),
   ]; },
   // (each island its own: newlands.ts, `ISLES`, whose middles lie on the way at 1835, 1989, 2229, 2505, 2723 and 2901 m. Doors look at the way; the orchard's steps and the lake lie on its other side)
   "Floating islands": () => {
@@ -180,6 +182,17 @@ export function marksOf(name: string): Stood[] | undefined {
     if (p.at === "air" && h > y - 2.5 * Number(p.params?.size ?? 0) - 6) return [];
     return [{ model: p.model, seed: p.seed ?? 0, params: p.params ?? {}, x: o.x, y: y + (p.up ?? 0), z: o.z, fx: k * (ax * c - az * s), fz: k * (ax * s + az * c), size: p.size ?? 1, afloat: p.afloat, r: p.reach ?? REACH[p.model] ?? 4 }];
   });
+}
+/** What stands beside the way over the pass: blocks that have come down, pines bent by the wind, a wall of a sheepfold, a heap of stones, never the same twice running. Not in the gap, not in the brook (some 64 m off), not in a lake nor before the great one, nor where somebody lives. */
+export function passLooms(): Parameters<typeof loom>[0][] {
+  const P = PASS, out: Parameters<typeof loom>[0][] = [], KINDS = ["blocks", "grove", "oldwall", "blocks", "pine", "cairn", "grove", "wall"] as const, FAR = { blocks: [14, 27], grove: [15, 24], oldwall: [8, 13], pine: [10, 20], cairn: [8, 11], wall: [15, 26] }, HALF: Record<string, number> = { oldwall: 34, blocks: 20, grove: 30 };
+  let was = "", i = 0; for (let s = 130 + 90 * hash2(0, 1, 697 + P.n); s < PASS_LONG - 160; i++) {
+    const R = (k: number) => hash2(i, k, 697 + P.n), kind = KINDS[Math.floor(KINDS.length * R(2))], half = HALF[kind] ?? 8, off = FAR[kind][0] + (FAR[kind][1] - FAR[kind][0]) * R(3), k = s > P.over && s < P.over + 1300 ? -P.side : R(4) < 0.5 ? -1 : 1;
+    if ([P.top, P.over].some((g) => Math.abs(s - g) < 110 + half)) { s += 30; continue; }
+    if (kind === was || P.lakes.some((l) => Math.sign(l[1]) === k && Math.hypot(s - l[0], (k * off - l[1]) * 1.25) < 1.35 * l[2] + 20)) { s += 6; continue; }
+    out.push({ s, d: k * off, kind, seed: Math.floor(6 * R(5)) }); was = kind; s += 2 * half + 95 + 95 * R(6);
+  }
+  return out;
 }
 /** How far they reach (m): nothing else is built there, and nothing grows. */
 const REACH: Record<string, number> = { caveroof: 0, glowcaps: 2, skystone: 0, cloven: 0, canyonroof: 60, townvault: 88, townwork: 0, stall: 2, pots: 1, crates: 1, handcart: 1.5, canyonlights: 1, canyonbrow: 20, canyonfalls: 5, edgehouse: 5, kitepost: 1, flagline: 0, washline: 0, lookout: 2, onetree: 1.5, mudhouse: 6, seaarch: 30, seastack: 14, giantbones: 30, ropebridge: 20, rocktower: 14, "painted-peatcut": 5, "painted-moorhut": 6, "painted-waystone": 1, fjordhouse: 7, hayrack: 4, stilthut: 7, levernet: 6, polelantern: 1, fishtrap: 6, drownedshrine: 2, menhir: 1.6, trilithon: 3, ruin: 9, castle: 24, drownedstair: 30, sailboat: 5, firetower: 7, windmill: 7, timberhouse: 7, beehive: 3, shrine: 1.5, cairn: 2, flatboat: 4, lotusbed: 6 };

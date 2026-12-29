@@ -28,6 +28,16 @@ export function canyonMarks(): Piece[][] {
   if (B) out.push([{ model: "giantbones", seed: B.seed, params: { wall: 0 }, s: B.at, d: -17.2, up: -0.4 },
     // (its wall's face lies 1.5 m behind its middle; one sees it from the bench. And who digs them out)
     { model: "folk-hoe", s: B.at - 11, d: -7.5, round: 2.4 }, { model: "folk-hoe-2", s: B.at + 5, d: -8.5, round: 1.7 }, { model: "folk-pails", s: B.at + 15, d: -6, round: 0.4 }]);
+  // (a village on top of the rock the river goes round: houses close together about its head, and some along its neck; each on level ground, a stone's throw from the edge)
+  if (C.bend?.kind === "village") {
+    const E = C.bend, head = rimAt(E.at) + E.out, l: Piece[] = []; for (let i = 0; i < 160 && l.length < 26; i++) { const v = i < 90 ? (hash2(i, 1, 685 + C.n) - 0.5) * 1.3 * E.thick : 40 + 150 * hash2(i, 1, 685 + C.n), a = (hash2(i, 2, 685 + C.n) - 0.5) * (v > 40 ? 0.95 : 1.3) * E.thick; if (v < 0 && Math.hypot(a, v) > 0.68 * E.thick) continue; const s = E.at + a, d = head + v; if (l.some((o) => Math.hypot(o.s - s, o.d - d) < 15)) continue; const tower = hash2(i, 3, 685 + C.n) < 0.2; l.push(tower ? { model: "beehive", seed: 5, s, d, to: "out", size: 2.6 } : { model: "mudhouse", seed: i % 5, params: { lit: 1, earth: EARTH[i % 4] }, s, d, to: "out", round: Math.PI + 0.6 * (hash2(i, 4, 685 + C.n) - 0.5), size: 1.6 + 0.5 * hash2(i, 5, 685 + C.n) }); }
+    out.push(l.filter((p) => p.d < head + 0.2 * E.thick), l.filter((p) => p.d >= head + 0.2 * E.thick));
+  }
+  // (houses at both heads of the bridge over the inner gorge, lamps by its posts, flags over the way, somebody who sells tea)
+  const X = C.crossing; if (X?.kind === "village") for (const k of [-1, 1]) {
+    const h = handAt(X.at + k * 60), at = (a: number) => X.at + k * (X.gap + a), l: Piece[] = ([[17, 15], [33, 27], [21, -17], [38, -14], [52, 17], [30, -34], [58, -27]] as const).map(([a, d], i): Piece => { const da = 4 * (hash2(i, k + 2, 686 + C.n) - 0.5); return i === 4 && k > 0 ? { model: "beehive", seed: 5, s: at(a), d: d + da, to: "out", size: 1.6 } : { model: "mudhouse", seed: (i + (k > 0 ? 2 : 0)) % 5, params: { lit: 1, earth: EARTH[(i + 1) % 4] }, s: at(a + da), d, to: "out", round: (d > 0 ? Math.PI : 0) + 0.3 * (hash2(i, k + 5, 686 + C.n) - 0.5), size: 1.15 }; });
+    out.push(l, [...[9, 31, 54].map((a, i): Piece => ({ model: "polelantern", seed: i, params: { lit: 1 }, s: at(a), d: i % 2 ? -5.4 : 5.4, to: "out", round: i % 2 ? 0 : Math.PI })), { model: "flagline", seed: k + 1, params: { span: 23, sag: 0.08 }, s: at(26), d: 0, to: "out", up: 9.4 }, { model: "stall", seed: k + 1, s: at(24), d: 8.6 * h, to: "out", round: h > 0 ? Math.PI : 0, size: 1.15 }, { model: "folk-tea", s: at(44), d: 7.6, to: "out", round: 2 }, { model: "folk-pails", s: at(36), d: -7.2, to: "out", round: 1 }]);
+  }
   // (from the rim over to a piece of the plain that was left standing)
   if (O) out.push(...[-1, 1].map((k): Piece[] => { const { span, sag, up, out } = ROPE(rimAt(O.at + k * O.by), O.gap); return [{ model: "ropebridge", seed: 0, params: { span, sag }, up, s: O.at + k * O.by, d: out(0), to: "out", at: "rim" }]; }),
     [{ model: "cairn", seed: 2, s: O.at + 0.3 * O.by, d: rimAt(O.at + 0.3 * O.by) + O.gap + 1.6 * O.thick, size: 1.4 }]);

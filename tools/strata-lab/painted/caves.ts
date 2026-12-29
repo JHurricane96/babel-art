@@ -51,6 +51,8 @@ export function ridgeAt(s: number, d: number, x: number, z: number): number {
   // (the lesser of its front, its back and its top)
   const h = Math.min(face(a), face(b)); return Math.min(h, lerp(h, top, 0.8));
 }
+/** How far off the road the lake's shore lies in a hall with a lake on one side: here at one's feet, there 26 m off (it went along the road as straight as a quay, 29 December 2026). */
+const shoreOff = (s: number, C = CAVE) => 27 * smooth(0.3, 0.72, vnoise(s / 58, 8.5, 753 + C.n));
 /** How high the floor is over the way's own height before the ridge. */
 function floorAt(s: number, d: number, x: number, z: number, inside: number): number {
   const C = CAVE, l = caveLine(s), off = Math.abs(d - l), at = hallAt(s), H = at?.h, W = at?.W ?? 0, hall = H && s > H.from - 8 && s < H.to + 8 ? smooth(24, 46, W) : 0, bumps = 0.5 * (vnoise(x / 6, z / 6, 728) - 0.5), low = C.lake - 4.5, wild = 14 * (vnoise(x / 24, z / 24, 729) - 0.5);
@@ -59,7 +61,7 @@ function floorAt(s: number, d: number, x: number, z: number, inside: number): nu
   if (H === C.great) {
     const o = Math.hypot(s - C.mid, d - C.hd); h = Math.max(h, lerp(low, 2.9 + bumps, smooth(C.isle + 7, C.isle - 5, o + 6 * (vnoise(x / 9, z / 9, 730) - 0.5))));
     // (dry ground on one side of the road; or everywhere but round the island)
-    if (C.kind !== "lake") h = Math.max(h, lerp(low, 0.35 + 1.4 * bumps + 1.6 * smooth(0.5, 0.8, vnoise(x / 19, z / 19, 747)), C.kind === "shore" ? smooth(-3, 11, (d - l) * C.dry + 0.8 * wild) : smooth(C.isle + 24, C.isle + 38, o + 1.3 * wild)));
+    if (C.kind !== "lake") h = Math.max(h, lerp(low, 0.35 + 1.4 * bumps + 1.6 * smooth(0.5, 0.8, vnoise(x / 19, z / 19, 747)), C.kind === "shore" ? smooth(-3, 11, (d - l) * C.dry + 0.8 * wild + shoreOff(s, C)) : smooth(C.isle + 24, C.isle + 38, o + 1.3 * wild)));
   } else h = Math.max(h, 0.3 + 1.2 * bumps + 1.8 * smooth(0.5, 0.8, vnoise(x / 17, z / 17, 748)) * smooth(5, 14, off));
   h = Math.max(h, lerp(low, 0.25, smooth(8.5, 3.6, off + 1.4 * (vnoise(x / 4, z / 4, 731) - 0.5))));
   // in the passage: level, the river beside the road on the way in, dry on the way out
@@ -107,10 +109,10 @@ export function caveRoof(s: number, d: number, x: number, z: number, lap = 7): {
 // ---- How a day is laid out ------------------------------------------------------------------------------------------------------------------------------------------------
 const KINDS = ["lake", "shore", "pools"] as const;
 function lay(seed: number, go: number): Cave {
-  // (it comes on two days of every four: which kind it is goes round, and so does where a second hall lies)
-  const day = dayOf(seed), nth = 2 * Math.floor(day / 4) + (((day % 4) + 4) % 4 & 1), D = new Dice(Math.imul(seed % 1e8, 6373) + go * 104729 + 29), kind = KINDS[((nth % 3) + 3) % 3], second = (["after", "before", "none", "before", "after"] as const)[((nth % 5) + 5) % 5], turn = D.chance(0.5) ? 1 : -1,
-    halls: Hall[] = [], line: [number, number][] = [], half = D.from(16.5, 20.5), small = () => ({ long: D.from(130, 205), w: D.from(54, 82), high: D.from(36, 48) }), big = { long: D.from(400, 640), w: D.from(112, 176), high: D.from(50, 72) },
-    list = [...(second === "before" ? [small()] : []), big, ...(second === "after" ? [small()] : [])], ways = Array.from({ length: list.length + 1 }, () => D.from(135, 215)), all = list.reduce((a, q) => a + q.long, 0) + ways.reduce((a, q) => a + q, 0), mouth = D.from(930, Math.min(1480, 2740 - all));
+  // (it comes on two days of every four: which kind it is goes round, and so does where the smaller halls lie. The road comes out near the country's end: 1.5 km of plain meadow lay behind it, 2026-12-29)
+  const day = dayOf(seed), nth = 2 * Math.floor(day / 4) + (((day % 4) + 4) % 4 & 1), D = new Dice(Math.imul(seed % 1e8, 6373) + go * 104729 + 29), kind = KINDS[((nth % 3) + 3) % 3], second = (["both", "two before", "after", "both", "two after", "before"] as const)[((nth % 6) + 6) % 6], turn = D.chance(0.5) ? 1 : -1,
+    halls: Hall[] = [], line: [number, number][] = [], half = D.from(16.5, 20.5), small = () => ({ long: D.from(140, 225), w: D.from(54, 86), high: D.from(36, 48) }), big = { long: D.from(460, 680), w: D.from(112, 176), high: D.from(50, 72) },
+    list = [...Array.from({ length: { both: 1, before: 1, "two before": 2, after: 0, "two after": 0 }[second] }, small), big, ...Array.from({ length: { both: 1, after: 1, "two after": 2, before: 0, "two before": 0 }[second] }, small)], ways = Array.from({ length: list.length + 1 }, () => D.from(135, 215)), all = list.reduce((a, q) => a + q.long, 0) + ways.reduce((a, q) => a + q, 0), mouth = D.from(Math.max(860, 2560 - all), Math.max(880, 2920 - all));
   let s = mouth, v = 0, hand = turn; line.push([mouth - 20, 0]);
   list.forEach((q, i) => {
     // (a bend that hides the hall one comes to; through it, or along one of its walls)
@@ -121,8 +123,9 @@ function lay(seed: number, go: number): Cave {
   line.push([out + 20, 0]);
   C.mid = great.mid + D.from(-0.14, 0.14) * big.long; const l = caveLine(C.mid, C), over = kind === "lake" && D.chance(0.55); C.hd = over ? l : l + (kind === "shore" ? -C.dry : l > 0 ? -1 : 1) * D.from(46, Math.max(50, 0.42 * great.w)); C.foot = [D.from(-9, 9), D.pick([-1, 1]) * D.from(9, 15)];
   // ---- the light: toadstools in every passage and hall, more of them the further in; none in the rock, in the road or on the island
-  const wets = (s: number, d: number) => kind === "lake" ? true : kind === "shore" ? (d - caveLine(s, C)) * C.dry < -14 : Math.abs(Math.hypot(s - C.mid, d - C.hd) - C.isle - 12) < 8,
-    cap = (from: number, to: number, side: number, h0: number, h1: number, inHall?: Hall) => { for (let i = 0; i < 50; i++) { const s = D.from(from, to), h = D.from(h0, h1), at = caveLine(s, C), sign = D.chance(0.5) ? 1 : -1, d = inHall ? inHall.d + D.from(-0.92, 0.92) * side : at + sign * D.from(8.6, side), off = Math.abs(d - at); if (off < 0.85 * h + 3.6 || [[-0.8 * h, 0], [0.8 * h, 0], [0, 0.8 * h], [0, -0.8 * h], [0, 0]].some(([a, b]) => caveIn(s + a, d + b, C) < 2 + 0.25 * h) || (inHall === great && Math.hypot(s - C.mid, d - C.hd) < C.isle + 0.9 * h + 4) || (s < great.mid && (d - at) * C.river > 0 && !inHall && off < 0) || C.caps.some((q) => Math.hypot(q.s - s, q.d - d) < 1.1 * (q.h + h) + 6)) continue; C.caps.push({ s, d, h, round: D.from(0, 6.28), ...(inHall === great && wets(s, d) ? { wet: true } : {}) }); return; } };
+  const wets = (s: number, d: number) => kind === "lake" ? true : kind === "shore" ? (d - caveLine(s, C)) * C.dry < -9 - shoreOff(s, C) : Math.abs(Math.hypot(s - C.mid, d - C.hd) - C.isle - 12) < 8,
+    // (none on the shore's very line, nor in the river: half under water, only their caps looked out)
+    cap = (from: number, to: number, side: number, h0: number, h1: number, inHall?: Hall) => { for (let i = 0; i < 50; i++) { const s = D.from(from, to), h = D.from(h0, h1), at = caveLine(s, C), sign = D.chance(0.5) ? 1 : -1, d = inHall ? inHall.d + D.from(-0.92, 0.92) * side : at + sign * D.from(8.6, side), off = Math.abs(d - at); if (off < 0.85 * h + 3.6 || [[-0.8 * h, 0], [0.8 * h, 0], [0, 0.8 * h], [0, -0.8 * h], [0, 0]].some(([a, b]) => caveIn(s + a, d + b, C) < 2 + 0.25 * h) || (inHall === great && Math.hypot(s - C.mid, d - C.hd) < C.isle + 0.9 * h + 4) || (kind === "shore" && inHall === great && Math.abs((d - at) * C.dry + shoreOff(s, C) + 2) < 7) || (s < great.mid && inHall !== great && Math.abs((d - at) * C.river - 11) < 5.2) || (kind === "pools" && inHall === great && Math.abs(Math.hypot(s - C.mid, d - C.hd) - C.isle - 30) < 11) || C.caps.some((q) => Math.hypot(q.s - s, q.d - d) < 1.1 * (q.h + h) + 6)) continue; C.caps.push({ s, d, h, round: D.from(0, 6.28), ...(inHall === great && wets(s, d) ? { wet: true } : {}) }); return; } };
   let at = mouth + 30; for (const h of halls) { for (let q = at; q < h.from - 20; q += 62) cap(q, Math.min(h.from, q + 50), 11.5, 3.6, 5.6); const many = h === great ? D.whole(8, 11) : D.whole(4, 7); for (let i = 0; i < many; i++) cap(h.from + 20, h.to - 20, h.w, h === great ? 6.5 : 5, h === great ? 14 : 10, h); at = h.to + 20; } for (let q = at; q < out - 50; q += 74) cap(q, Math.min(out - 30, q + 60), 11.5, 3.4, 5.2);
   // ---- lamps by the road, to its right and to its left by turns
   const every = Math.max(60, (out - mouth) / 19); C.lamps = [0, 1, 2].flatMap((t) => Array.from({ length: 30 }, (_, i) => mouth + 46 + every * i).filter((s, i) => i % 3 === t && s < out - 20 && Math.hypot(s - C.mid, caveLine(s, C) - C.hd) > C.isle + 3).map((s, i) => ({ t, i, s, d: caveLine(s, C) + ((i + t) % 2 ? 3.7 : -3.7) })));
@@ -131,7 +134,7 @@ function lay(seed: number, go: number): Cave {
   return C;
 }
 const faults = (C: Cave): string[] => {
-  const out: string[] = [], inHalls = C.halls.filter((h) => C.caps.filter((q) => q.s > h.from && q.s < h.to).length < 3); if (inHalls.length) out.push("a dark hall"); if (C.out > 2760) out.push("no room behind it");
+  const out: string[] = [], inHalls = C.halls.filter((h) => C.caps.filter((q) => q.s > h.from && q.s < h.to).length < 3); if (inHalls.length) out.push("a dark hall"); if (C.out > 2960) out.push("no room behind it");
   for (let s = C.mouth; s < C.out; s += 10) { if (caveIn(s, caveLine(s, C), C) < 9) { out.push("the road too near the rock"); break; } if (Math.abs(caveLine(s + 10, C) - caveLine(s, C)) > 4.3) { out.push("a sharp bend"); break; } }
   if (caveIn(C.mid, C.hd, C) < C.isle + 14) out.push("the island in the wall"); return out;
 };

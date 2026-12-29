@@ -39,7 +39,7 @@ function lay(seed: number, go: number): Flood {
   for (let k = 0; k < 40 && !F.shrine.s; k++) { const s = D.from(980, LONG - 980); if (free(s - 20, s + 20, 10)) (F.shrine = { s, d: hand() * D.from(22, 34) }), taken.push([s - 30, s + 30]); }
   for (let k = 0; k < D.whole(1, 3); k++) F.gardens.push({ s: vs + (D.chance(0.5) ? 1 : -1) * (half + D.from(35, 80) + 60 * (k >> 1)), n: D.whole(3, 7) });
   F.lotus.push({ s: stairs[0].s + D.from(-20, 6), d: Math.sign(stairs[0].d) * D.from(22, 27), n: 3, work: D.chance(0.6) }); for (let k = 0; k < D.whole(1, 3); k++) F.lotus.push({ s: D.from(900, LONG - 900), d: hand() * D.from(20, 30), n: D.whole(1, 4), work: D.chance(0.25) });
-  for (const e of [0, 1]) { const l: [number, number][] = []; for (let k = 0; k < 200 && l.length < 11 + e * 2 + (seed % 4); k++) { const u = D.from(-270, 770), d = hand() * (42 + 165 * D.one() ** 2); if (l.every(([a, b]) => Math.hypot(a - u, b - d) > 62)) l.push([u, d]); } F.giants.push(l); }
+  for (const e of [0, 1]) { const l: [number, number][] = []; for (let k = 0; k < 300 && l.length < 19 + e * 2 + (seed % 4); k++) { const u = D.from(-640, 770), d = hand() * (30 + 150 * D.one() ** 1.8); if (l.every(([a, b]) => Math.hypot(a - u, b - d) > 62)) l.push([u, d]); } F.giants.push(l); }
   return F;
 }
 function faults(F: Flood): string[] {
