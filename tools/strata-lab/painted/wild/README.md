@@ -34,6 +34,7 @@ What each of them was learned by, on 29 December 2026:
 | `npx tsx sums/four.ts [KIND ...]` | Steered at random and through all acts: do feet stand, does nothing jump. |
 | `npx tsx sums/planned.ts DAY.bin [--most=150 --only=NAME]` | The scenes a real day plans, each played where it is planned, on that day's land (`worlds.mjs` makes the file, with `LANDS=new`): which are missing, which do not fit, who ends up on a wall. |
 | `npx tsx sums/snaps.ts [NAME...] [--n=4]` | Does anybody snap from one pose into another? How much rump, chest, head, tail and feet change their speed within a thirtieth of a second, through every scene. |
+| `npx tsx sums/upset.ts DAY.bin` | How much of a day's scenes stays when 200 m of land are barred, or the road is 10, 100, 400 m longer? After every change to `day.ts`, `scout.ts` or `range.ts`. |
 | `npx tsx sums/scenes.ts NAME [--n=6 --from=1 --ends=caught --say]` | A scene played through day after day: how it goes and ends, bodies in each other, who leaves the room, what it costs. |
 | `node motion/view.mjs OUT --of=../wild/view.ts --js=FILE.js --part=...` | Strips and films of the plain stage, in this container. |
 
