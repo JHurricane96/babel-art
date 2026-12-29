@@ -263,6 +263,7 @@ export class Herds {
       return (k / n) * (wall ? 0.3 : 1);
     },
     lives: (kind, x, z) => groupsOf(this.g.film(x, z) ? this.g.here() : this.g.kind(x, z)).some((g) => g.some(([k]) => (PLAYED[k] ?? k) === kind)),
+    others: (x, z, r) => this.all.some((s) => !s.show && s.until === undefined && Math.abs(s.herd.home.x - x) < 60 && s.herd.animals.some((a) => Math.hypot(a.end.x - x, a.end.z - z) < r)),
     bring: (o, soft) => {
       for (const kind of new Set(o.play.animals.map((a) => a.kind))) {
         const cast = this.want(drawn(o.scene, kind)), band = this.free1(), herd = part(o, kind);
@@ -751,7 +752,7 @@ export class Herds {
             // (on ground that stands up from what lies behind it, so that they are seen against the view)
             up = this.g.height(x, z),
             // (and all of them in the picture: not under its lower edge, where the land falls away before us)
-            v = !this.free(x, z) || !this.free(x + 2, z + 1) || !this.firm(x, z, 3.2) || !this.dry(x, z, 3.2) || this.g.crowns(x, z, 5) > 0 || (here + 4.6 - up) / d > 0.3 || !this.seen(w.x, w.z, x, z, 0.8) ? 0 : 1 + 0.09 * Math.max(-6, Math.min(3, up - here)) + 0.05 * Math.min(8, up - this.g.height(w.x + Math.sin(a) * (d + 30), w.z + Math.cos(a) * (d + 30))) - this.all.filter((h) => Math.hypot(h.herd.home.x - x, h.herd.home.z - z) < 14).length;
+            v = !this.free(x, z) || !this.free(x + 2, z + 1) || !this.firm(x, z, 3.2) || !this.dry(x, z, 3.2) || this.g.crowns(x, z, 5) > 0 || (here + 4.6 - up) / d > 0.3 || !this.seen(w.x, w.z, x, z, 0.8) || this.stage.holds(x, z, 6) ? 0 : 1 + 0.09 * Math.max(-6, Math.min(3, up - here)) + 0.05 * Math.min(8, up - this.g.height(w.x + Math.sin(a) * (d + 30), w.z + Math.cos(a) * (d + 30))) - this.all.filter((h) => Math.hypot(h.herd.home.x - x, h.herd.home.z - z) < 14).length;
           if (v > most) (most = v), (best = [x, z, side]);
         }
         if (best)
@@ -971,7 +972,7 @@ export class Herds {
   }
   /** Tell the card (each frame that is drawn). */
   tell(now: number) {
-    this.thrown.tell(this.stage.on.flatMap((o) => o.play.marks?.(now) ?? []), this.g.origin, this.g.height, (x, z) => snowy(BIOMES[this.g.kind(x, z)]), (x, z) => earthy(BIOMES[this.g.kind(x, z)].earth));
+    this.thrown.tell(this.stage.on.flatMap((o) => o.play.marks?.(now) ?? []), this.g.origin, this.g.height, /* (where the land is not laid yet it has no kind: 255) */ (x, z) => { const b = BIOMES[this.g.kind(x, z)]; return !!b && snowy(b); }, (x, z) => earthy((BIOMES[this.g.kind(x, z)] ?? BIOMES[0]).earth));
     for (const h of this.all) {
       const come = h.soft ? 1 - Math.min(1, (now - h.since) / 3) : 0,
         go = h.until === undefined ? 0 : Math.min(1, (now - h.until) / 1.5),

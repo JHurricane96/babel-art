@@ -55,6 +55,8 @@ export interface Planned {
   toward?: boolean;
   /** So long they lived before it began when it was gone through beforehand (s): the same in earnest, or they stand elsewhere by then. */
   lived?: number;
+  /** Where they ran then, in squares of six metres (`square`): nobody else is to stand there. */
+  runs?: Set<number>;
   /** What it was told of the road and of us then (stage.ts, `known`). */
   again?: () => { now: number; place: Place; play?: Played; real?: boolean };
   /** How much it is worth looking at (0 to 1): the camera and the three go by it. */
