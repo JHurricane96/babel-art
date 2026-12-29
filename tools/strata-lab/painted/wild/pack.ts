@@ -43,7 +43,8 @@ export abstract class Scene0 implements Played {
       // (who has got too near to it goes off it, at once and by the shortest way)
       /* (along our road, and away from it) */ const [ax, az] = this.along(b.x, b.z, Math.sin(w.yaw) * go, Math.cos(w.yaw) * go), way = near(w.yaw, Math.atan2(ax, az));
       if (Math.abs(way) > 0.05 && !this.taken(b.x + 0.09 * go * ax, b.z + 0.09 * go * az)) q.by = way; else if (first) { const was = this.bent.get(b)?.by ?? 0, s = was ? Math.sign(was) : Math.sin(b.yaw - w.yaw) >= 0 ? 1 : -1; let best = 0; for (const o of [0.35, 0.7, 1.1, 1.6, 2.2]) { if (!bad(w.yaw + s * o)) { best = s * o; break; } if (!bad(w.yaw - s * o)) { best = -s * o; break; } } q = best ? { by: best, slow: first < 0.6 ? 0.7 : 1 } : { by: Math.PI * 0.8 * s, slow: first < 0.6 ? 0.15 : 0.4 }; } this.bent.set(b, q); } w.yaw = this.around(b, w.yaw + q.by, Math.max(b.v, v)); w.v *= q.slow; }); }
-  begin(_now: number) { if (this.b < 0) this.b = 0; }
+  /** (From here on with chances of its own: so it goes as it was rehearsed, however long they grazed before.) */
+  begin(_now: number) { if (this.b < 0) (this.b = 0), (this.R = rng(((this.p.seed ^ 0x2f6e2b1) >>> 0) || 7)); }
   abstract step(dt: number): void; abstract long: number;
   done(_now: number) { return this.b < 0 ? 0 : clamp(this.b / this.long); }
   leave(now: number) { this.gone = true; return now + (this.left ||= 12); }

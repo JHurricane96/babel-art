@@ -42,7 +42,7 @@ class Hunt extends Scene0 {
   step() {
     const { b: t, R } = this, H = this.prey, W = this.wolves, live = H.filter((h) => !h.down); let cx = 0, cz = 0; for (const h of live) (cx += h.x / live.length), (cz += h.z / live.length);
     // ---- The herd.
-    if (t >= 0 && this.told < 0) { let who = -1, d = 1e9; H.forEach((h, i) => { const e = this.nearest(h, W)[1]; if (e < d) (d = e), (who = i); }); if (d < this.how.near || t > 9.5 + (this.how.cat ? 1 : 0)) { this.told = t; const w = this.mood[who], at = H[who].mid; this.mood.forEach((m, i) => { const q = H[i].mid; m.alarm = t + (m === w ? 0 : 0.35 + Math.hypot(q.x - at.x, q.z - at.z) / 24 + 0.25 * R()); }); } }
+    if (t >= 0 && this.told < 0) { let who = -1, d = 1e9; H.forEach((h, i) => { const e = this.nearest(h, W)[1]; if (e < d) (d = e), (who = i); }); if ((d < this.how.near && t > 7.5) || t > 9.5 + (this.how.cat ? 1 : 0)) { this.told = t; const w = this.mood[who], at = H[who].mid; this.mood.forEach((m, i) => { const q = H[i].mid; m.alarm = t + (m === w ? 0 : 0.35 + Math.hypot(q.x - at.x, q.z - at.z) / 24 + 0.25 * R()); }); } }
     if (this.told >= 0 && this.bolted < 0 && t > this.told + 1.35) this.bolted = t;
     const run = this.bolted < 0 ? -1 : t - this.bolted;
     this.flock(H, (h, i): Mind => {
@@ -80,7 +80,7 @@ class Hunt extends Scene0 {
       const r = this.role[i], me = w.mid, S = Math.sin(this.p.face), C = Math.cos(this.p.face); if (t < 0) return;
       if (this.bolted < 0) {
         // up, and low toward them, in a bow whose ends go round; still whenever a head is up near by
-        if (t < 0.4 + r.lag * 2) return; w.rest(false); if (w.lying) return; const [h, d] = this.nearest(me, H), seen = H.some((q) => q.is === "looks" && this.told < 0 && Math.hypot(q.x - me.x, q.z - me.z) < 32 && Math.abs(near(q.yaw, Math.atan2(me.x - q.x, me.z - q.z))) < 1.3), tx = cx - S * 9 * (1 - Math.abs(r.side) * 1.1) + C * r.side * 17, tz = cz - C * 9 * (1 - Math.abs(r.side) * 1.1) - S * r.side * 17; w.is = "stalks"; w.eyes = h?.mid; const v = this.told >= 0 ? 0 : (this.how.cat ? 0.75 : 1) * (seen ? (this.how.cat ? 0 : 0.7) : d > 24 ? 3.2 : 2.1); w.go(v, Math.atan2(tx - me.x, tz - me.z)); return;
+        if (t < 0.4 + r.lag * 2) return; w.rest(false); if (w.lying) return; const [h, d] = this.nearest(me, H), seen = H.some((q) => q.is === "looks" && this.told < 0 && Math.hypot(q.x - me.x, q.z - me.z) < 32 && Math.abs(near(q.yaw, Math.atan2(me.x - q.x, me.z - q.z))) < 1.3), tx = cx - S * 9 * (1 - Math.abs(r.side) * 1.1) + C * r.side * 17, tz = cz - C * 9 * (1 - Math.abs(r.side) * 1.1) - S * r.side * 17; w.is = "stalks"; w.eyes = h?.mid; const v = this.told >= 0 || d < 0.85 * this.how.near ? 0 : (this.how.cat ? 0.75 : 1) * (seen ? (this.how.cat ? 0 : 0.7) : d > 24 ? 3.2 : 2.1); w.go(v, Math.atan2(tx - me.x, tz - me.z)); return;
       }
       const one = this.one; w.eyes = undefined;
       if (this.over >= 0 || r.done) {
