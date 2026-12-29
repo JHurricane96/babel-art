@@ -169,7 +169,7 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
     return shoulder(onWay, (a, b) => (grids.flooded(a, b) ? -1e9 : grids.height(a, b)), ground1.kept, s, side);
   },
   herds: Herds = new Herds(
-    { get origin() { return origin; }, height: (a, b) => grids.height(a, b), deep: (a, b) => grids.bed(a, b), kind: (a, b) => grids.kind(a, b), film: (a, b) => grids.film(a, b), field: (a, b) => grids.flooded(a, b), filmy: () => grids.filmy(), pool: (a, b) => grids.pool(a, b, eye.x + origin.x, eye.z + origin.z), here: () => named, crowns: (a, b, r) => wood.crowns(a, b, r), low: (a, b, r) => low.crowns(a, b, r), tread: (a, b): number => treads(road1, a, b, works.tread(a, b, grids.height(a, b))), narrow: (s, side): number => Math.min(works.narrow(s), roomOn(road1, marked(s)), beside(s, side)), leaps: (s) => { const l = stonesAt(s); return !!l && s > l[0].s - 4 && s < l[l.length - 1].s + 4; }, /* (nor in the town under the canyon's rock: horses galloped through its street) */ ledge: (a, b) => grids.ledge(a, b) || inTown(a, b), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
+    { get origin() { return origin; }, height: (a, b) => grids.height(a, b), deep: (a, b) => grids.bed(a, b), kind: (a, b) => grids.kind(a, b), film: (a, b) => grids.film(a, b), field: (a, b) => grids.flooded(a, b), filmy: () => grids.filmy(), pool: (a, b) => grids.pool(a, b, eye.x + origin.x, eye.z + origin.z), here: () => named, crowns: (a, b, r) => wood.crowns(a, b, r), low: (a, b, r) => low.crowns(a, b, r), built: (a, b, r) => works.built(a, b, r), tread: (a, b): number => treads(road1, a, b, works.tread(a, b, grids.height(a, b))), narrow: (s, side): number => Math.min(works.narrow(s), roomOn(road1, marked(s)), beside(s, side)), leaps: (s) => { const l = stonesAt(s); return !!l && s > l[0].s - 4 && s < l[l.length - 1].s + 4; }, /* (nor in the town under the canyon's rock: horses galloped through its street) */ ledge: (a, b) => grids.ledge(a, b) || inTown(a, b), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
     (kind) => ask({ type: "beast", kind, detail: lite ? 0 : /^walker-/.test(kind) ? 2 : 1 }).then((d) => { if (d.beast.cloak) party.dress(kind, d.beast.cloak); return d.beast; }),
     (t) => renderer.initTexture(t),
   ),
@@ -195,6 +195,8 @@ herds.stage.hand = Q.get("scenes")?.split(",") ?? Object.keys(herds.stage.scenes
 if (WITH_PARTY) herds.first = PARTY.map((o) => o.kind);
 works.on = !without("works");
 works.changed = life.changed = herds.stage.changed = () => grass.mow([...works.all.flatMap((w) => w.site.mown), ...life.grazed, ...herds.stage.mown].map((m) => ({ m, d: Math.hypot(m[0] - eye.x - origin.x, m[1] - eye.z - origin.z) })).sort((a, b) => a.d - b.d).map((q) => q.m));
+herds.stage.much = () => ($("loading").hidden ? (lite ? 3 : 6) : 30);
+if (trial) herds.stage.tells = (t) => console.info(`the animals' stage, ${t}`);
 herds.stage.clears = (at, soft) => { low.clearing(at, soft && $("loading").hidden); light.stale = true; grass.fresh(); };
 works.wet = (x, z) => grids.kind(x, z) === 255 && !grids.film(x, z) && !spanned(road1, x, z) && Math.abs(x - origin.x - eye.x) < 900 && Math.abs(z - origin.z - eye.z) < 900;
 motes.on = !without("motes");
@@ -1479,6 +1481,10 @@ async function travel(p: Spot, i: number): Promise<boolean> {
   works.step(walker(), origin);
   // (and they stand there in it: they came a frame later, or as long after as their shapes took, all at once: antelopes 37 m off, `walk.mjs jumps`. If there are none yet, they come softly)
   herds.step(walker(), 0);
+  // (a great scene near by is looked for a place, and gone through, while nothing is shown yet: wild/stage.ts)
+  herds.stage.hastens(false);
+  for (const t = performance.now(); herds.stage.urgent && performance.now() - t < 1700; herds.step(walker(), 0)) { await new Promise((f) => setTimeout(f, 0)); if (my !== trip) return false; herds.stage.hastens(performance.now() - t > 1400); }
+  herds.stage.hastens(false);
   herds.met1 = true;
   say("");
   // (and the grass round it short: it was seen to go down for four seconds, by every village one came to)
@@ -1765,7 +1771,7 @@ function about(): Here {
   return { now: time, x, z, yaw: eye.yaw, going, way: walkOn ? Math.atan2(ax - x, az - z) : eye.yaw, biome: Math.max(0, named), hour: moment.hour, origin, up: rise.now, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), crowns: wood.crowns, open: bare, on: walkOn ? (d) => onWay(along + d) : undefined };
 }
 /** And the herds. */
-const walker = () => ({ now: time, x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw, along, long: way.length > 1 ? wayEnd() : 0, at: onWay, raw: rawWay, going, want: walkOn ? WALK * pace : 0, half: half(), mark: (s: number) => markOf(stones, s), of: (m: number) => alongOf(stones, m) });
+const walker = () => ({ now: time, x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw, along, long: way.length > 1 ? wayEnd() : 0, at: onWay, raw: rawWay, going, want: walkOn ? WALK * pace : 0, would: WALK * pace, half: half(), mark: (s: number) => markOf(stones, s), of: (m: number) => alongOf(stones, m) });
 /** One step of everything but the drawing. */
 function advance(dt: number) {
   ticks++;
