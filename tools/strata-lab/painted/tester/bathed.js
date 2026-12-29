@@ -10,7 +10,7 @@ for (const [from, pace = 1, secs = 120] of o.at) {
   for (let k = 0; k < 30 * secs; k++) {
     P.step(1 / 30); P.set({ time: P.time() + 1 / 30 }); if (k % 5 === 0) await rest(); if (k % 6) continue; P.pose(0.2); const t = P.time();
     for (const s of st.on) if (s.scene.name === o.scene && s.begun !== undefined) for (const w of o.when) if (t - s.begun >= w && !told.has(s.id + w)) {
-      told.add(s.id + w); const place = st.house.place; out.push(`${s.id}, ${w} s: ` + s.play.animals.map((a) => { const m = a.at(t); return `${a.kind} thinks ${place.deep(m.x, m.z).toFixed(2)}, bed ${g.bed(m.x, m.z).toFixed(2)}, kind ${g.kind(m.x, m.z)}, film ${g.film(m.x, m.z)}, land ${g.height(m.x, m.z).toFixed(2)}, stands at ${m.y === undefined ? "the land" : m.y.toFixed(2)}`; }).join("; "));
+      told.add(s.id + w); const place = st.house.place; out.push(`${s.id}, ${w} s: ` + s.play.animals.map((a, i) => { const m = a.at(t), q = s.play.all?.[i], to = q?.to; return `${to ? `[${Math.hypot(to[0] - m.x, to[1] - m.z).toFixed(1)} m from its place, ${place.deep(...to).toFixed(2)} deep there, ${q.b?.is ?? ""} ${q.b?.busy ?? ""}] ` : ""}${a.kind} thinks ${place.deep(m.x, m.z).toFixed(2)}, bed ${g.bed(m.x, m.z).toFixed(2)}, kind ${g.kind(m.x, m.z)}, film ${g.film(m.x, m.z)}, land ${g.height(m.x, m.z).toFixed(2)}, stands at ${m.y === undefined ? "the land" : m.y.toFixed(2)}`; }).join("; "));
     }
   }
 }
