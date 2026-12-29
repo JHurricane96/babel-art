@@ -431,7 +431,7 @@ export class Herds {
     }
     return k > 0;
   }
-  /** A band nobody has. (While the three are not there yet, as many as they need are kept for them: after a jump others had taken every one, and the walk went on without them. 30 December 2026, 15.9 km, and 31 December, 37.3 km.) */
+  /** A band nobody has. (While the three are not there yet, as many as they need are kept for them: they only come when there are three.) */
   private spare = (own = false) => this.bands.filter((b) => !this.all.some((q) => q.band === b)).slice(own || !this.party || this.all.some((h) => h.herd instanceof Member && h.until === undefined) ? 0 : this.party.length);
   private free1 = (own = false): Band | undefined => this.spare(own)[0];
   /** A crest for a caravan, seen side on from where we come (`eyes`: there, and as we go on), `yaw` being the way we go: it follows what stands up from the land beside it, turns wide and is nowhere steep. */

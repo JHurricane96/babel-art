@@ -199,11 +199,12 @@ export class Stage {
   /** Looks for the place where a scene stands best about a metre of the way: open, seen, with room, and near enough to be large in the picture. A try at a time (`next`), as many as there is time for; `best` when it is `done`. (The scout knows the land, but no
    * tree, rock or house, and puts the great ones up to 330 m off, where a stag is three points high.) */
   private *seek(scene: Scene, s0: number, w: Goer, seed: number, was?: Planned): Generator<undefined, Planned | undefined> {
-    const { place, sees } = this.house, great = scene.size === "great", m = w.mark ?? ((q: number) => q), little = tiny(scene, was?.cast ?? scene.cast[0]), least = Math.max(little ? 10 : 12, scene.near ?? 0), R = (i: number) => { const v = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
+    const few = was?.cast ?? scene.cast[0].map(([kind, n]): [string, number] => [kind, n]);
+    const { place, sees } = this.house, great = scene.size === "great", m = w.mark ?? ((q: number) => q), little = tiny(scene, few), least = Math.max(little ? 10 : 12, scene.near ?? 0), R = (i: number) => { const v = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
     let best: Planned | undefined, most = 0;
     for (let k = 0; k < 90; k++, yield) {
       const s = clamp(s0 + (R(k) - 0.5) * (was ? 160 : 120), w.along + 30, w.long - 30), side = was && R(k + 100) < 0.8 ? was.side : R(k + 100) < 0.5 ? -1 : 1, off = least + (little ? 9 * R(k + 200) : 26 * R(k + 200) ** 1.5) + (great ? 9 : 0), goes = typeof scene.goes === "function" ? scene.goes(was?.cast ?? []) : (scene.goes ?? 0), [x0, z0] = w.at(s - 2 - goes), [x1, z1] = w.at(s + 2), l = Math.hypot(x1 - x0, z1 - z0) || 1, [xm, zm] = goes ? [x0, z0] : [(x0 + x1) / 2, (z0 + z1) / 2], x = xm + ((z1 - z0) / l) * off * side, z = zm - ((x1 - x0) / l) * off * side,
-        [vx, vz] = w.at(Math.max(0, s - this.before(scene, off, was?.cast ?? scene.cast[0]))),
+        [vx, vz] = w.at(Math.max(0, s - this.before(scene, off, few))),
         // (turned so that it is seen from the side it asks to be seen from)
         face = goes ? Math.atan2(x1 - x0, z1 - z0) + 0.3 * (R(k + 400) - 0.5) : Math.atan2(vx - x, vz - z) - (scene.from ?? 6.283 * R(k + 300)) + 0.4 * (R(k + 400) - 0.5),
         tx = x + Math.sin(face) * goes, tz = z + Math.cos(face) * goes,
@@ -213,7 +214,7 @@ export class Stage {
         cast = was?.cast ?? who[Math.floor(R(1) * who.length)].map(([kind, a, b], i): [string, number] => [kind, a + Math.floor((b - a + 0.99) * R(i + 7))]).filter(([, n]) => n > 0),
         p: Planned = { ends: "", worth: 0.7, seed: seed % 100003, ...was, scene: scene.name, size: scene.size, s: m(s), x, z, face, side: side as 1 | -1, cast, seen: [m(Math.max(0, s - (see > 0.9 ? 130 : 70))), m(Math.min(w.long, s + 20))] },
         // (and where the way bends off just then, it would lie beside the picture)
-        [ax, az] = w.at(Math.max(0, s - this.before(scene, off, was?.cast ?? scene.cast[0]) + 7)), aside = Math.abs(turned(Math.atan2(x - vx, z - vz) - Math.atan2(ax - vx, az - vz))),
+        [ax, az] = w.at(Math.max(0, s - this.before(scene, off, few) + 7)), aside = Math.abs(turned(Math.atan2(x - vx, z - vz) - Math.atan2(ax - vx, az - vz))),
         fine = scene.needs(p, place) * see * (1.25 - Math.abs(off - (great ? 27 : little ? 10 : scene.near ? scene.near + 6 : 16)) / 60) * clamp(1 - (aside - 0.5) / 0.5, 0.05, 1);
       // (trees between us and it, on the last of the way there: they hide more than the land does)
       const v = fine > most ? fine * [eyes[1], eyes[2], eyes[3]].reduce((a, [q, r]) => a + this.house.open(q, r, tx, tz) ** 3 / 3, 0) : 0;
