@@ -412,6 +412,7 @@ b.front, rear: b.rear, middle: b.middle, head: b.head, tints, at })`. The colour
 sizes 0.92 to 1.06, and about one in eight at 0.62 for the young. Leave the stage's pulling out of shape (`AIR.deform`) off at a walk: it dissolves the legs of
 anything slow and heavy.
 
+An elephant's trunk is known to the skeleton (`painted/wild/rig.ts`) by its shape: one `rod` of more than five points that begins at the head and hangs down by more than half a leg's length. Drawn otherwise it does not move.
 `Build.melt` (m) lets a leg, the neck and the head take the light and the colour of the body where they come out of it, so that no edge is seen there; about a tenth of the height at the shoulder. `Build.maned`: only its legs.
 `studio/family.ts OUT.png lion tiger ... --outline` puts a whole family side by side at one scale beside a person, standing, running and at rest.
 `studio/poses.ts OUT.png bison` draws every clip in strips in Node, and checks what a picture does not show: the same points in every
