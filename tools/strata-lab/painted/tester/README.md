@@ -7,6 +7,8 @@ node tools/strata-lab/painted/tester/run.mjs sweep '{"at":[14.5],"pace":6}' --w=
 node tools/strata-lab/painted/tester/run.mjs sweep '{"at":[1.7,5,10.2]}' --pack=JOB.txt --w=960 --h=540 "--with=&further=1" --out=x   # a job for the render desk
 ```
 
+**To time the page, step with `P.onward(dt)`, not `P.step(dt)`.** The page has the cloaks of the three worked out by a worker, ahead of the picture; `P.step` works them out at once, so that a check sees them where they are, and that takes 4 to 7 ms a picture that nobody pays on the page. (Until 29 December `whole.js`, `census.js`, `steps.js` and `place-time.js` had it in all they told.)
+
 | | |
 | --- | --- |
 | `sweep.js` | walks on at places, with the camera held still a few frames at a time; what changes at once (`spikes`), what has changed most within one stand of the camera (`slow`), and small pictures of the way (`stills`) |
