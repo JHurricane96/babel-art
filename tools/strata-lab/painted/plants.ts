@@ -124,7 +124,11 @@ const TREE = {
       // end, 120 m off, it is a small part of the picture. Between 40 and 88 m, where it was for some hours of 2026-12-24, it was fifteen times as much: walk.mjs floor)
       return 0.0;
       #endif
-      if (change.y <= 0.0) return 0.0; float t = clamp(log(max(distance(stand.xz, eyeAt.xz) / turn.w, 1.0) / change.x) / log(change.y / change.x), 0.0, 1.0); return mix(t, t * t * (3.0 - 2.0 * t), 0.4); }
+      // (Evenly by what share nearer one has come. But a tree's nearest version, where that reaches far, as on a fast card, evenly by metres: at 30x most of the maples' large leaves broke up into small ones in the
+      // last second and a half, near by, where it shows most. So it begins sooner, and by the size a crown has in the picture some 40% less of it is another in the worst second. Where it reaches no further than 66 m
+      // that would be more, not less: walk.mjs still. far: how much of the one and of the other, by where it begins, as Wood.becomes has that by the detail: 0 at 1, 1 at 2.4)
+      if (change.y <= 0.0) return 0.0; float d = max(distance(stand.xz, eyeAt.xz) / turn.w, 1.0), far = change.z > 0.95 ? clamp(8.93 * change.x / change.y - 1.62, 0.0, 1.0) : 0.0,
+        t = clamp(mix(log(d / change.x) / log(change.y / change.x), (d - change.x) / (change.y - change.x), far), 0.0, 1.0); return mix(t, t * t * (3.0 - 2.0 * t), 0.4); }
     // How far the wind has moved a point of a tree (v, from its foot): the whole of it leans with the gusts that reach it, a little late, and
     // swings back in its own time, the slower the taller; its limbs dip and rise, each side on its own; its leaves shiver. (After the
     // stage's leaning, wind.ts; its own because these trees are many, and must not start when the origin of the scene moves.)

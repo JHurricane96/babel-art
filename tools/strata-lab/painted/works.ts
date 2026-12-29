@@ -87,6 +87,7 @@ const NONE = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: f
 function placed(m: THREE.Mesh, about?: THREE.Vector3) {
   const g = m.geometry,
     p = g.getAttribute("position") as THREE.BufferAttribute;
+  g.computeBoundingBox();
   g.computeBoundingSphere();
   const s = g.boundingSphere!;
   if (about) {
@@ -187,11 +188,24 @@ export class Works {
   cast = false;
   /** How far over level ground a thing's shadow goes (m). */
   private goes = (w: Work) => Math.min(1500, (w.tall * Math.hypot(this.sun.x, this.sun.z)) / Math.max(0.05, this.sun.y));
+  /** Whether the shadow of something may fall within `r` m of a place: by what it covers of the ground, seen from above, moved as far away from the sun as that goes. (Not by the ground kept clear for it, `site.r`, alone: that is 6 m
+   * for the roof over the glowing caves, which reaches 480 m each way. So it threw its shadow only while that of its middle was within 200 m of us, and on the way out the floor we stood on went from dark to bright from one picture to
+   * the next, under solid rock: 29 December, 20.663 km. Nor by how far off anything of it is, `reach`: islands of 400,000 triangles would throw theirs where it cannot come) */
+  private falls(w: Work, x: number, z: number, r: number) {
+    const { min, max } = w.near.geometry.boundingBox!, flat = Math.hypot(this.sun.x, this.sun.z) || 1, k = w.site.r;
+    let from = 0, to = this.goes(w);
+    // (what is drawn has z the other way)
+    for (const [p, by, lo, hi] of [[x - w.site.x, -this.sun.x / flat, Math.min(min.x, -k), Math.max(max.x, k)], [z - w.site.z, this.sun.z / flat, Math.min(-max.z, -k), Math.max(-min.z, k)]]) {
+      const s = by || 1e-9, a = (p - hi - r) / s, b = (p - lo + r) / s;
+      (from = Math.max(from, Math.min(a, b))), (to = Math.min(to, Math.max(a, b)));
+    }
+    return from <= to;
+  }
   /** All that is built, and throws its shadow, within `r` m, as those shadows need it. */
   *shades(cam: { x: number; z: number }, r: number, origin: { x: number; z: number }): Generator<THREE.Mesh[]> {
     if (!this.on) return;
     for (const w of this.all) {
-      if (Math.hypot(w.site.x - origin.x - cam.x, w.site.z - origin.z - cam.z) > r + w.site.r + this.goes(w)) continue;
+      if (Math.hypot(w.site.x - origin.x - cam.x, w.site.z - origin.z - cam.z) > r + w.site.r + this.goes(w) && !this.falls(w, origin.x + cam.x, origin.z + cam.z, r)) continue;
       for (const m of w.shades) m.matrixWorld.makeTranslation(w.u.siteAt.value.x, w.u.siteAt.value.y, w.u.siteAt.value.z);
       yield w.shades;
     }
@@ -383,10 +397,7 @@ export class Works {
       for (const v of [q.a, q.b, q.b0, q.c, ...q.plainer.map((p) => p.v)]) v.x = k;
       // (its shadow lies where the sun puts it: a rock that floats 60 m up throws its own 100 m away and more. By how far off the thing itself was, that shadow would be missing among the sharp ones, and a broad
       // dark patch go out as they reach it)
-      const flat = Math.hypot(this.sun.x, this.sun.z) || 1,
-        [sx, sz] = [-this.sun.x / flat, this.sun.z / flat],
-        t = Math.max(0, Math.min(this.goes(q), (w.x - q.site.x) * sx + (w.z - q.site.z) * sz)),
-        casts = Math.hypot(q.site.x + sx * t - w.x, q.site.z + sz * t - w.z) < 190 + q.site.r;
+      const casts = this.falls(q, w.x, w.z, 190);
       for (const m of q.turns) (m.visible = d < 1500), (m.castShadow = casts);
       // (each version up to where the next one's cubes are no wider than a third of a point, even at its nearest side)
       const from = q.plainer.map((p) => Math.min(q.fine, q.reach + (p.q * this.points) / SEEN)),
