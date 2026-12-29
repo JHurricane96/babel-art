@@ -65,6 +65,7 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
     surf = new Float32Array(rows * n),
     wk = new Uint8Array(rows * n),
     DR = new Float32Array(rows * n),
+    lies = new Uint8Array((r1 - r0) * n),
     /** How far inside a pool's edge each point lies, for the finest grid of the painted page. */
     SH = gi === 0 && wade ? new Uint8Array(rows * n) : undefined;
   const up = lofty.length ? new Uint8Array(rows * n) : undefined,
@@ -91,6 +92,8 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
       wk[i] = G.level > h ? (G.lava ? 3 : G.glass ? (SH && G.shore > -1e8 ? 5 : 4) : G.lake || G.sea ? 2 : 1) : 0;
       if (SH) SH[i] = shored(G.shore);
       DR[i] = G.river - G.rw;
+      // (which country it is, while what its height was reckoned from is still at hand; in water nobody asks)
+      if (!wk[i] && r >= r0 && r < r1) lies[(r - r0) * n + c] = biomeAt(x, z, g.cell);
     }
   }
   if (sketch)
@@ -217,7 +220,7 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
       // What the ground is. (Of what is sketched: as at the last point that was asked for.)
       const rough = sketch?.[(c / PART) | 0] ?? 0,
         like = rough && (c % rough || r % rough) ? (r - (r % rough) - r0) * n + c - (c % rough) : -1,
-        b = like >= 0 ? kind[like * 2 + 1] : biomeAt(x, z, cell);
+        b = like >= 0 ? kind[like * 2 + 1] : rough ? biomeAt(x, z, cell) : lies[o];
       let k: number = KIND.GRASS,
         forest = 0,
         edge = 0;

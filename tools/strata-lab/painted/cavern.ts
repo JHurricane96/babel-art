@@ -15,10 +15,13 @@ export const caveroof: Model = (_s, P: Params) => {
   const fine = Number(P.detail ?? 1), N = [70, 150, 320][fine], M = [12, 24, 72][fine], o = placed(LAND, MID, 0)!, h0 = ground(o.x, o.z) - zero(), m = new Mesh("solid"),
     where = (s: number, d: number) => placed(LAND, s, d)!, p3 = (s: number, d: number, h: number): V3 => { const q = where(s, d); return [q.x - o.x, h - h0, -(q.z - o.z)]; },
     // (as far to each side as the cave goes there, and a little into the rock)
-    edge = (s: number, side: 1 | -1) => { let q = 0, last = 0; for (; q < 230; q += 2) if (caveIn(s, caveLine(s) + side * q) > -LAP) last = q; return caveLine(s) + side * last; },
-    G = Array.from({ length: N + 1 }, (_, i) => { const s = lerp(CAVE.mouth + 2.2, CAVE.out - 2.2, i / N), l = edge(s, -1), r = edge(s, 1); return Array.from({ length: M + 1 }, (_, j) => {
+    edge = (s: number, side: 1 | -1) => { let q = 0, last = 0; for (; q < 230; q += 2) if (caveIn(s, caveLine(s) + side * q) > -LAP) last = q; return last; },
+    // (and from one row to the next no more than a metre less for each metre: where the hall ends in the passage it went from 72 m to 28 within 6, and the few meshes between lay as flat wedges with straight edges across both walls; the tester,
+    // 27 December 2026. What is wider now lies in the rock, under its skin and under the floor)
+    along = (i: number) => lerp(CAVE.mouth + 2.2, CAVE.out - 2.2, i / N), rows = ([-1, 1] as const).map((side) => { const w = Array.from({ length: N + 1 }, (_, i) => edge(along(i), side)), by = along(1) - along(0); for (let i = 1; i <= N; i++) w[i] = Math.max(w[i], w[i - 1] - by); for (let i = N; i--; ) w[i] = Math.max(w[i], w[i + 1] - by); return w; }),
+    G = Array.from({ length: N + 1 }, (_, i) => { const s = along(i), l = caveLine(s) - rows[0][i], r = caveLine(s) + rows[1][i]; return Array.from({ length: M + 1 }, (_, j) => {
       let a = s, b = lerp(l, r, j / M); const q = Math.hypot(a - MID, b), hole = q < CAVE.hole + 1; if (hole && q > 0.01) { a = MID + ((a - MID) / q) * (CAVE.hole + 1); b = (b / q) * (CAVE.hole + 1); }
-      const w = where(a, b), got = caveRoof(a, b, w.x, w.z, 40) ?? caveRoof(a + (a > MID ? 5 : -5), b, w.x, w.z, 40) ?? { top: 34, under: 24 }; return { s: a, d: b, hole, top: p3(a, b, got.top), under: p3(a, b, got.under) }; }); });
+      const w = where(a, b), got = caveRoof(a, b, w.x, w.z, 240) ?? caveRoof(a + (a > MID ? 5 : -5), b, w.x, w.z, 240) ?? { top: 34, under: 24 }, deep = 6 * smooth(-LAP - 1, -LAP - 7, caveIn(a, b)); return { s: a, d: b, hole, top: p3(a, b, got.top - deep), under: p3(a, b, got.under) }; }); });
   const vault = (p: V3): V3 => { const v = vnoise(p[0] / 26, p[2] / 26, 751), c = mix(mix(ROCK[0], ROCK[1], smooth(0.3, 0.7, v)), ROCK[2 + (vnoise(p[0] / 60, p[2] / 60, 752) > 0.5 ? 1 : 0)], 0.5 * smooth(0.4, 0.8, vnoise(p[0] / 11, p[1] / 5 + p[2] / 11, 753))); return tone(mix(c, MOSS, 0.5 * smooth(0.66, 0.86, vnoise(p[0] / 17, p[2] / 17, 754))), 0.8 + 0.4 * vnoise(p[0] / 4, p[2] / 4 + p[1] / 3, 755)); },
     crown = (p: V3, n: V3): V3 => mix(tone(mix(STONE[0], STONE[1 + (vnoise(p[0] / 30, p[1] / 9, 756) > 0.5 ? 1 : 0)], vnoise(p[0] / 9, p[1] / 6 + p[2] / 9, 757)), 0.9 + 0.2 * vnoise(p[0] / 3, p[2] / 3, 758)), TURF, smooth(0.62, 0.8, n[1]));
   const lay = (key: "top" | "under", up: boolean) => {

@@ -82,19 +82,27 @@ function towards(m: Grown, next: Grown) {
     /** How a leaf looks (each colour by its root, as the eye has it): of this version, and of the next. */
     hue = (g: Grown, t: number) => [0, 1, 2].map((e) => (Math.sqrt(g.col[g.idx[t * 3] * 3 + e] / 65535) + Math.sqrt(g.col[g.idx[t * 3 + 1] * 3 + e] / 65535) + Math.sqrt(g.col[g.idx[t * 3 + 2] * 3 + e] / 65535)) / 3),
     H = Float32Array.from(some.flatMap((t) => hue(m, t)));
+  const half = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
   let all = leaves.length > 0;
   for (const t of leaves) {
     let best = -1,
       d = 1e9;
     const h = hue(next, t),
-      far = (alone(t) ? 0.25 : 0.1) + M[t * 4 + 3];
+      far = (alone(t) ? 0.25 : 0.1) + M[t * 4 + 3],
+      mx = M[t * 4],
+      my = M[t * 4 + 1],
+      mz = M[t * 4 + 2];
     for (let i = 0; i < taken.length; i++) {
       if (taken[i]) continue;
-      // (near by, and of its colour: a petal does not grow into a green leaf. It did, whenever none was nearer: the pieces of a jungle flower flew across the sky into the great leaf beside it, and back)
+      // (near by, which most are not, so that is asked first, and nearer than the best so far)
+      const dx = S[i * 3] - mx,
+        dy = S[i * 3 + 1] - my,
+        dz = S[i * 3 + 2] - mz,
+        e = dx * dx + dy * dy + dz * dz;
+      if (e > far * far || e > d) continue;
+      // (and of its colour: a petal does not grow into a green leaf. It did, whenever none was nearer: the pieces of a jungle flower flew across the sky into the great leaf beside it, and back)
       const c = (H[i * 3] - h[0]) ** 2 + (H[i * 3 + 1] - h[1]) ** 2 + (H[i * 3 + 2] - h[2]) ** 2;
       if (c > ALIKE ** 2) continue;
-      const e = (S[i * 3] - M[t * 4]) ** 2 + (S[i * 3 + 1] - M[t * 4 + 1]) ** 2 + (S[i * 3 + 2] - M[t * 4 + 2]) ** 2;
-      if (e > far * far) continue;
       if (e + 0.25 * c < d) (d = e + 0.25 * c), (best = i);
     }
     // (none left of its kind: it comes with the next version)
@@ -106,20 +114,30 @@ function towards(m: Grown, next: Grown) {
     // (which corner to which: as moves them least, turned or turned over; and not so that it is but a sliver half way, or a flower's petals seem to shrink to threads in the air)
     const v = [0, 1, 2].map((q) => m.idx[some[best] * 3 + q]),
       w = [0, 1, 2].map((q) => next.idx[t * 3 + q]),
+      least = Math.min(area(v.map((p) => [0, 1, 2].map((e) => m.pos[p * 3 + e]))), area(w.map((p) => [0, 1, 2].map((e) => P[p * 3 + e])))),
+      // (a spray of leaves tip to tip, or its leaves would lie the wrong way round)
+      tip = v.findIndex((p) => m.more[p * 4 + 3] % 4 === 2),
+      over = w.findIndex((p) => next.more[p * 4 + 3] % 4 === 2),
       cost = (c: number[]) => {
-        const move = v.reduce((a, p, q) => a + [0, 1, 2].reduce((b, e) => b + (m.pos[p * 3 + e] - P[w[c[q]] * 3 + e]) ** 2, 0), 0),
-          half = v.map((p, q) => [0, 1, 2].map((e) => (m.pos[p * 3 + e] + P[w[c[q]] * 3 + e]) / 2)),
-          least = Math.min(area(v.map((p) => [0, 1, 2].map((e) => m.pos[p * 3 + e]))), area(w.map((p) => [0, 1, 2].map((e) => P[p * 3 + e]))));
-        // (a spray of leaves tip to tip, or its leaves would lie the wrong way round)
-        const tip = v.findIndex((p) => m.more[p * 4 + 3] % 4 === 2), over = w.findIndex((p) => next.more[p * 4 + 3] % 4 === 2);
+        let move = 0;
+        for (let q = 0; q < 3; q++) {
+          const p = v[q] * 3, r = w[c[q]] * 3;
+          let b = 0;
+          for (let e = 0; e < 3; e++) (b += (m.pos[p + e] - P[r + e]) ** 2), (half[q][e] = (m.pos[p + e] + P[r + e]) / 2);
+          move += b;
+        }
         return move + 8 * Math.max(0, 0.7 * least - area(half)) + (tip >= 0 && over >= 0 && c[tip] !== over ? 1e6 : 0);
       },
-      c = CORNERS.reduce((a, b) => (cost(b) < cost(a) ? b : a));
+      costs = CORNERS.map(cost),
+      c = CORNERS[costs.reduce((a, b, i) => (b < costs[a] ? i : a), 0)];
     v.forEach((p, q) => (give(p, t, +(c[q] === 0), +(c[q] === 1), +(c[q] === 2)), (done[p] = 1)));
   }
   /** The next one's nearest place to a point, on the same part of it if it has that. (Of places just as near, that in the first triangle. A point's neighbours mostly lie by one triangle:
    * the last answer is tried first, and leaves hardly any other to look at.) */
-  const last = [-1, -1],
+  const pick = (t: number[]) => ({ t, M: Float32Array.from(t.flatMap((k) => [M[k * 4], M[k * 4 + 1], M[k * 4 + 2], M[k * 4 + 3]])) }),
+    whole = pick([...kind.keys()]),
+    parted = [0, 1].map((of) => pick(whole.t.filter((t) => kind[t] === of))),
+    last = [-1, -1],
     X = next.idx.map((v) => v * 3),
     near = (x: number, y: number, z: number, of: number): [number, number, number, number] => {
       let d = 1e9,
@@ -140,14 +158,14 @@ function towards(m: Grown, next: Grown) {
           if (e < d || (e === d && found && t < best)) (d = e), (reach = Math.sqrt(d) * 1.000001), (best = t), (found = true), ([w0, w1, w2] = w);
         };
       if (last[of] >= 0) look(last[of]);
-      for (let t = 0; t < N; t++) {
-        if (only && kind[t] !== of) continue;
-        const o = t * 4,
-          dx = x - M[o],
-          dy = y - M[o + 1],
-          dz = z - M[o + 2],
-          far = reach + M[o + 3];
-        if (dx * dx + dy * dy + dz * dz <= far * far) look(t);
+      const among = only ? parted[of] : whole,
+        R = among.M;
+      for (let o = 0; o < R.length; o += 4) {
+        const dx = x - R[o],
+          dy = y - R[o + 1],
+          dz = z - R[o + 2],
+          far = reach + R[o + 3];
+        if (dx * dx + dy * dy + dz * dz <= far * far) look(among.t[o >> 2]);
       }
       if (found) last[of] = best;
       return [best, w0, w1, w2];
@@ -270,7 +288,11 @@ function made1(kind: number, seed: number, lod: number): Grown {
     const k = d.positions.length / 3,
       leaf = d.kind === "foliage" ? 1 : 0;
     for (let i = 0; i < k * 3; i++) (o.pos[v * 3 + i] = d.positions[i] / top), (o.col[v * 3 + i] = Math.round(65535 * srgb(clamp(d.colors[i]))));
-    for (let i = 0; i < k; i++) o.more.set([255 * leaf, Math.round(255 * clamp(d.wind?.[i] ?? 0)), Math.round(255 * clamp(d.open?.[i] ?? 1)), d.cut?.[i] ?? 0], (v + i) * 4), o.nor.set([0, 1, 2].map((q) => Math.round(127 * d.normals![i * 3 + q])), (v + i) * 4);
+    for (let i = 0; i < k; i++) {
+      const w = (v + i) * 4;
+      (o.more[w] = 255 * leaf), (o.more[w + 1] = Math.round(255 * clamp(d.wind?.[i] ?? 0))), (o.more[w + 2] = Math.round(255 * clamp(d.open?.[i] ?? 1))), (o.more[w + 3] = d.cut?.[i] ?? 0);
+      for (let q = 0; q < 3; q++) o.nor[w + q] = Math.round(127 * d.normals![i * 3 + q]);
+    }
     const m = d.indices?.length ?? k;
     for (let i = 0; i < m; i++) o.idx[t + i] = (d.indices ? d.indices[i] : i) + v;
     v += k;

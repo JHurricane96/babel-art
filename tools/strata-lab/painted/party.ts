@@ -7,7 +7,7 @@ import { THREE as WHO } from "../concept/models/travellers";
 import type { Moment } from "./herd";
 import type { Strike } from "./struck";
 import { bonesOf } from "./motion/skin";
-import { Cloth, type Cut, breeze } from "./motion/cloth";
+import { Cloth, type Cut, type Done, type Errand, breeze } from "./motion/cloth";
 import { Guide } from "./motion/steer/guide";
 import { type Arm, BODY, type Gap, type V3 } from "./motion/stride";
 /** Who they are (concept/models/painted-party.ts): how far behind the first each goes (m), and how far to the side of the way. */
@@ -75,6 +75,8 @@ const own = (a: number, b: number) => { const s = Math.sin(a * 91.7 + b * 47.3) 
 const held = (t: number, T: number, of: (n: number) => number, soft = 0.22) => { const k = Math.floor(t / T); return of(k - 1) + (of(k) - of(k - 1)) * smooth(0, soft, t / T - k); };
 /** How each of them walks and runs: longer and slower strides or shorter and quicker ones, how far the arms swing, how much the trunk turns, how upright it is (motion/steer/mover.ts). */
 const LIKE = [{ tempo: 1, arms: 1, twist: 1, lean: 0 }, { tempo: 1.05, arms: 0.78, twist: 1.25, lean: 1.6 }, { tempo: 0.95, arms: 1.14, twist: 0.85, lean: -1 }];
+/** So far ahead of now it is settled where they go (s); and so far their cloaks are reckoned where somebody else does that (`sew`), so that they are there with the next picture, down to 14 pictures a second. */
+const PLANNED = 0.08, AHEAD = 0.075;
 /** One of them: who moves, along what, in metres of their own (a body of 1.75 m; the world's by `size`). */
 class One {
   size: number; /** Who moves (told as `w`), and what they are told (as `g`). */ w: Guide; g: Guide; over?: Over; rope = 0;
@@ -128,12 +130,12 @@ class One {
   private gapsAfter(s: number): Gap[] { const K = this.size, d = BESIDE[this.i], p = (q: { x: number; y: number; z: number }, yaw: number) => ({ x: (q.x + Math.cos(yaw) * d) / K, y: q.y / K, z: (q.z - Math.sin(yaw) * d) / K }); return (this.over?.gaps ?? []).filter((g) => g.s0 > s - 0.05).map((g) => ({ s0: g.s0 / K, s1: g.s1 / K, a: p(g.a, g.yaw), b: p(g.b, g.yaw), yaw: g.yaw, before: g.before / K, after: g.after / K })); }
   take(l: Stones | undefined) { const o = l && overOf(l, this.way, (x, z) => this.party.asked!.tread(x, z)); if (o === this.over) return; this.over = o; this.g.gaps = this.gapsAfter(this.g.s * this.size); }
   /** Their cloak goes on to now; `fresh`: they have been put somewhere else. */
-  blow(now: number, fresh: boolean) { const c = this.cloth; if (!c) return; if (fresh) c.lost(); c.step(now, (t) => this.w.pose(t), (t) => breeze(t + this.i, this.w.heading(t), this.size, this.party.wind)); }
+  blow(now: number, fresh: boolean) { const c = this.cloth; if (!c) return; if (fresh) c.lost(); const { sew } = this.party, pose = (t: number) => this.w.pose(t), wind = (t: number) => breeze(t + this.i, this.w.heading(t), this.size, this.party.wind); if (sew) c.ahead(now + AHEAD, this.i, pose, wind, sew); else c.step(now, pose, wind); }
   private kept: { t: number; m: Moment }[] = [];
   forget() { this.kept = []; }
   moment(t: number): Moment {
     const was = this.kept.find((q) => q.t === t); if (was) return was.m;
-    const K = this.size, o = this.w.pose(t), a = this.w.hips(t - 0.05), b = this.w.hips(t + 0.05), m: Moment = { x: o.at[0] * K, y: o.at[1] * K, z: o.at[2] * K, dx: Math.sin(o.yaw), dz: Math.cos(o.yaw), v: Math.hypot(b[0] - a[0], b[2] - a[2]) * 10 * K, clip: 0, u: 0, bones: bonesOf(o), /* (a picture of a moment that is not reckoned yet: as it hung on them last) */ cloth: this.cloth?.at(t, t > this.cloth.now + 1e-4 ? this.w.pose(this.cloth.now) : o) };
+    const K = this.size, o = this.w.pose(t), a = this.w.hips(t - 0.05), b = this.w.hips(t + 0.05), m: Moment = { x: o.at[0] * K, y: o.at[1] * K, z: o.at[2] * K, dx: Math.sin(o.yaw), dz: Math.cos(o.yaw), v: Math.hypot(b[0] - a[0], b[2] - a[2]) * 10 * K, clip: 0, u: 0, bones: bonesOf(o), /* (a picture of a moment that is not reckoned yet: as it hung on them last) */ cloth: this.cloth?.at(t, t > this.cloth.known + 1e-4 ? this.w.pose(this.cloth.known) : o) };
     this.kept.push({ t, m }); if (this.kept.length > 8) this.kept.shift(); return m;
   }
 }
@@ -151,6 +153,9 @@ export class Party {
   /** How windy it is (1: a fresh day). */
   wind = 1;
   /** One of them has their cloak on from now. */
+  /** Who reckons the cloaks (a worker), while the page walks by itself: three of them take 150 ms for each second walked on a fast processor, and a phone's came to nothing else. Without: here, at once, the same each time. */
+  sew?: (e: Errand) => void;
+  sewn(d: Done) { this.all[d.who].cloth?.came(d); }
   dress(kind: string, cut: Cut) { const i = PARTY.findIndex((o) => o.kind === kind), o = this.all[i]; if (o && !o.cloth) o.cloth = new Cloth(cut, o.size, i + 1); }
   /** Somebody else says where they are and how fast they go (a film that is played, acts/rig.js): they are there at 30x too. */
   staged = false;
@@ -185,7 +190,7 @@ export class Party {
       const at = this.own(i, this.s, l), K = o.size; if (fresh) o.forget(), o.begin(now, at, this.v, l); else o.take(l);
       const rope = asked.rope(o.g.metre(now) * K) * smooth(2.6, 1.6, this.v); (o.rope += (rope - o.rope) * (fresh ? 1 : 1 - Math.exp(-dt / 0.3))), (o.w.careful = o.rope);
       // (planned to a little after now: the drawing asks for now and for a moment ago, and whoever goes over ground that is still to come may be told something else by then)
-      o.g.plan(now + 0.08, (t, s) => this.wants(i, t, s * K, now, l, end) / K); o.blow(now, fresh);
+      o.g.plan(now + PLANNED, (t, s) => this.wants(i, t, s * K, now, l, end) / K); o.blow(now, fresh);
     });
   }
   /** Told to stop, they come to stand side by side: the first goes on for two or three steps, the others come up. And they set off together. */
