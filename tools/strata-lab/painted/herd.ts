@@ -408,9 +408,9 @@ export class Herd {
   run(dx: number, dz: number, now: number) {
     if (this.called) return false;
     const l = Math.hypot(dx, dz) || 1,
-      ahead = (a: Animal) => (a.end.x * dx + a.end.z * dz) / l,
-      ok = this.animals.filter((a) => this.open(a.end.x, a.end.z, a.end.x + dx, a.end.z + dz, this.land.over) && this.land.free(a.end.x + dx, a.end.z + dz)).length;
-    if (ok < this.animals.length * 0.6) return false;
+      ahead = (a: Animal) => (a.end.x * dx + a.end.z * dz) / l;
+    let not = 0;
+    for (const a of this.animals) if (!(this.land.free(a.end.x + dx, a.end.z + dz) && this.open(a.end.x, a.end.z, a.end.x + dx, a.end.z + dz, this.land.over)) && ++not > this.animals.length * 0.4) return false;
     const left = [...this.animals].sort((a, b) => ahead(b) - ahead(a));
     this.called = { dx, dz, at: now + 0.7 + left.length / 30, front: ahead(left[0]), left, gone: [] };
     this.home = { x: this.home.x + dx, z: this.home.z + dz };

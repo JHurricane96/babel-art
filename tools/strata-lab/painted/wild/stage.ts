@@ -112,6 +112,8 @@ export class Stage {
   on: Show[] = [];
   /** Put on once already on this walk; or when it was last asked whether the place will do (after a jump the land is not all there yet). */
   private had = new Map<Planned, number>();
+  /** As they were planned, before a place was found for them, and for which pace that was (m/s). */
+  private first = new Map<Planned, { p: Planned; goes: number }>();
   /** At most so many animals in one scene (a phone: 24). */
   most = 48;
   /** None at all. */
@@ -192,9 +194,12 @@ export class Stage {
       const made = s > w.along + 900 || this.house.ready(p.cast.flatMap(([k]) => [k, ...(scene.clips ? (WEARS[k] ?? []) : [])]).map((k) => drawn(scene, k)));
       const far = s - w.along, soon = Math.max(AHEAD, 1.25 * scene.best * Math.min(v, FASTEST) + 170);
       if (far > soon + (scene.size === "great" ? 230 : 170) || Math.hypot(p.x - w.x, p.z - w.z) > 730) continue;
+      // (found for another pace: anew. A place for walkers, come to at 6x, was 86 m off at its best)
+      const was = this.first.get(p), goes = Math.max(1, w.going, w.want ?? 0, w.want ? 0 : (w.would ?? 0));
+      if (was && this.placed.has(p) && far > 60 && Math.abs(Math.log(goes / was.goes)) > 0.7) { for (const k of Object.keys(p)) if (!(k in was.p)) delete (p as unknown as Record<string, unknown>)[k]; Object.assign(p, was.p), this.placed.delete(p); continue; }
       if (!this.placed.has(p)) {
         // (no place for it anywhere there: if the land is all there, never)
-        if (!this.search) this.had.set(p, w.now), (this.hurry = far < 380 && (scene.size === "great" || !!p.stop)), (this.search = { g: this.seek(scene, s, w, p.seed, p), found: (q) => { this.said.set(p, this.why); if (q) Object.assign(p, q), this.placed.add(p), this.had.delete(p); else { const again = s - this.along > 260; this.had.set(p, again ? this.now + 6 : 1e9); if (!again) this.tells?.(`left out: ${p.scene} (${p.cast.map(([k, n]) => `${n} ${k}`).join(", ")}) at ${(p.s / 1000).toFixed(2)} km: ${this.why}`); } } });
+        if (!this.search) this.had.set(p, w.now), (this.hurry = far < 380 && (scene.size === "great" || !!p.stop)), (this.search = { g: this.seek(scene, s, w, p.seed, p), found: (q) => { this.said.set(p, this.why); if (!this.first.has(p)) this.first.set(p, { p: { ...p }, goes }); else this.first.get(p)!.goes = goes; if (q) Object.assign(p, q), this.placed.add(p), this.had.delete(p); else { const again = s - this.along > 260; this.had.set(p, again ? this.now + 6 : 1e9); if (!again) this.tells?.(`left out: ${p.scene} (${p.cast.map(([k, n]) => `${n} ${k}`).join(", ")}) at ${(p.s / 1000).toFixed(2)} km: ${this.why}`); } } });
         continue;
       }
       if (far > soon || !made || !this.house.room(p.cast.length)) { if (!made && far < 260 && (scene.size === "great" || p.stop)) this.waits = true; continue; }
@@ -216,7 +221,7 @@ export class Stage {
     // (far off they get ready a little in every step; near by, after a jump, at once)
     if (this.next) {
       const { p, o } = this.next, d = Math.hypot(p.x - w.x, p.z - w.z);
-      if (!o.play.readies || o.play.readies(d < 220 ? 1e9 : 0.7)) (this.next = undefined), (o.since = w.now), this.on.push(o), this.refine(o, p), this.house.bring(o, d > 40), mows(p) ? (this.mow(), this.bares(p, o.scene, w)) : p.spot && this.bares(p, o.scene, w);
+      if (!o.play.readies || o.play.readies(d < 220 ? 1e9 : 0.7)) (this.next = undefined), (o.since = w.now), this.on.push(o), this.refine(o, p), this.house.bring(o, d > 40), (mows(p) || p.spot) && (this.mow(), this.bares(p, o.scene, w));
     }
     // (where to look, `about`: it leaps from the whole herd to the one that is run down; the eye goes over)
     for (const o of this.on) {
@@ -273,7 +278,7 @@ export class Stage {
     this.clears?.([[p.x, p.z, r], ...[r + 2, r + 6].filter((d) => d < l - 6).map((d): [number, number, number] => [p.x + ((a - p.x) * d) / l, p.z + ((b - p.z) * d) / l, 2.6])], Math.hypot(p.x - w.x, p.z - w.z) < 260);
   }
   mow() {
-    this.mown = (this.house.lawns?.() ?? []).concat(this.on.filter((o) => mows(o.p)).flatMap(({ p, scene }): [number, number, number, number][] => { const r = Math.min(13, 6 + 0.6 * scene.room), a = p.face + 0.7; return [[p.x, p.z, r, 0.84], [p.x + 0.6 * r * Math.sin(a), p.z + 0.6 * r * Math.cos(a), 0.7 * r, 0.8]]; }));
+    this.mown = (this.house.lawns?.() ?? []).concat(this.on.filter((o) => mows(o.p)).flatMap(({ p, scene }): [number, number, number, number][] => { const r = Math.min(13, 6 + 0.6 * scene.room), a = p.face + 0.7; return [[p.x, p.z, r, 0.84], [p.x + 0.6 * r * Math.sin(a), p.z + 0.6 * r * Math.cos(a), 0.7 * r, 0.8]]; }), /* (and where a hunt is at its best, and before that: a jaguar and its tapir ran unseen through a green meadow, 41 m off) */ this.on.flatMap(({ p }): [number, number, number, number][] => (p.spot && p.cast.some(([k]) => HUNTER.test(k)) ? [[p.spot[0], p.spot[1], 13, 0.72], [0.55 * p.spot[0] + 0.45 * p.x, 0.55 * p.spot[1] + 0.45 * p.z, 11, 0.62]] : [])));
     this.changed?.();
   }
   /** Not more of them than there may be: of each kind so many fewer, but one. */
@@ -450,7 +455,7 @@ export class Stage {
   private refined(found?: Tried) {
     const f = this.finer!, { o, p } = f, once = f.book.almost, q = found && !(once && once.worth > found.worth) ? found : once; this.finer = undefined; if (!q || o.awake || o.begun !== undefined) return;
     const { on, off, spot, seen, runs, side, s, again, lived } = q.p, now = { on, off, spot, seen, runs, side, s, again, lived, better: undefined }; Object.assign(p, now); if (o.p !== p) Object.assign(o.p, now);
-    const us = (again?.() as Run | undefined)?.us; if (us) Object.assign(o.run!.us, us); o.till = undefined; this.bares(o.p, o.scene, this.goer!);
+    const us = (again?.() as Run | undefined)?.us; if (us) Object.assign(o.run!.us, us); o.till = undefined; this.mow(); this.bares(o.p, o.scene, this.goer!);
     this.said.set(p, `${this.said.get(p) ?? ""}; gone through while they stood there${found ? "" : " (once, no time for more)"}, ${f.ms.toFixed(0)} ms: ${off?.toFixed(0)} m off, ${q.says}`);
   }
   /** Goes through a scene without anybody to see it, till its best moment: where that is then, and how well it is seen from the way (0 to 1). `by`: so far it would better lie to the `right` of the way; `lies`: so far to the right it began, and `ran`: how far along the way it went, and to the right (m). */

@@ -7,10 +7,10 @@ const much = st.much; if (o.slow !== 1) st.much = () => (much?.() ?? 5) / o.slow
 // (a picture is drawn every so many seconds of the walk, `draws`: the page once stopped in what it draws, and none of the checks saw it, for they only walked)
 const faults = new Set();
 const all = [...st.planned].filter((p) => (o.names ? o.names.includes(p.scene) : p.stop || st.of(p)?.size === "great")).sort((a, b) => a.s - b.s), some = o.at ? o.at.map((i) => all[i]).filter(Boolean) : all; let well = 0, n0 = 0;
-const first = (st.first ??= new Map()); // (each as the day has it, however often it has been asked)
+const first = (st.asDay ??= new Map()); // (each as the day has it, however often it has been asked)
 for (const p of some) { if (!first.has(p)) first.set(p, { ...p }); const was = first.get(p); for (const from of o.from) {
   // (as if we had never been here)
-  for (const q of st.on) if (q.p.seed === p.seed) q.over = true; P.step(1e-3); for (const k of Object.keys(p)) if (!(k in was)) delete p[k]; Object.assign(p, was), st.placed.delete(p), st.had.delete(p);
+  for (const q of st.on) if (q.p.seed === p.seed) q.over = true; P.step(1e-3); for (const k of Object.keys(p)) if (!(k in was)) delete p[k]; Object.assign(p, was), st.placed.delete(p), st.had.delete(p), st.first?.delete(p);
   const s0 = p.s, to = Math.max(20, s0 - from); let km = await P.dayAt(to), there = false; P.walk(false, o.pace);
   for (let n = 0; n < 4; n++) { const t0 = performance.now(); there = false; void P.seek(km); for (let k = 0; performance.now() - t0 < o.wait * 1000; k++) { await rest(5); if (k > 4 && P.ready() && P.aim() === undefined && Math.abs(P.where().day - km) < 250) { there = true; break; } } const by = to - P.mark(); if (!there) break; if (Math.abs(by) < 40) break; km += by; }
   const name = `${p.scene} (${p.cast.map(([k, n]) => `${n} ${k}`).join(", ")}) ${(s0 / 1000).toFixed(2)} km, from ${from} m`; if (!there) { out.push(`NOT there ${name}`); continue; }
