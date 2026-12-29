@@ -16,6 +16,7 @@ import { BEHIND, cut } from "./glide";
 import { ropeWay } from "../concept/models/painted-canyon";
 import { giantWay } from "../concept/models/painted-giant";
 import { site } from "./sites";
+import { wondersOn } from "./wonders";
 import type { Spot } from "./survey";
 
 type Way = [number, number][];
@@ -559,6 +560,9 @@ export function plots(R: Road, places: Spot[], seed: number): Plot[] {
     const s = nearestOn(R, t.x, t.z, 700);
     if (s !== undefined) out.push({ s: s + 0.01 * k, seed: 1 + k, nth: 0, kind: "isle", as: `isle:${k}`, x: t.x, z: t.z, r: t.reach - LEDGE });
   });
+  // (and what each of the older countries has that is great: where it is seen best. Not on a climb nor by a deck, and not right before one of the day's places)
+  for (const w of wondersOn(R, seed, (s, x, z, r) => !R.climbs?.some((c) => s > c.from - 60 && s < c.to + 60) && !held(R).some(([a, b]) => s > a - 90 && s < b + 90) && places.every((p) => Math.hypot(p.x - x, p.z - z) > r + 45) &&
+    out.every((q) => Math.hypot(q.x - x, q.z - z) > r + q.r + 60) && clearOf(R, s).every(([a, b]) => Math.hypot(a - x, b - z) > r + 4))) out.push({ s: w.s, seed: 1 + out.length, nth: 0, kind: "mark", as: w.as, x: w.x, z: w.z, r: w.r });
   const marks = out.length;
   let s = 160 + 200 * hash2(seed, 1, 827),
     nth = Math.floor(5 * hash2(seed, 3, 827)),
