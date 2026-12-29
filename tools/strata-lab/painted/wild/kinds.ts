@@ -49,6 +49,8 @@ export interface Planned {
   off?: number;
   /** Where that is then, if it has been tried: no bushes stand on the way there, nor before it. */
   spot?: [x: number, z: number];
+  /** So long they lived before it began when it was gone through beforehand (s): the same in earnest, or they stand elsewhere by then. */
+  lived?: number;
   /** How much it is worth looking at (0 to 1): the camera and the three go by it. */
   worth: number;
   /** The three stop and watch, at a pace at which they can. */

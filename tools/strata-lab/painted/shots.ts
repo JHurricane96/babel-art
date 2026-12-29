@@ -114,6 +114,8 @@ export class Watch {
   private had = new Set<string>();
   /** Somewhere else at once. */
   land() { (this.at = this.of = undefined), this.had.clear(); }
+  /** They have stood for it, and go on: then one looks ahead again. (The look stayed with it at 6x, and the three were out of the picture; 20261229, 17.7 km.) */
+  over(id: string) { return this.at === undefined && this.had.has(id); }
   /** `v`: how fast all go (m/s). Whether to stand now. */
   step(now: number, v: number, s: { id: string; stop: boolean; begun?: number; best: number; ends: number } | undefined, free: boolean): boolean {
     if (this.at !== undefined) {
