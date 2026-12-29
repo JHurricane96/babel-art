@@ -8,6 +8,6 @@ P.walk(true, o.pace); let was = -1, still = 0, n = 0;
 for (let k = 0; P.where().day < o.to * 1000 && performance.now() - t0 < o.most * 1000; k++) {
   try { P.step(1 / 12), P.set({ time: P.time() + 1 / 12 }); } catch (e) { note("step", e); }
   if (k % 3 === 0) await rest(); if (k % o.each === 0) try { P.draw(o.each / 12), n++; } catch (e) { note("draw", e); }
-  if (k % 600 === 599) { const d = P.where().day; if (d - was < 1 && ++still > 3) { note("walk", "stands still"); break; } else if (d - was >= 1) still = 0; was = d; }
+  if (k % 600 === 599) { const d = P.where().day; if (d - was < 1 && ++still > 3) { /* (at the end of the bar there is nowhere to go) */ if (d < o.to * 1000 - 60) note("walk", "stands still"); break; } else if (d - was >= 1) still = 0; was = d; }
 }
 return `${said.size ? "BAD" : "ok "} ${o.from} to ${km()} km at ${o.pace}x, ${n} pictures, ${((performance.now() - t0) / 1000).toFixed(0)} s: ${said.size ? [...said].map(([t, q]) => `\n   ${q.n} times, first at ${q.at} km: ${t} | ${q.stack}`).join("") : "nothing threw"}`;
