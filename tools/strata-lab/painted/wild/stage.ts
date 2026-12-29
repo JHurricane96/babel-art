@@ -3,6 +3,7 @@
 // we do, and ends by itself; not begun, it waits. Nobody is ever taken away in view.
 import { hash2 } from "../../vista/common";
 import { clamp } from "./steered";
+import { BUILDS } from "./builds";
 import type { Actor, Place, Planned, Played, Scene } from "./kinds";
 
 /** How much goes on, for all of it at once: 1 is something every 400 m or so. */
@@ -56,6 +57,8 @@ export interface Show {
 export interface Sight { id: string; scene: string; size: Planned["size"]; x: number; y: number; z: number; worth: number; stop: boolean; view: number; begun?: number; best: number; ends: number; /** From its beginning to its best (s). */ lead: number }
 const turned = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
+/** Bodies somebody changes into while a scene plays. */
+const WEARS: Record<string, string[]> = { peacock: ["peacock-dance"] };
 export class Stage {
   /** The day's own, sorted by where they are; and those that were asked for by hand. */
   private planned: Planned[] = [];
@@ -76,11 +79,15 @@ export class Stage {
   /** Which scene plays what is planned: by its name, or by what the scout calls it; and only if it knows all who take part. */
   private whose = new Map<Planned, Scene | undefined>();
   private of(p: Planned): Scene | undefined {
-    if (!this.whose.has(p)) this.whose.set(p, this.scenes[p.scene] ?? Object.values(this.scenes).find((s) => s.as === p.scene && s.cast.some((c) => p.cast.every(([k]) => c.some(([q]) => q === k)))));
+    if (!this.whose.has(p)) {
+      const s = this.scenes[p.scene] ?? Object.values(this.scenes).find((s) => s.as === p.scene && s.cast.some((c) => p.cast.every(([k]) => c.some(([q]) => q === k))));
+      // (a hare has no such body yet; then somebody else's scene comes there, `byHand`)
+      this.whose.set(p, s && (s.clips || p.cast.every(([k, n]) => !n || BUILDS[k])) ? s : undefined);
+    }
     return this.whose.get(p);
   }
   /** `sure`: it stands where it is to stand; else the best place about there is looked for as we come. */
-  plan(l: Planned[], sure = false) { const own = l.map((p) => ({ ...p, cast: p.cast.map(([k, n]): [string, number] => [k.replace(/-lying$/, ""), n]) })); if (sure) for (const p of own) this.placed.add(p); this.planned = [...this.planned, ...own].sort((a, b) => a.s - b.s); }
+  plan(l: Planned[], sure = false) { const own = l.map((p) => ({ ...p, cast: p.cast.filter(([, n]) => n > 0).map(([k, n]): [string, number] => [k.replace(/-lying$/, ""), n]) })); if (sure) for (const p of own) this.placed.add(p); this.planned = [...this.planned, ...own].sort((a, b) => a.s - b.s); }
   private placed = new WeakSet<Planned>();
   get all(): readonly Planned[] { return this.planned; }
   /** We are somewhere else: whoever stood there is gone, and may stand there again. */
@@ -109,7 +116,7 @@ export class Stage {
       if (!scene || (this.had.get(p) ?? -1e9) > w.now - 1.5 || s < w.along - 40) continue;
       if (s > w.along + 1200) break;
       // (their bodies are made meanwhile)
-      const made = s > w.along + 900 || this.house.ready(p.cast.map(([k]) => drawn(scene, k)));
+      const made = s > w.along + 900 || this.house.ready(p.cast.flatMap(([k]) => [k, ...(scene.clips ? (WEARS[k] ?? []) : [])]).map((k) => drawn(scene, k)));
       if (s - w.along > Math.max(AHEAD, 1.25 * scene.best * Math.min(v, FASTEST) + 170) || Math.hypot(p.x - w.x, p.z - w.z) > 560) continue;
       if (!this.placed.has(p)) {
         // (no place for it anywhere there: if the land is all there, never)

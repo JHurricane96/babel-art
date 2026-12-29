@@ -29,6 +29,8 @@ const large = (kind0: string, kind = kind0.replace("-lying", "")) => LARGE[kind]
 /** Where what stands level is lava, and nothing wades. */
 const DRY = new Set(BIOMES.flatMap((b, i) => (b.name === "Fire land" ? [i] : [])));
 export const HOT = new Set<number>([ZONE.SAVANNA, ZONE.DESERT, ZONE.MEDITERRANEAN, ZONE.SALT_FLAT, ZONE.MONSOON]);
+/** Open land, where one sees far. */
+const WIDE = new Set(BIOMES.flatMap((b, i) => ([ZONE.SAVANNA, ZONE.STEPPE, ZONE.TUNDRA].some((z) => z === b.zone) || ["Prairie", "Golden plains", "Grass steppe", "Sagebrush", "Gravel plain"].includes(b.name) ? [i] : [])));
 /** Those that go by, and do not stand about; and who comes in their place where one of them was met but now, or finds no way. */
 const GOERS = new Set<Group>([CARAVAN, DOGTEAM, HAULER, BOAT, BOAT2]),
   BOATS = new Set<Group>([BOAT, BOAT2]),
@@ -217,7 +219,7 @@ interface Stand {
 const smooth = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const EVERY = 115,
   AHEAD = 330,
-  BANDS = 32;
+  BANDS = 40;
 export class Herds {
   bands = Array.from({ length: BANDS }, () => new Band());
   all: Stand[] = [];
@@ -800,9 +802,20 @@ export class Herds {
           if (at) (bank = at), (waders = down ? BATHING : BUFFALO);
           else if (bank && waders === HERONS) waders = EGRETS;
         }
-        if ((g && !ready(g)) || (bank && !ready(waders))) break; // (its kinds are being made)
+        // (open land has a second herd, farther off: grass to the sky with one herd on it looks empty)
+        const g1 = this.stage.most > 24 && WIDE.has(biome) && R(240) < 0.6 ? pick(biome, R(241)) : undefined, far = g1 && !GOERS.has(g1) && g1[0][2] >= 9 ? g1 : undefined;
+        if ((g && !ready(g)) || (bank && !ready(waders)) || (far && !ready(far))) break; // (its kinds are being made)
         this.done.add(i);
         if (bank) this.put(waders, bank[0], bank[1], bank[2], i, now, this.met1 || Math.hypot(bank[0] - w.x, bank[1] - w.z) > 90 || !this.inView(w, bank[0], bank[1]), i * 37 + 5, waders === FLAMINGOS || waders === PELICANS ? this.shoal : waders === BUFFALO || waders === BATHING ? this.ford : waders === EGRETS ? this.wades : this.shore);
+        if (far && this.bands.filter((b) => !this.all.some((q) => q.band === b)).length > 13) {
+          let best: [number, number] | undefined, most = 0;
+          for (let k = 0; k < 14; k++) {
+            const [x0, z0] = w.at(s0 - 2), [x1, z1] = w.at(s0 + 2), l = Math.hypot(x1 - x0, z1 - z0) || 1, off = (R(250 + k) < 0.5 ? -1 : 1) * (75 + 115 * R(270 + k)), x = x0 + ((z1 - z0) / l) * off, z = z0 - ((x1 - x0) / l) * off;
+            const v = this.worth(x, z, 14, [w.at(Math.max(0, s0 - 160)), w.at(Math.max(0, s0 - 80)), w.at(s0)]);
+            if (v > most) (most = v), (best = [x, z]);
+          }
+          if (best) this.put(far, best[0], best[1], s0, i, now, this.met1 || Math.hypot(best[0] - w.x, best[1] - w.z) > 90, i * 41 + 11);
+        }
         if (!g) continue;
         if (GOERS.has(g)) {
           const from = [110, 75, 40].map((b) => w.at(Math.max(w.along, s0 - b))),
