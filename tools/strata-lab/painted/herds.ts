@@ -632,7 +632,10 @@ export class Herds {
     return true;
   }
   /** Whether people may be sent to a place of the way: there is room beside it there, and a little before and after. */
-  private open(w: Walker, s: number) { return [-6, 0, 6, 14].every((q) => [1, -1].every((side) => this.g.narrow(s + q, side) >= 0.55 || this.foot(w.at, s + q, 1.8 * side))); }
+  private open(w: Walker, s: number) {
+    // (and it is not the last of a bridge: there is ground beside that, too, but whoever begins there is on it already, does not wait before it, and went straight through the three; 20270103, 18.13 km, the tester, 2026-12-29)
+    return [-14, -6, 0, 6, 14].every((q) => [1, -1].every((side) => { const k = this.g.narrow(s + q, side); return k >= 0.55 || (k >= 0.3 && this.foot(w.at, s + q, 1.8 * side)); }));
+  }
   /** Can somebody stand so far to the right of the way at a place of it: on ground about as high as the way itself? (On a bridge it is what they go on that counts, and beside that there is none.) */
   private foot(at: (s: number) => [number, number], s: number, off: number) {
     const [ax, az] = at(s - 2.5), [bx, bz] = at(s + 2.5), [x, z] = at(s), l = Math.hypot(bx - ax, bz - az) || 1, X = x + ((bz - az) / l) * off, Z = z - ((bx - ax) / l) * off;
