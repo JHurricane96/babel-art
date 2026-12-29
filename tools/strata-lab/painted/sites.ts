@@ -307,7 +307,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
       if (g.dry && g.hi - g.lo < 0.5 && clearOfWay(lane, x, z, 2.2) && free(x, z, 0.4)) folk.push({ kind: q.kind, x, z, fx, fz }), taken.push([x, z, 0.4]);
     }
     for (const q of o.m.flocks ?? []) { const [x, z] = o.at(q.u, q.v), g = under(x, z, 3); if (g.dry && g.hi - g.lo < 1.8 && clearOfWay(lane, x, z, 5)) flocks.push({ group: q.group, x, z, ux: 1, uz: 0, along: q.room, across: q.room }); }
-    if (o.w.glade) { const l = Math.hypot(mx - o.x, mz - o.z); for (let d = o.m.r; d < l - 3; d += 7) taken.push([o.x + ((mx - o.x) * d) / l, o.z + ((mz - o.z) * d) / l, 4 + (4 * d) / l]); }
+    if (o.w.glade) { const l = Math.hypot(mx - o.x, mz - o.z); for (let d = o.m.r; d < l - 3; d += 7) taken.push([o.x + ((mx - o.x) * d) / l, o.z + ((mz - o.z) * d) / l, 6 + (6 * d) / l]); }
   } else if (kind === "mark") {
     const l = marksOf(of!);
     if (!l?.length) return undefined;
