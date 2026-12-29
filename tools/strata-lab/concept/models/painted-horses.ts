@@ -149,13 +149,13 @@ const horse = (C: Coat): Build => ({
 });
 
 const BAY = { coat: hex("#513f38"), dark: hex("#30282a"), black: hex("#1f1d20") },
-  GREY = { coat: hex("#7d828b"), dark: hex("#474b55"), hair: hex("#555a65") },
+  GREY = { coat: hex("#82827f"), dark: hex("#4c4a49"), hair: hex("#5b5956") },
   DUN = { coat: hex("#7b715f"), dark: hex("#4b423b"), black: hex("#252225") },
   BLACK = { coat: hex("#25272d"), rust: hex("#33302f"), hair: hex("#191b20") };
 export const HORSES: Record<string, Build> = {
   "horse-bay": horse({ coat: BAY.coat, under: tone(BAY.coat, 1.12), low: BAY.black, hair: BAY.black, nose: hex("#2c2523"), mark: worn(BAY.dark, 0.6), limb: (t, own) => mix(own, BAY.black, smooth(0.52, 0.66, t) * (t < 0.93 ? 1 : 0)) }),
   // a grey: dark in its legs yet, pale in its face
-  "horse-grey": horse({ coat: GREY.coat, under: tone(GREY.coat, 1.08), low: GREY.dark, hair: GREY.hair, nose: hex("#4a4a4e"), head: tone(GREY.coat, 1.06), mark: (x, up, own) => mix(own, GREY.dark, 0.5 * Math.max(smooth(-0.35, -0.8, x) * smooth(-0.8, 0.2, up), 0.6 * smooth(0.3, 0.6, x) * smooth(0.2, -0.6, up))), limb: (t, own) => mix(own, GREY.dark, 0.7 * smooth(0.28, 0.6, t) * (t < 0.93 ? 1 : 0)) }),
+  "horse-grey": horse({ coat: GREY.coat, under: tone(GREY.coat, 1.08), low: GREY.dark, hair: GREY.hair, nose: hex("#4b4949"), head: tone(GREY.coat, 1.06), mark: (x, up, own) => mix(own, GREY.dark, 0.5 * Math.max(smooth(-0.35, -0.8, x) * smooth(-0.8, 0.2, up), 0.6 * smooth(0.3, 0.6, x) * smooth(0.2, -0.6, up))), limb: (t, own) => mix(own, GREY.dark, 0.7 * smooth(0.28, 0.6, t) * (t < 0.93 ? 1 : 0)) }),
   // a dun: a dark line down its back, dark legs with a few faint bars over the knee, dark in the face
   "horse-dun": horse({ coat: DUN.coat, under: tone(DUN.coat, 1.16), low: DUN.black, hair: DUN.black, nose: hex("#2f2927"), head: mix(DUN.coat, DUN.dark, 0.38), mark: (_x, up, own) => mix(own, DUN.dark, Math.max(0.3 * smooth(0.5, 0.9, up), smooth(0.965, 0.995, up))), limb: (t, own) => mix(own, DUN.black, t < 0.93 ? Math.max(smooth(0.58, 0.7, t), 0.35 * smooth(0.3, 0.8, Math.sin(t * 74)) * smooth(0.36, 0.44, t)) : 0) }),
   "horse-black": horse({ coat: BLACK.coat, under: BLACK.rust, low: tone(BLACK.hair, 1.05), hair: BLACK.hair, nose: BLACK.rust, mark: (x, up, own) => mix(own, BLACK.rust, 0.6 * smooth(0.3, 0, Math.abs(x + 0.4)) * smooth(0.3, -0.5, up)) }),
