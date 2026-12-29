@@ -140,6 +140,7 @@ Side by side, not one after the other. Each part can be tried without the others
 ### What it may cost
 
 - On the phone a picture must not get slower by more than 2 thousandths of a second on average; at most 24 animals near by in full detail (a wall: 48).
+  *Measured on 29 December on the owner's laptop, at a phone's size, 900 m at 6x with two scenes at a time:* the page's own work for the herds is 0.4 thousandths of a second a picture in the middle and 2.0 in the worst one of twenty (0.1 and 0.9 without the scenes; in the morning it was 0.9 to 1.2 and 3.3 to 4.5). What the card does for them is not in it. Herds beside or behind the picture rest: nothing of them is worked out (`tester/rests.js`). Two or three steps a minute still take some 25: they fall on anybody's part, so by all signs the browser clears its memory.
 - Loading: no more than half a second longer; a scene's movements are fetched as one comes near.
 - Beforehand: at most 60 s for a day.
 
