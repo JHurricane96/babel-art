@@ -382,7 +382,9 @@ export class Herds {
     }
     return k > 0;
   }
-  private free1 = () => this.bands.find((b) => !this.all.some((q) => q.band === b));
+  /** A band nobody has. (While the three are not there yet, as many as they need are kept for them: after a jump others had taken every one, and the walk went on without them. 30 December 2026, 15.9 km, and 31 December, 37.3 km.) */
+  private spare = (own = false) => this.bands.filter((b) => !this.all.some((q) => q.band === b)).slice(own || !this.party || this.all.some((h) => h.herd instanceof Member && h.until === undefined) ? 0 : this.party.length);
+  private free1 = (own = false): Band | undefined => this.spare(own)[0];
   /** A crest for a caravan, seen side on from where we come (`eyes`: there, and as we go on), `yaw` being the way we go: it follows what stands up from the land beside it, turns wide and is nowhere steep. */
   private crest(eyes: [number, number][], yaw: number, seed: number, near = 28, far = 78, /** Not a crest but the levellest way across, all but straight. */ level = false): Track | undefined {
     const { height } = this.g,
@@ -565,7 +567,7 @@ export class Herds {
       backs.push(back);
       (of.get(kind) ?? of.set(kind, []).get(kind)!).push({ nth: i, size: size * (kind === "folk-leader" ? 1 : 0.95 + 0.1 * R(40 + i)), phase: R(60 + i) });
     });
-    if (this.bands.filter((b) => !this.all.some((q) => q.band === b)).length < of.size) return false;
+    if (this.spare().length < of.size) return false;
     // (all of them before us, if they are there as we come: else on their way to where we look)
     const start = Math.min(soft ? back + 6 : Math.max(back + 6, track.mid + 0.4 * back), track.cum[track.cum.length - 1] * 0.7),
       file = this.file(track, now, v, start, backs, back + 3, 1.8 + 1.9 * size);
@@ -819,7 +821,7 @@ export class Herds {
       }
     if (this.party && !this.all.some((h) => h.herd instanceof Member) && this.party.every((o) => this.want(o.kind)) && this.bands.filter((b) => !this.all.some((q) => q.band === b)).length >= this.party.length)
       for (const o of this.party) {
-        const band = this.free1()!;
+        const band = this.free1(true)!;
         band.take(this.want(o.kind)!);
         this.all.push({ site: -9, s: w.along, herd: new Member(o, o.size, now), band, kind: o.kind, who: [hash2(this.all.length, 5, 727)], since: now, next: Infinity, soft: this.met1 });
       }
