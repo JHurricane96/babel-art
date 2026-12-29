@@ -9,7 +9,7 @@ import { KIND, fbm, hash2, hypot2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
 import { Top } from "../vista/aloft";
 import { CAVE, CAVE_LONG, caveIn, caves, setCave } from "./caves";
-import { aloft, ALOFT, COAST, coast, coastEdge, flood, floodIn, floodYoung, floodStands, floodWood, isleLand, isleOutline, ISLES, isleTop, LONG, moor, type NewShape, openSide, pass, PASS, passRock, shoreAt, aloftWay } from "./newlands";
+import { aloft, ALOFT, COAST, coast, coastEdge, fjordAt, setCoast, flood, floodIn, floodYoung, floodStands, floodWood, isleLand, isleOutline, ISLES, isleTop, LONG, moor, type NewShape, openSide, pass, PASS, PASS_LONG, passRock, setPass, shoreAt, aloftWay } from "./newlands";
 import { canyon, handAt, layCanyon, setCanyon, springGreen } from "./lands/canyon";
 import { G, type LandData, RIVER, type Shaper, WANDER, baseAt, baseRound, ground, landFromWorld, setLand, shaped, tops, wander } from "../vista/land";
 import { STEP, bankOf, edgeOf } from "./wade";
@@ -1012,9 +1012,9 @@ class Along {
   }
 }
 /** Those of them that are not told for 5000 m. */
-const TOLD: Record<string, number | undefined> = { "High pass": PASS.long, "Glowing caves": CAVE_LONG };
+const TOLD: Record<string, number | undefined> = { "High pass": PASS_LONG, "Glowing caves": CAVE_LONG };
 /** The lands that are laid out anew each day (lands/score.ts): each sets its layout for a day, and says which of its tries it is. */
-export const LAID: Record<string, (seed: number, go?: number) => number> = { "Great canyon": setCanyon, "Glowing caves": setCave };
+export const LAID: Record<string, (seed: number, go?: number) => number> = { "Great canyon": setCanyon, "Glowing caves": setCave, "Sea cliffs": setCoast, "High pass": setPass };
 /** The countries laid along the way: their shapes, asked by where along it one is and how far beside it. */
 export const BYWAY: Record<string, NewShape> = { "Sea cliffs": coast, "Great canyon": canyon, "Misty moor": moor, "Flooded forest": flood, "Floating islands": aloft, "High pass": pass, "Glowing caves": caves };
 /** How high the sea stands by the cliffs, once it has been asked for (what is sand there goes by it). */
@@ -1499,11 +1499,11 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         const o = ways.get(region[c]);
         if (o) {
           o.way.ask(x, z);
-          const s = o.way.in(o.way.s), d = o.way.d * o.side;
+          const s = o.way.in(o.way.s), d = o.way.d * o.side, f = fjordAt(s);
           // (the wall across the water, too)
-          if (s > COAST.fjord[0] - 260 && d > coastEdge(s) + 110) return IDS[COASTS][2];
+          if (f > COAST.from - 260 && d > coastEdge(s) + 110) return IDS[COASTS][2];
           if (shoreAt(s, d)) return IDS[AT["Sea cliffs"]][1];
-          if (s + 160 * (vnoise(x / 130, z / 130, 645) - 0.5) + 0.35 * Math.max(0, -d) > COAST.fjord[0] - 130) return IDS[AT["Sea cliffs"]][2];
+          if (f + 160 * (vnoise(x / 130, z / 130, 645) - 0.5) + 0.35 * Math.max(0, -d) > COAST.from - 130) return IDS[AT["Sea cliffs"]][2];
         }
       }
       // (the meadows at the flooded forest's two ends)
@@ -1536,7 +1536,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         if (o) {
           o.way.ask(x, z);
           const s = o.way.in(o.way.s), d = o.way.d * o.side;
-          return IDS[PASSES][Math.abs(d) > 60 && passRock(s - PASS.top, d, x, z) > PASS.snow + 60 * (vnoise(x / 60, z / 60, 706) - 0.5) ? 1 : 0];
+          return IDS[PASSES][Math.abs(d) > 60 && passRock(s, d, x, z) > PASS.snow + 60 * (vnoise(x / 60, z / 60, 706) - 0.5) ? 1 : 0];
         }
       }
       if (b >= 0 && region[c] - 1 === AT["Sand dunes"]) {

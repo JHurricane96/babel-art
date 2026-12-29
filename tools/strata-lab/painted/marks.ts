@@ -4,7 +4,7 @@ import { G, ground } from "../vista/land";
 import type { Params } from "../concept/models/types";
 import { CAVE, caveLine } from "./caves";
 import { canyonMarks } from "./lands/canyon-things";
-import { COAST, GREAT, ISLES, onRim, onStep, PASS, RIDGE, aloftWay, FLOOD, MOOR, coastEdge } from "./newlands";
+import { COAST, LONG, fjordAt, GREAT, ISLES, onRim, onStep, PASS, PASS_LONG, RIDGE, aloftWay, FLOOD, MOOR, coastEdge } from "./newlands";
 import { hash2 } from "../vista/common";
 import { ropeWay } from "../concept/models/painted-canyon";
 import { type Placed, inCanyon, placed } from "./regions";
@@ -43,23 +43,26 @@ const loose = (): Piece[] => Array.from({ length: 120 }, (_, i): Piece => {
 }).filter((p) => ISLES.every((o) => Math.hypot(p.s - o.s, p.d - o.d) > o.r * 1.25 + 2 * Number(p.params!.size))).filter((p) => !(p.s > 1880 && p.s < 2550 && p.d > 0 && p.d < 380) && !(p.s > 2900 && p.s < 3650 && p.d < 0)).slice(0, 44);
 const MARKS: Record<string, () => Piece[][]> = {
   "Sea cliffs": () => {
-    const h1 = bay(900, 250), h2 = bay(2050, 250), f1 = head(1390, 30), f2 = head(2480, 40);
+    const C = COAST, [a, b] = C.sand, down = 520, R = (i: number, x: number, y: number) => x + (y - x) * hash2(i, 5, 690 + C.n), fj = (f: number) => (C.fjord < 0 ? LONG - f : f),
+      // (where the wall stands over the sea: neither at the sand, nor by the cleft, nor in the fjord)
+      free = Array.from({ length: 230 }, (_, i) => 200 + 20 * i).filter((s) => (s < a - down || s > b + down) && Math.abs(s - C.cleft) > 230 && fjordAt(s) < C.from - 160), clearOf = (l: number[], from: number) => l.filter((s) => Math.abs(s - from) > 420),
+      pick = (l: number[], i: number) => l[Math.min(l.length - 1, Math.floor(l.length * hash2(i, 1, 690 + C.n)))], h1 = bay(pick(free, 1), 200), rest = clearOf(free, h1), h2 = rest.length ? bay(pick(rest, 2), 200) : undefined, f1 = head(pick(free, 3), 200), rest2 = free.filter((s) => Math.abs(s - f1) > 700), f2 = rest2.length ? head(pick(rest2, 4), 160) : undefined, f0 = C.from,
+      seat = (f: number) => fj(f);
     return [
-      [{ model: "seaarch", seed: 1, params: { free: 1 }, s: h1 + 60, d: 215, to: "on", round: 0.3, at: "water" }],
-      [stack(h1 - 95, 190, 0, 44), stack(h1 - 60, 250, 1, 28)],
-      [stack(h2 + 30, 170, 2, 55), stack(h2 + 85, 235, 3, 36), stack(h2 - 55, 260, 4, 25)],
+      [{ model: "seaarch", seed: 1 + (C.seed % 3), params: { free: 1 }, s: h1 + 60, d: R(6, 180, 250), to: "on", round: R(7, -0.5, 0.5), at: "water" }],
+      [stack(h1 - 95, R(8, 160, 215), C.seed % 6, R(9, 32, 52)), ...(hash2(1, 2, 690 + C.n) < 0.7 ? [stack(h1 - 60, 250, 1, 28)] : [])],
+      ...(h2 === undefined ? [] : [[0, 1, 2].slice(0, 1 + Math.floor(3 * hash2(3, 2, 690 + C.n))).map((i): Piece => stack(h2 + [30, 85, -55][i] + R(10 + i, -15, 15), [170, 235, 260][i] + R(14 + i, -20, 30), 2 + i + (C.seed % 5), [55, 36, 25][i] * R(18 + i, 0.8, 1.15)))]),
       // (a shepherd by a wall, landward of the way)
-      [{ model: "fieldwall", seed: 1, s: 1330, d: -34 }, { model: "folk-shepherd", s: 1322, d: -26, round: 0.8 }],
+      ((s) => [{ model: "fieldwall", seed: 1, s, d: -34 }, { model: "folk-shepherd", s: s - 8, d: -26, round: 0.8 }])(pick(free, 5)),
       // (the island one can walk to)
-      [{ model: "ruin", seed: 2, s: COAST.isle[0], d: COAST.isle[1], size: 1.5 }, { model: "standing", seed: 1, s: COAST.isle[0] - 22, d: COAST.isle[1] - 9 }],
+      [{ model: "ruin", seed: C.seed % 5, s: C.isle[0], d: C.isle[1], size: 1.5 }, { model: "standing", seed: 1, s: C.isle[0] - 22, d: C.isle[1] - 9 }],
       // (boats that the sea has left lying)
-      [{ model: "sailboat", seed: 1, s: 3090, d: 46, round: 0.6, up: -0.5 }, { model: "sailboat", seed: 4, s: 3132, d: 72, round: 2.1, up: -0.5 }],
-      // (a farm in the fjord: by the path, looking at the water; and its neighbours' on a ledge across, 155 m up in a hanging valley, with a ladder down)
-      [{ model: "fjordhouse", seed: 0, s: 4470, d: -44, to: "out", round: 0.15 }, { model: "fjordhouse", seed: 1, s: 4494, d: -50, to: "out", round: -0.2 }, { model: "hayrack", seed: 0, s: 4452, d: -34, round: 0.3 }],
-      [{ model: "fjordhouse", seed: 3, s: 4675, d: coastEdge(4660) + 313, to: "out", round: Math.PI }, { model: "fjordhouse", seed: 2, s: 4691, d: coastEdge(4660) + 312, to: "out", round: Math.PI - 0.3 }, { model: "hayrack", seed: 1, s: 4661, d: coastEdge(4660) + 315 }],
+      [0, 1, 2].slice(0, 1 + Math.floor(3 * hash2(4, 2, 690 + C.n))).map((i): Piece => ({ model: "sailboat", seed: 1 + 3 * i, s: R(22 + i, a + 60, b - 60), d: 44 + 27 * i, round: 0.6 + 1.5 * i, up: -0.5 })),
+      // (a farm in the fjord: by the path, looking at the water; and its neighbours' on a ledge across, in a hanging valley)
+      ...(C.fjord ? [[{ model: "fjordhouse", seed: 0, s: seat(f0 + 470), d: -44, to: "out", round: 0.15 }, { model: "fjordhouse", seed: 1, s: seat(f0 + 494), d: -50, to: "out", round: -0.2 }, { model: "hayrack", seed: 0, s: seat(f0 + 452), d: -34, round: 0.3 }] as Piece[]] : []),
       // (a light for the boats on one headland, its fire burning; on another, far from it, one that is cold for good. Half as large again and more: at its own 4 to 5 m, alone on an open headland, it looked like somebody sitting there)
       [{ model: "lighttower", seed: 1, params: { lit: 1 }, s: f1, d: coastEdge(f1) - 14, to: "out", round: 2.4, size: 1.3 }],
-      [{ model: "lighttower", seed: 3, s: f2, d: coastEdge(f2) - 14, to: "out", round: -Math.PI / 2, size: 1.2 }],
+      ...(f2 === undefined ? [] : [[{ model: "lighttower", seed: 3, s: f2, d: coastEdge(f2) - 14, to: "out", round: -Math.PI / 2, size: 1.2 }] as Piece[]]),
     ];
   },
   "Great canyon": canyonMarks,
@@ -110,21 +113,25 @@ const MARKS: Record<string, () => Piece[][]> = {
     // lanterns along the ravine that leads up to the mouth, nearer to each other the nearer one is; and away from it on the other side
     ...[[-600, 450, -340], [250, -170, 100], [90, -180, 300], [-460, 640]].map((l, t) => l.map((m) => Math.sign(m) * ((t < 2 ? CAVE.mouth - Math.abs(m) : CAVE.out + Math.abs(m))))).map((l, t): Piece[] => l.map((m, i): Piece => ({ model: "polelantern", seed: (t + i) % 4, params: { lit: 1 }, s: Math.abs(m), d: m > 0 ? 4.4 : -4.4, round: i }))),
   ],
-  "High pass": () => [
+  "High pass": () => {
+    const P = PASS, two = P.over > P.top + 1, great = P.lakes[P.lakes.length - 1], small = P.lakes[0] !== great && P.lakes[0][0] < P.top ? P.lakes[0] : undefined, R = (i: number, a: number, b: number) => a + (b - a) * hash2(i, 5, 695 + P.n), K = P.side, face = (d: number, t: number) => (d < 0 ? Math.PI : 0) + t;
+    return [
     // in the gap: the tower one has seen from the moor on, and the heap of stones whoever comes over adds one to
-    [{ model: "lighttower", seed: 0, params: { lit: 1 }, s: PASS.top - 6, d: -17.5, to: "out", round: 0.5, size: 1.3 }, { model: "lookout", seed: 0, s: PASS.top + 4, d: 9.5, to: "out" }],
+    [{ model: "lighttower", seed: 0, params: { lit: 1 }, s: P.over - 6, d: -17.5, to: "out", round: 0.5, size: 1.3 }, { model: "lookout", seed: 0, s: P.over + 4, d: 9.5, to: "out" }],
     // (an older tower across from it, fallen in; small flags from one to the other, over the road)
-    [{ model: "lighttower", seed: 3, s: PASS.top - 4, d: 17.5, to: "out", round: Math.PI, size: 1.15 }, ...[0, 1].map((i): Piece => ({ model: "flagline", seed: i, params: { span: 27, sag: 0.07 }, s: PASS.top - 6 + 2.6 * i, d: 0.4, to: "out", up: 11.4 - 0.9 * i }))],
+    [{ model: "lighttower", seed: 3, s: P.over - 4, d: 17.5, to: "out", round: Math.PI, size: 1.15 }, ...[0, 1].map((i): Piece => ({ model: "flagline", seed: i, params: { span: 27, sag: 0.07 }, s: P.over - 6 + 2.6 * i, d: 0.4, to: "out", up: 11.4 - 0.9 * i }))],
     // behind it, where the land opens
-    [{ model: "lookout", seed: 1, s: PASS.top + 34, d: 11, to: "out" }],
+    [{ model: "lookout", seed: 1, s: P.over + 34, d: 11 * K, to: "out", round: K < 0 ? Math.PI : 0 }],
+    // (at the first of two gaps only a heap of stones, and flags)
+    ...(two ? [[{ model: "cairn", seed: 1, s: P.top, d: 9, size: 1.3 }, { model: "cairn", seed: 3, s: P.top + 7, d: -10 }] as Piece[]] : []),
     // the last hut before the top, and its beasts' shed; and one by the lake
-    [{ model: "timberhouse", seed: 3, params: { lit: 0.7 }, s: 1330, d: -46, to: "out", round: 0.3 }, { model: "hayrack", seed: 1, s: 1352, d: -38, round: 0.7 }, { model: "cairn", seed: 1, s: 1296, d: 9 }],
-    [{ model: "moorhut", seed: 1, params: { lit: 1 }, s: 1886, d: 74, to: "out", round: 0.4 }],
-    [{ model: "cairn", seed: 2, s: 640, d: -9 }, { model: "cairn", seed: 0, s: 2210, d: -9 }],
+    ((s): Piece[] => [{ model: "timberhouse", seed: P.seed % 4, params: { lit: 0.7 }, s, d: -46, to: "out", round: 0.3 }, { model: "hayrack", seed: 1, s: s + 22, d: -38, round: 0.7 }, { model: "cairn", seed: 1, s: s - 34, d: 9 }])(P.top * R(1, 0.38, 0.56)),
+    ...(small ? [[{ model: "moorhut", seed: 1, params: { lit: 1 }, s: small[0] - 60, d: Math.sign(small[1]) * 88, to: "out", round: face(small[1], 0.4) }] as Piece[]] : []),
+    [{ model: "cairn", seed: 2, s: P.top * 0.24, d: -9 }, { model: "cairn", seed: 0, s: P.top * 0.82, d: -9 }],
     // on the way down: a hamlet above the great lake
-    [{ model: "timberhouse", seed: 0, params: { lit: 0.6 }, s: 3182, d: 118, to: "out", round: 0.2 }, { model: "timberhouse", seed: 2, params: { lit: 0.6 }, s: 3222, d: 134, to: "out", round: -0.3 }, { model: "timberhouse", seed: 1, params: { lit: 0.6 }, s: 3266, d: 122, to: "out", round: 0.1 }, { model: "hayrack", seed: 0, s: 3206, d: 104, round: 0.4 }],
-    [{ model: "ruin", seed: 3, s: 3640, d: -34, size: 1.4, to: "out" }],
-  ],
+    [0, 1, 2, 3].slice(0, 2 + Math.floor(3 * hash2(2, 5, 695 + P.n))).map((i): Piece => ({ model: i === 3 ? "hayrack" : "timberhouse", seed: (i + P.seed) % 4, params: { lit: 0.6 }, s: great[0] - 108 + 42 * i - (i === 3 ? 100 : 0), d: K * (i === 3 ? 104 : 118 + 14 * (i % 2)), to: "out", round: face(K, 0.2 - 0.3 * (i % 2)) })),
+    [{ model: "ruin", seed: 3, s: Math.min(PASS_LONG - 500, great[0] + 350), d: -34 * K, size: 1.4, to: "out" }],
+  ]; },
   // (each island its own: newlands.ts, `ISLES`, whose middles lie on the way at 1835, 1989, 2229, 2505, 2723 and 2901 m. Doors look at the way; the orchard's steps and the lake lie on its other side)
   "Floating islands": () => [
     // the landing: a shrine for whoever has come over
