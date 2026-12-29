@@ -215,10 +215,12 @@ export class Shots {
   private last = "";
   private asked = 0;
   private tight = 0;
+  /** It stands over them for a great scene. */
+  private raised = false;
   land() { this.on = this.right = this.up = this.beside = this.x = this.z = this.vx = this.vz = this.lift = this.lifts = 0; this.v.fill(0); this.look = { on: 0, right: 0, up: 1.2 }; this.deck = this.shot = undefined; this.hand = 1; this.kept = 99; this.quiet = 9; }
   /** `us`, `them`: how far along the road we and the middle of them are (m); `v`: how fast we go; `free`: how far to a side (1: right) of a place of the road the camera may go without running into something (m); `open`: to which side of a place of the
    * road there is more to see. `high`: how high the walk has the camera over the road (m). */
-  step(dt: number, us: number, them: number, v: number, decks: Deck[] | undefined, room: (m: number, side: number, most: number, /** So much higher than now it may go for it (m). */ lift?: number) => number, open: (m: number) => number, scout?: Scout, high = 4.6, /** They stand at a viewpoint. */ vista?: Vista, /** Who comes toward us, or stands there. */ folk: Passer[] = [], /** Something is played beside the way, to this side of it (wild/stage.ts): it stays behind them then, on the other side of the way, so that they and it are in one picture. */ played?: 1 | -1) {
+  step(dt: number, us: number, them: number, v: number, decks: Deck[] | undefined, room: (m: number, side: number, most: number, /** So much higher than now it may go for it (m). */ lift?: number) => number, open: (m: number) => number, scout?: Scout, high = 4.6, /** They stand at a viewpoint. */ vista?: Vista, /** Who comes toward us, or stands there. */ folk: Passer[] = [], /** Something is played beside the way, to this side of it (wild/stage.ts): it stays behind them then, on the other side of the way, so that they and it are in one picture. */ played?: 1 | -1, /** And it is a great one, for which they stop: from further back and higher, or their heads stand right before the herd on the skyline (20261229, 34.9 km). */ great = false) {
     // (two metres of air between it and what stands there: beside the last gap of the islands it went by a rock with none, and sailed 27 m up over it)
     const free = (m: number, side: number, most: number) => Math.min(most, Math.max(0, room(m, side, most + 3) - 2));
     const early = 2.2 * v, d = decks?.find((q) => q.to - q.from > 12 && them > q.from - early && them < q.to - Math.min(4, 0.1 * (q.to - q.from))), pace = Math.max(0.5, v);
@@ -241,6 +243,8 @@ export class Shots {
     } else if (played) {
       (this.shot = undefined), (this.quiet = 0);
       if (this.hand === played && this.kept > 5) (this.hand = -played), (this.kept = 0);
+      const far = great ? free(us + this.on, this.hand, 4.5) : 0;
+      if ((this.raised = far > (this.raised ? 2 : 3))) (on = them - 14 - us), (right = this.hand * far), (up = 6.8 - high);
     } else {
       const next = decks?.find((q) => q.to - q.from > 12 && q.from > them)?.from ?? 1e9;
       this.quiet += dt;
