@@ -33,7 +33,7 @@ import { posed } from "./beasts";
 import type { Life as Lives } from "./wild/kinds";
 import { type Group, HOT, Herds, type Mate, type Walker, herdsOf } from "./herds";
 import { type Asked, MIDDLE, PARTY, Party, type Stones } from "./party";
-import { Apart, Aside, Scout, Shots, Vistas, both, held as within } from "./shots";
+import { Apart, Aside, Scout, Shots, Vistas, Watch, both, held as within } from "./shots";
 import type { Shown, Wanted } from "./show";
 import { Horizon } from "./horizon";
 import { Drift } from "./drift";
@@ -1177,7 +1177,7 @@ function stand(p: { x: number; z: number }, yaw: number, pitch: number) {
   Object.assign(gaze, { yaw, pitch, v: 0, w: 0 });
   Object.assign(aside, { yaw: 0, pitch: 0, t: 9 });
   lean.now = 0;
-  eyes.land(), party.land(), escort.land(), aside1.land(eyes.now), vistas.land(), (party.look = undefined), (apart.away = resting = false), (shot.x = shot.z = shot.up = 0);
+  eyes.land(), party.land(), escort.land(), aside1.land(eyes.now), vistas.land(), watch.land(), (party.look = undefined), (apart.away = resting = false), (shot.x = shot.z = shot.up = 0);
   Object.assign(rise, { to: 0, now: 0, v: 0, t: 0, stay: 45 });
   icy = nameOf(grids.kind(p.x, p.z)) === "Blue ice" ? 1 : 0;
   frames = 0;
@@ -1216,7 +1216,7 @@ function holding(x: number, y: number, z: number, want: number, tip: number, mos
 }
 const lookout = (m: number) => opensTo(...onWay(alongOf(stones, m)));
 /** The land along the road, for the camera that goes with the three: as it really lies, for it looks further ahead than the fine land is made. */
-const scouted = { of: undefined as unknown, scout: undefined as Scout | undefined }, vistas = new Vistas(prospect), scout = () => {
+const scouted = { of: undefined as unknown, scout: undefined as Scout | undefined }, vistas = new Vistas(prospect), watch = new Watch(), scout = () => {
   if (scouted.of !== road1) (scouted.of = road1), vistas.anew(), (scouted.scout = road1 && new Scout((m) => pointAt(road1!.way, road1!.at, m), (m) => { const [x, z] = pointAt(road1!.way, road1!.at, m); return footing(road1!, m, x, z, solid(x, z)); }, solid));
   return scouted.scout;
 }, solid = (x: number, z: number) => Math.max(onTop(() => ground(x, z)), G.level);
@@ -1887,12 +1887,14 @@ function walk(dt: number) {
   const them = PARTYING && (pace < 20 || party.staged) && !apart.away;
   scout();
   // (at a viewpoint all stop and look out; not in a storm, and not at the very end)
-  const stop = !!(them && road1 && lean.on && !squall.shown && vistas.step(dt, eyes.now, marked(party.mid()), going)), vista = stop ? vistas.here : undefined;
-  if (vista) { const [x, z] = pointAt(road1!.way, road1!.at, vista.m), [x1, z1] = pointAt(road1!.way, road1!.at, vista.m + 8), l = Math.hypot(x1 - x, z1 - z) || 1, k = vista.side * 300; party.look = { x: x + ((z1 - z) / l) * k + ((x1 - x) / l) * 170, z: z - ((x1 - x) / l) * k + ((z1 - z) / l) * 170 }; } else party.look = undefined;
-  resting = stop;
+  // (what is played beside the way comes before all else: wild/stage.ts; for the great of it they stop, too)
+  const calm = !!(them && road1 && lean.on && !squall.shown), scene = lean.on && !vistas.here ? herds.stage.look(walker(), yaw) : undefined, m0 = marked(party.mid()),
+    watched = watch.step(time, going, calm ? scene : undefined, !road1?.decks?.some((q) => m0 > q.from - 12 && m0 < q.to + 6)), stop = calm && !watched && vistas.step(dt, eyes.now, m0, going), vista = stop ? vistas.here : undefined;
+  if (watched) vistas.rested();
+  if (vista) { const [x, z] = pointAt(road1!.way, road1!.at, vista.m), [x1, z1] = pointAt(road1!.way, road1!.at, vista.m + 8), l = Math.hypot(x1 - x, z1 - z) || 1, k = vista.side * 300; party.look = { x: x + ((z1 - z) / l) * k + ((x1 - x) / l) * 170, z: z - ((x1 - x) / l) * k + ((z1 - z) / l) * 170 }; } else party.look = watched && scene ? { x: scene.x, z: scene.z } : watched ? party.look : undefined;
+  resting = stop || watched;
   eyes.calm = 2.4;
-  // (what is played beside the way comes before all else: wild/stage.ts)
-  const show = lean.on && !vista ? herds.stage.look(walker(), yaw) : undefined;
+  const show = vista ? undefined : scene;
   eyes.hold(show && { id: `live:${show.id}`, x: show.x, y: show.y + 1.4, z: show.z, worth: 3, near: 0, far: 400 });
   if (them) {
     // (their cloaks blow in the wind that is in the grass and the trees, a storm's too)

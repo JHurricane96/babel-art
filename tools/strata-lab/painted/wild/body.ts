@@ -7,9 +7,9 @@ import { Four, GAITS, STANCE, Soft } from "./four";
 import { COUNT, type V3, matrices, rigOf } from "./rig";
 const G = 9.81, DEG = Math.PI / 180, TAU2 = 2 * Math.PI, sm = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, near = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 /** What it is at while it goes or stands. */
-export type Is = "goes" | "grazes" | "looks" | "stalks" | "charges" | "howls" | "feeds" | "pants" | "sniffs" | "butts" | "drinks" | "roars" | "shakes" | "proud" | "sits" | "grooms" | "necks" | "suckles" | "listens" | "crouches" | "rubs";
+export type Is = "goes" | "grazes" | "looks" | "stalks" | "charges" | "howls" | "feeds" | "pants" | "sniffs" | "butts" | "drinks" | "roars" | "shakes" | "proud" | "sits" | "grooms" | "necks" | "suckles" | "listens" | "crouches" | "rubs" | "swims";
 /** Neck and nose of one who stands brow to brow (degrees up from level). */
-export const BUTTS: Record<string, [number, number]> = { stag: [-14, -84], caribou: [-20, -80], oryx: [-18, -92], bison: [-42, -84], muskox: [-22, -74], ibex: [4, -72], bighorn: [2, -66], buffalo: [-24, -78], cow: [-26, -80], wildebeest: [-28, -84], gazelle: [-16, -84], pronghorn: [-16, -84], goat: [0, -70] };
+export const BUTTS: Record<string, [number, number]> = { stag: [-14, -84], caribou: [-20, -80], oryx: [-18, -92], bison: [-42, -84], muskox: [-22, -74], ibex: [4, -72], bighorn: [2, -66], buffalo: [-24, -78], cow: [-26, -80], wildebeest: [-28, -84], gazelle: [-16, -84], pronghorn: [-16, -84], goat: [0, -70], elephant: [4, -62], camel: [26, -34] };
 /** The steps a scene is worked out in (s), and every how many of them its bones are kept. */
 export const TICK = 1 / 60, KEEP = 2;
 interface Kept { t: number; x: number; z: number; y: number; yaw: number; v: number; M: Float32Array<ArrayBuffer> }
@@ -66,6 +66,8 @@ export class Body {
     else if (I === "crouches") say({ much: 1, lowH: 0.36 * L, lowF: 0.42 * L, bow: 6, neck: -4, nose: -8, tail: 0, tailMuch: 1 });
     // (against a trunk: up and down, side to side)
     else if (I === "rubs") { const q = Math.sin(this.t * 4.2); say({ much: 1, neck: c.look[0] - 6, nose: 14 + 6 * q, roll: 7 * q, lowH: 0.05 * L * (1 + q), pitch: 2 * Math.sin(this.t * 4.2 + 1), tail: 0.2, tailMuch: 1 }); }
+    // (to the back in the water, the head held out of it)
+    else if (I === "swims") say({ much: 1, lowH: 0.24 * L, lowF: 0.15 * L, pitch: 3, neck: c.walk[0] + 14 + 2 * Math.sin(this.t * 4), nose: c.walk[1] + 12, turn, tail: 0.3, tailMuch: 0.6 });
     // (still, all ears for what moves under the grass)
     else if (I === "listens") say({ much: 1, lowH: 0.05 * L, neck: c.walk[0] + 6, nose: -38, tilt: 14 * Math.sin(this.t * 1.7 + this.seed), turn, tail: 0.35, tailMuch: 1 });
     // (its chin over the other's back, nibbling)
@@ -137,7 +139,7 @@ export class Body {
     const push = Math.min((2 * Math.min(0.24 * L, 0.09 * up)) / up, fast ? Math.max(0.07, (1.5 * f.reach(0)) / f.v) : 9), dip = (up * push) / 2, soon = fast ? Math.min(...[0, 1].map((i) => { const u = (((lands[i] - f.phase) % 1) + 1) % 1; return (u > 0.94 ? 0 : u) * round; })) : 0, sink = fast ? Math.max(0.07, soon) : 0.24, dips = fast ? 0.1 : 0.24, load = sink + push, soft = Math.max(9, up / (0.6 * L));
     // each foot comes down where it is wanted next: the fore feet first, the hind feet when the gallop has them come
     const front = stiff ? T : 0.86 * T, hind = stiff ? T : fast ? Math.min(front + (((lands[0] - lands[2] + 1) % 1) || 1) * round, T + 0.32) : T * 1.02 + 0.03, till = (i: number) => (i > 1 ? front + (stiff ? 0 : fast ? (((lands[i] - lands[2] + 1.5) % 1) - 0.5) * round : 0.05 * (i - 2)) : hind + (stiff ? 0 : fast ? (((lands[i] - lands[0] + 1.5) % 1) - 0.5) * round : 0.05 * i));
-    let hit = false, dx = 0, dz = 0, ux = 0, uz = 0; let gone = false, landed = false, x0 = 0, z0 = 0, v0 = -1, yaw = f.yaw; const told = [false, false, false, false];
+    const dives = this.dives; let hit = false, dx = 0, dz = 0, ux = 0, uz = 0; let gone = false, landed = false, x0 = 0, z0 = 0, v0 = -1, yaw = f.yaw; const told = [false, false, false, false];
     this.deed = { name: "leap", t: 0, step: (t, dt) => {
       if (t < load) { if (t >= sink) { if (v0 < 0) v0 = f.v; f.v = lerp(v0, Math.max(v0, v), clamp((t - sink) / push)); f.a = 0; } this.extra = (o) => { const p = clamp((t - sink) / push), k = t < sink ? sm(sink - dips, sink, t) : 1 - p * p; o.low[0] += dip * k; o.low[1] += dip * k; o.pitch += (stiff ? 0 : 5) * p * p; }; return false; }
       const s = t - load;
@@ -151,7 +153,7 @@ export class Body {
       const y = Math.max(0, up * s - 0.5 * G * s * s), q = clamp(s / T);
       // fore feet: up at once, folded, then reached out for the ground; hind feet: they push till they are far behind, then come through under the belly. (Those that are in the air just then, too.)
       if (!landed) f.feet.forEach((g, i) => { const fore = i > 1, off = !g.down || fore ? 0 : 0.03 + 0.02 * i; if (told[i] || s < off) return; told[i] = true; const l = fore ? this.b.fore : this.b.hind, d = (fore ? 0.42 : 0.3) * L, side = (i % 2 ? -1 : 1) * l.z * 0.8, on = V * till(i) + (fore ? 0 : -f.D) + d, ax = x0 + S * on + C * side, az = z0 + C * on - S * side; const w = till(i) - s, m = s + Math.max(0.42 * w, w - (stiff ? 0.12 : fore ? 0.2 : 0.24)), at = V * m + (fore ? 0 : -f.D) + (stiff ? 0 : fore ? 0.12 : -0.62) * L; Object.assign(g, { down: false, goal: undefined, via: { x: x0 + S * at + C * side, z: z0 + C * at - S * side, vx: S * V, vz: C * V, at: f.t + m - s }, stiff: stiff || undefined, from: f.t, until: f.t + (till(i) - s), to: { x: ax, z: az }, high: h * (stiff ? 0.92 : fore ? 1.05 : 0.95) + (stiff ? 0 : 0.1 * L) }); });
-      this.extra = (o) => { const k = Math.max(0, 1 - q); o.up += y; o.low[0] -= 0.05 * L * Math.sin(Math.PI * q) ** 2; o.pitch += (stiff ? 0 : 5) * sm(0.7, 0, q) + (stiff ? 0 : 11) * Math.sin(Math.PI * clamp(q * 1.4)) * k - (stiff ? 2 : 9) * sm(0.55, 0.95, q) * sm(1.35, 0.95, s / T); if (this.dives) o.pitch -= 34 * sm(0.35, 0.95, q) * sm(1.45, 1, s / T), o.neck = lerp(o.neck, -46, sm(0.3, 0.9, q) * sm(1.45, 1.05, s / T)), o.much = Math.max(o.much, sm(0.3, 0.9, q)); o.bow += -9 * Math.sin(Math.PI * clamp(q * 1.6)) + 14 * sm(0.5, 0.9, q) * sm(1.5, 1, s / T); /* (and what it falls with, the legs take up) */ if (s > T) { const u = s - T, d = up * u * Math.exp(-soft * u); o.low[0] += d; o.low[1] += d; } };
+      this.extra = (o) => { const k = Math.max(0, 1 - q); o.up += y; o.low[0] -= 0.05 * L * Math.sin(Math.PI * q) ** 2; o.pitch += (stiff ? 0 : 5) * sm(0.7, 0, q) + (stiff ? 0 : 11) * Math.sin(Math.PI * clamp(q * 1.4)) * k - (stiff ? 2 : 9) * sm(0.55, 0.95, q) * sm(1.35, 0.95, s / T); if (dives) o.pitch -= 34 * sm(0.35, 0.95, q) * sm(1.45, 1, s / T), o.neck = lerp(o.neck, -46, sm(0.3, 0.9, q) * sm(1.45, 1.05, s / T)), o.much = Math.max(o.much, sm(0.3, 0.9, q)); o.bow += -9 * Math.sin(Math.PI * clamp(q * 1.6)) + 14 * sm(0.5, 0.9, q) * sm(1.5, 1, s / T); /* (and what it falls with, the legs take up) */ if (s > T) { const u = s - T, d = up * u * Math.exp(-soft * u); o.low[0] += d; o.low[1] += d; } };
       if (over && !landed) { landed = true; f.held = false; f.phase = Math.floor(f.phase) + (fast ? lands[2] + (T - front) / round : 0.62); then?.(); }
       if (s >= T + 0.45) { this.extra = undefined; return true; } return false;
     } }; return true;
@@ -177,6 +179,6 @@ export class Body {
     for (let j = 0; j < M.length; j++) M[j] = w[0] * q[0].M[j] + w[1] * q[1].M[j] + w[2] * q[2].M[j] + w[3] * q[3].M[j];
     return { x: sum("x"), z: sum("z"), y: sum("y"), dx: Math.sin(yaw), dz: Math.cos(yaw), v: sum("v"), clip: 0, u: 0, bones: M };
   }
-  /** It has lived long enough to be asked. */ start(/** Its clock, if it is set somewhere else in the middle of a scene. */ t = 0) { this.t = t - 12 * TICK; if (t) (this.kept = []), (this.n = 0); for (let i = 0; i < 12; i++) this.step(); }
+  /** It has lived long enough to be asked. */ start(/** Its clock, if it is set somewhere else in the middle of a scene. */ t = 0) { this.t = t - 12 * TICK; (this.kept = []), (this.n = 0); for (let i = 0; i < 12; i++) this.step(); }
 }
 export { STANCE };
