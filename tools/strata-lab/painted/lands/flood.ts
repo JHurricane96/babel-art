@@ -119,3 +119,6 @@ export function floodMarks(): Piece[][] {
   F.lotus.forEach((l, q) => out.push([...Array.from({ length: l.n }, (_, i): Piece => ({ model: "lotusbed", seed: (i + 2 * q) % 6, s: l.s + 25 * i, d: l.d + Math.sign(l.d) * (i % 2 ? 10 : 0), at: "water" })), ...(l.work ? [0, 1, 2].slice(0, l.n).map((i): Piece => ({ model: "flatboat", seed: i, s: l.s + 12 + 25 * i, d: l.d + Math.sign(l.d) * [5, 3, 21][i], round: 0.6 + 1.3 * i, at: "water", afloat: true })) : [])]));
   return out;
 }
+
+// (never without one, so that whoever asks on a day without this land gets an answer and not an error)
+setFlood(20261228);

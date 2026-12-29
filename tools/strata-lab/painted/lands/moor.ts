@@ -109,3 +109,6 @@ export function moorMarks(): Piece[][] {
   for (const p of M.lone) out.push([{ model: "menhir", seed: Math.round(p.s) % 6, params: { h: p.tall }, s: p.s, d: p.d, round: p.s }]);
   return out;
 }
+
+// (never without one, so that whoever asks on a day without this land gets an answer and not an error)
+setMoor(20261228);
