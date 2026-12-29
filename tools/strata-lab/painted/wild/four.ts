@@ -7,8 +7,8 @@ const DEG = Math.PI / 180, TAU = 2 * Math.PI, G = 9.81, sm = (a: number, b: numb
 /** A number that comes after what it is told, softly: a spring that does not swing. */
 export class Soft { v = 0; constructor(public x: number, public w = 6) {} to(goal: number, dt: number, w = this.w) { const n = Math.max(1, Math.ceil(dt * w * 4)); for (let i = 0; i < n; i++) (this.v += (w * w * (goal - this.x) - 2 * w * this.v) * (dt / n)), (this.x += (this.v * dt) / n); return this.x; } }
 /** When each foot lands (near and far hind, near and far fore; of a stride), and how long it stands. */
-const GAITS = [{ land: [0, 0.5, 0.25, 0.75], duty: 0.64 }, { land: [0, 0.5, 0.5, 1], duty: 0.42 }, { land: [0, 0.11, 0.4, 0.53], duty: 0.22 }];
-export interface Foot { down: boolean; /** Where the hoof is (world), and how it is on its way. */ x: S3; y: S3; z: S3; yaw: number; /** How far through its stride. */ p: number; lean: number; fold: number; /** Where it is about to come down: that moves with what it does, but no more once it is nearly there. */ goal?: { x: number; z: number }; /** It is in the air for a time of its own, not the gait's: until when (acts.ts). */ until?: number; from?: number; /** Where it is to come down then. */ to?: { x: number; z: number; y?: number }; high?: number; /** Straight down all the while, as in a gazelle's stiff leaps. */ stiff?: boolean; /** Held up or folded away there, against the body (own frame). */ held?: V3 }
+export const GAITS = [{ land: [0, 0.5, 0.25, 0.75], duty: 0.64 }, { land: [0, 0.5, 0.5, 1], duty: 0.42 }, { land: [0, 0.11, 0.4, 0.53], duty: 0.22 }];
+export interface Foot { down: boolean; /** Where the hoof is (world), and how it is on its way. */ x: S3; y: S3; z: S3; yaw: number; /** How far through its stride. */ p: number; lean: number; fold: number; /** Where it is about to come down: that moves with what it does, but no more once it is nearly there. */ goal?: { x: number; z: number }; /** It is in the air for a time of its own, not the gait's: until when (acts.ts). */ until?: number; from?: number; /** Where it is to come down then. */ to?: { x: number; z: number; y?: number }; high?: number; /** By way of there, at that time and going so fast: trailing behind, or tucked under the chest, as the body flies on. */ via?: { x: number; z: number; vx: number; vz: number; at: number }; /** Straight down all the while, as in a gazelle's stiff leaps. */ stiff?: boolean; /** Held up or folded away there, against the body (own frame). */ held?: V3 }
 /** What the acts lay over how somebody goes; all of it is 0 for one who just goes. */
 export interface Over { /** Lower at the haunches, at the shoulders (m). */ low: [number, number]; /** Higher as a whole, off the ground (m). */ up: number; /** Degrees: fore end up, back bowed, over to its right. */ pitch: number; bow: number; roll: number; /** Neck and nose (degrees up from level), turned to the right (degrees); how much they are told (0 to 1). */ neck: number; nose: number; turn: number; much: number; /** 0 hangs, 1 straight out. */ tail: number; tailMuch: number; /** Degrees its fore end is up while it stands on its hind legs. */ rear: number; /** How far its feet are set back, as one who pushes (m). */ brace: number; /** Its neck and head laid over to its right (degrees). */ tilt: number; /** Its fore feet set apart (m each), as a giraffe that drinks. */ splay: number; /** An elephant's trunk: how each quarter leans (degrees up from level; -90 hangs), and how far it is swung to its right. */ nose4?: number[]; nose4aside?: number }
 export const nothing = (): Over => ({ low: [0, 0], up: 0, pitch: 0, bow: 0, roll: 0, neck: 0, nose: 0, turn: 0, much: 0, tail: 0, tailMuch: 0, rear: 0, brace: 0, tilt: 0, splay: 0 });
@@ -27,7 +27,7 @@ export class Four {
   /** It is there at once, and stands. */
   put(x: number, z: number, yaw: number) {
     (this.yaw = this.back = this.wish.yaw = yaw), (this.v = this.a = this.w = this.wish.v = 0); this.x = x + Math.sin(yaw) * this.rig.at[2]; this.z = z + Math.cos(yaw) * this.rig.at[2]; const r = this.haunches; this.hg = new Soft(this.ground(r[0], r[1]), 9); this.fg = new Soft(this.ground(this.x, this.z), 9);
-    this.feet.forEach((f, i) => { const q = this.place(i, 0, STANCE[i] * this.L); Object.assign(f, { down: true, x: [q[0], 0, 0], z: [q[1], 0, 0], y: [this.ground(q[0], q[1]), 0, 0], yaw, lean: 24, fold: 0, until: undefined, held: undefined }); });
+    this.feet.forEach((f, i) => { const q = this.place(i, 0, STANCE[i] * this.L); Object.assign(f, { down: true, x: [q[0], 0, 0], z: [q[1], 0, 0], y: [this.ground(q[0], q[1]), 0, 0], yaw, lean: 24, fold: 0, until: undefined, held: undefined, via: undefined }); });
   }
   /** Under its hips (world); the shoulders are at `x`, `z`. */
   get haunches(): [number, number] { return [this.x - Math.sin(this.back) * this.D, this.z - Math.cos(this.back) * this.D]; }
@@ -41,8 +41,10 @@ export class Four {
   }
   /** How far from under its joint a foot can stand (m): the leg is no longer. */
   reach(i: number) { const { b } = this.rig, hind = i < 2, l = hind ? b.hind : b.fore, [a, B, c, d] = l.len, k = (l.hock ?? -22) * DEG, all = hind ? Math.sqrt(a * a + c * c + 2 * a * c * Math.cos(k)) + B + 0.97 * d : a + B + c + 0.97 * d, [, gt, gg] = this.g, h = l.at[1] - this.over.low[hind ? 0 : 1] + gt * 0.015 * this.L + gg * (b.run.rise + 0.4 * Math.sin(b.run.rock * DEG) * this.D - 0.045 * this.L); return Math.max(0.16 * this.L, (0.93 * Math.sqrt(Math.max(0, all * all - h * h))) / (hind ? 0.94 : 0.8)); }
+  /** How long a stride takes just now (s, its own). */ get round() { return this.T; }
+  /** How much the gait sways it (0: in a leap, 1): it leaves off softly, and comes back so. */ private sways = 1;
   step(dt: number) {
-    this.t += dt; const { b } = this.rig, L = this.L, slow = Math.sqrt(G * L), S = this.held;
+    this.t += dt; this.sways += ((this.held ? 0 : 1) - this.sways) * (1 - Math.exp(-dt * (this.held ? 9 : 7))); const { b } = this.rig, L = this.L, slow = Math.sqrt(G * L), S = this.held;
     // how fast, and which way
     { const w = 5, want = w * w * (this.wish.v - this.v) - 2 * w * this.a; this.a = clamp(this.a + want * dt, -this.able.brake, this.able.push * (this.v > 0.7 * slow ? 1 : 0.75)); if (!S) this.v = Math.max(Math.min(0, this.wish.v), this.v + this.a * dt); if (Math.abs(this.v) < 0.02 && Math.abs(this.wish.v) < 0.02) (this.v = 0), (this.a = 0);
       const off = near(this.yaw, this.wish.yaw), most = Math.min(2.6 / Math.sqrt(L), (this.able.lean * G) / Math.max(0.6, this.v)); this.w += (clamp(3.4 * off, -most, most) - this.w) * (1 - Math.exp(-dt * 8)); if (!S) this.yaw += this.w * dt; }
@@ -82,15 +84,15 @@ export class Four {
   /** A foot in the air, on its way down in `left` seconds, `s` of the way through. */
   private fly(f: Foot, i: number, left: number, s: number, lift: number, to: Foot["to"], fold: number, dt: number) {
     const x = to?.x ?? f.x[0], z = to?.z ?? f.z[0], g = to?.y ?? this.ground(x, z), hind = i < 2;
-    if (left <= dt * 1.01) { Object.assign(f, { down: true, x: [x, 0, 0], z: [z, 0, 0], y: [g, 0, 0], until: undefined, to: undefined, high: undefined, goal: undefined, stiff: undefined }); return; }
-    f.down = false; (f.x = way(f.x, [x, 0, 0], left, dt)), (f.z = way(f.z, [z, 0, 0], left, dt));
+    if (left <= dt * 1.01) { Object.assign(f, { down: true, x: [x, 0, 0], z: [z, 0, 0], y: [g, 0, 0], until: undefined, to: undefined, high: undefined, goal: undefined, stiff: undefined, via: undefined }); return; }
+    const q = f.via, by = q && q.at - this.t > dt * 1.01 ? q.at - this.t : 0; f.down = false; if (q && by) (f.x = way(f.x, [q.x, q.vx, 0], by, dt)), (f.z = way(f.z, [q.z, q.vz, 0], by, dt)); else (f.x = way(f.x, [x, 0, 0], left, dt)), (f.z = way(f.z, [z, 0, 0], left, dt));
     // (up over a hill of its own, and the ground there as it nears it)
     const top = lift * Math.sin(Math.PI * s ** 0.85) ** 1.3, was = f.y[0], here = Math.max(this.ground(f.x[0], f.z[0]), lerp(was, g, 0)); void here; const y = lerp(was, Math.max(g, this.ground(f.x[0], f.z[0])) + top, 1 - Math.exp(-dt * lerp(26, 60, s))); f.y = [y, (y - was) / dt, 0];
     f.lean += (6 + 34 * sm(0.55, 1, s) - 78 * fold * Math.sin(Math.PI * s ** 0.7) ** 1.5 - f.lean) * (1 - Math.exp(-dt * 40)); f.fold += (fold * Math.sin(Math.PI * clamp(s * 1.06) ** 0.8) ** 1.4 - f.fold) * (1 - Math.exp(-dt * 40)); void hind;
   }
   /** Every bone as it is now, about `at` (x ahead, y up, z to its right). */
   bones(): Joint[] {
-    const { rig: R, over: o } = this, { b } = R, [gw, gt, gg] = this.g, at = this.at, w = this.phase * TAU, L = this.L, go = sm(0, 0.35 * Math.sqrt(G * L), this.v), J: Joint[] = [], breath = Math.sin(this.t * 1.9 + this.seed);
+    const { rig: R, over: o } = this, { b } = R, [gw, gt, gg] = this.g, at = this.at, w = this.phase * TAU, L = this.L, go = sm(0, 0.35 * Math.sqrt(G * L), this.v) * this.sways, J: Joint[] = [], breath = Math.sin(this.t * 1.9 + this.seed);
     // how the gait carries it: as the artist's walk and run have it; a trot swings twice in a stride
     const r = b.run, pitch = go * (gw * 0.8 * Math.sin(2 * w + 0.6) + gt * 0.6 * Math.sin(2 * w + 2) + gg * r.rock * Math.cos(w - 0.12 * TAU)), rise = go * (gw * 0.008 * L * Math.cos(2 * w - 0.4) + gt * (0.022 * L * Math.cos(2 * w - 0.9 * TAU) - 0.02 * L) + gg * (r.rise * Math.cos(w - 0.9 * TAU) - 0.045 * L + (r.up ?? 0))) + (1 - go) * (0.7 * (b.tall ?? 0) + 0.0016 * L * breath), bow = 1 + go * gg * (r.bow * (0.15 + Math.cos(w - 0.9 * TAU)) - 1) + o.bow;
     // (who speeds up sits into the haunches, who brakes too, and the shoulders come up or down)

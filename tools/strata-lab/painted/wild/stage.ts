@@ -116,7 +116,7 @@ export class Stage {
   /** (A great one goes on over all the land before us: that is seen from nearer by, or they are specks.) */
   private back(scene?: Scene) { return scene?.size === "great" ? 0.9 : BACK; }
   /** So far before the place it is seen from (m): the small ones from nearer by, or the grass hides them. */
-  private before(scene: Scene | undefined, off: number, cast?: [string, number][]) { return tiny(scene, cast) ? clamp(1.25 * off, 10, 90) : clamp(this.back(scene) * off, 16, 90); }
+  private before(scene: Scene | undefined, off: number, cast?: readonly (readonly [string, ...unknown[]])[]) { return tiny(scene, cast) ? clamp(1.25 * off, 10, 90) : clamp(this.back(scene) * off, 16, 90); }
   private metre(m: number, w: Goer) { return w.of ? w.of(m) : m; }
   step(w: Goer, dt: number) {
     if (this.off) return;
