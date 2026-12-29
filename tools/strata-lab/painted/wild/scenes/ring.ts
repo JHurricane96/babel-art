@@ -8,6 +8,7 @@ const ROOM = 48;
 interface Ox { b: Body; home: P2; next: number; way: number; /** Where in the ring (radians). */ slot: number; there: boolean; /** Out at a wolf: since when, at which, how far it goes. */ out?: { t: number; at: Body; far: number; from: P2; back: boolean }; alarm: number }
 interface Hunter { b: Body; round: number; turn: 1 | -1; far: number; next: number; /** In at them: since when; away again. */ dart: number; fled: number; lag: number }
 class Ring extends Scene0 {
+  shy = 8;
   long: number; oxen: Ox[] = []; calves: Ox[] = []; wolves: Hunter[] = []; private told = -1; private shut = -1; private darts = 0; private last = 0; private over = -1; private c: P2; private hips: number; private readonly most: number; private loose = -1; private routs = 0;
   constructor(p: Planned, g: Place) {
     super(p, g); const R = this.R; this.most = 3 + Math.floor(R() * 3); this.long = 50; this.c = [p.x, p.z]; const adult = p.cast.find((c) => !/calf|wolf|lion|hyena/.test(c[0]))!, young = p.cast.find((c) => /calf/.test(c[0])), hunt = p.cast.find((c) => /wolf|lion|hyena/.test(c[0]))!, spots: P2[] = [];

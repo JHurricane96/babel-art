@@ -107,13 +107,14 @@ export function scout(R: Range, H: Hours, life: Lived, seed: number, more: { bus
     first = near.map((m) => ({ m, s: R.near[cellOf(R, m.x, m.z)], v: OF[m.size].worth * (DEAR[m.what] ?? 1) * (1 - 0.4 * (late(m) / OF[m.size].late)) * plain(m.cast) * (0.7 + 0.6 * r()) })).sort((a, b) => b.v - a.v),
     label = (p: { scene: string; cast: [string, number][] }) => `${p.scene} ${kindOfName(p.cast[0]?.[0] ?? "")}`;
   /** May it stand there, with those that stand already? */
-  const free = (p: { scene: string; size: Size; s: number; cast: [string, number][] }) => planned.every((q) => {
+  const free = (p: { scene: string; size: Size; s: number; cast: [string, number][] }, /** Between two that are far apart one is not so particular. */ easy = false) => planned.every((q) => {
     const d = Math.abs(q.s - p.s), k = 1 / busy;
     if (d < APART.small * k) return false;
     if (p.size === q.size && d < APART[p.size] * k) return false;
     if (p.size !== "small" && q.size !== "small" && d < 420 * k) return false;
     if (p.size !== "small" && q.size === "great" && p.s > q.s && d < APART.after) return false;
     // (not the same again so soon: neither the same thing by the same animals, nor the same thing, nor for ever the same animals)
+    if (easy) return !(label(p) === label(q) && d < 900);
     if (label(p) === label(q) && d < 2600) return false;
     // (of the great ones none is another of the last two, or of the next two)
     if (p.size === "great" && q.size === "great" && p.scene === q.scene && planned.filter((o) => o.size === "great" && (o.s - p.s) * (o.s - q.s) < 0).length < 2) return false;
@@ -141,25 +142,25 @@ export function scout(R: Range, H: Hours, life: Lived, seed: number, more: { bus
   // -- and a long stretch where nothing came about: something small of those who live there. Nothing is reckoned again for it
   const by = () => planned.sort((a, b) => a.s - b.s);
   by();
-  // (the same stretch is never asked twice: `mid` only goes on)
+  // (the same stretch is asked twice at most: `mid` only goes on; the second time only the very long ones, 1.1 km and more, and less particular: a quarter of an hour at 1x)
   const LONG = 500 / busy, small = DOES.filter((D) => D.size === "small" && D.rain !== true && !D.with && (more.bodies || SCENES[D.what]));
-  for (let mid = 230 / busy; mid < end - 150; mid += 110 / busy) {
+  for (const easy of [false, true]) for (let mid = 230 / busy; mid < end - 150; mid += 110 / busy) {
     let before = 0, next = end;
     for (const p of planned) p.s <= mid ? (before = p.s) : p.s < next && (next = p.s);
-    if (next - before < LONG || mid - before < 250 / busy || next - mid < 200 / busy) continue;
+    if (next - before < (easy ? 2.2 : 1) * LONG || mid - before < 250 / busy || next - mid < 200 / busy) continue;
     const [x, z] = R.at(mid), h = H.hour(mid);
     // (whoever is within some 900 m at that hour, by the day's own book)
-    const who = life.groups.map((g) => { let k = 0; while (k < g.track.length - 1 && g.track[k + 1].hour < h) k++; const q = g.track[k]; return { g, d: Math.hypot(q.x - x, q.z - z) }; }).filter((q) => q.d < 900).sort((a, b) => a.d - b.d - 700 * (plain(a.g.of) - plain(b.g.of))).slice(0, 6);
-    let left = 6;
+    const who = life.groups.map((g) => { let k = 0; while (k < g.track.length - 1 && g.track[k + 1].hour < h) k++; const q = g.track[k]; return { g, d: Math.hypot(q.x - x, q.z - z) }; }).filter((q) => q.d < (easy ? 1300 : 900)).sort((a, b) => a.d - b.d - 700 * (plain(a.g.of) - plain(b.g.of))).slice(0, easy ? 10 : 6);
+    let left = easy ? 12 : 6;
     for (const { g } of who) {
       const kind = kindOfName(g.of[0][0]), n = g.of.reduce((a, q) => a + q[1], 0), l = small.filter((D) => D.of.includes(kind) && (D.least ?? 1) <= n && plays(D.what, g.of) && !((D.what === "suckle" || D.what === "chase of the young") && g.of.every(([k]) => k === "stag"))).map((D) => [D, (seen.get(D.what) ?? 0) * (0.5 + r()) + r()] as const).sort((a, b) => a[1] - b[1]);
       let put = false;
       for (let k = 0; k < l.length && !put && left > 0; k++) {
         const [D] = l[k], m: Met = { hour: h, x: x + 20, z: z + 20, who: [g.id], what: D.what, ends: D.ends[Math.floor(r() * D.ends.length)][0], size: "small", face: 6.283 * r(), cast: g.of, at: D.at, awaits: false };
-        if (!free({ scene: m.what, size: "small", s: mid, cast: m.cast })) continue;
+        if (!free({ scene: m.what, size: "small", s: mid, cast: m.cast }, easy)) continue;
         left--;
-        const p = place(m, 8);
-        if (p && free(p)) add(p), by(), (put = true);
+        const p = place(m, easy ? 20 : 8);
+        if (p && free(p, easy)) add(p), by(), (put = true);
       }
       if (put || left <= 0) break;
     }
