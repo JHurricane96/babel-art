@@ -9,6 +9,7 @@ import { mirrored } from "./mirror";
 import { GRAIN, thinning } from "./plants";
 import { type Poses, TABLE, W } from "./poses";
 import { POSED, Posed } from "./posed";
+import { COUNT as WILD } from "./wild/rig";
 
 /** A kind made ready for the card. */
 export class Cast {
@@ -48,8 +49,8 @@ function dissolving<M extends THREE.Material>(m: M): M {
   };
   return m;
 }
-/** Of how many bones one of the three is, and an animal of the scenes (wild/rig.ts; three rows of its own for each of a band); and what the bands without any have in the place of their picture. */
-const JOINTS = 17, WILD = 30, /** A cloak's net is at most so many rows (motion/cloth.ts). (It was 17, and the longer cloaks have 18 and 20: their hems were drawn at the neck, a sheet of cloth over the hood. The owner saw it, 2026-12-26: "the cape clipping through at the neck".) */ ROWS = 24, NONE = new THREE.DataTexture(new Float32Array(4), 1, 1, THREE.RGBAFormat, THREE.FloatType); NONE.needsUpdate = true;
+/** Of how many bones one of the three is (an animal of the scenes: `WILD`, wild/rig.ts; three rows of its own for each of a band); and what the bands without any have in the place of their picture. */
+const JOINTS = 17, /** A cloak's net is at most so many rows (motion/cloth.ts). (It was 17, and the longer cloaks have 18 and 20: their hems were drawn at the neck, a sheet of cloth over the hood. The owner saw it, 2026-12-26: "the cape clipping through at the neck".) */ ROWS = 24, NONE = new THREE.DataTexture(new Float32Array(4), 1, 1, THREE.RGBAFormat, THREE.FloatType); NONE.needsUpdate = true;
 export class Band implements Figure {
   g = new THREE.InstancedBufferGeometry();
   mesh: THREE.Mesh;

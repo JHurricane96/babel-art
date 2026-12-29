@@ -196,6 +196,8 @@ export const CLIPS: Record<"walk" | "run" | "graze" | "raise", Clip> = {
   raise: { poses: 10, loop: false },
 };
 export type ClipName = keyof typeof CLIPS;
+/** What the herds ask of any beast, a bird too (`Beast` in painted-beasts.ts). */
+export interface Beast4 { walk: { stride: number; seconds: number }; run: { stride: number; seconds: number }; front: number; rear: number; middle: number; head: number; top: number; budget?: number[]; /** How far under the ground some of it may be (m): a wing on its way down. */ under?: number; pose(clip: ClipName, u: number, detail: number): Posed }
 /** Triangles, far, middle and near. */
 export const beastBudget = [1500, 4000, 9000];
 // (when each foot lands: near and far hind, near and far fore)
