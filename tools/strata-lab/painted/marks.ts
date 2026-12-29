@@ -4,7 +4,9 @@ import { G, ground } from "../vista/land";
 import type { Params } from "../concept/models/types";
 import { CAPS, CAVE, HUTS, LAMPS } from "./caves";
 import { canyonMarks } from "./lands/canyon-things";
-import { COAST, GREAT, ISLES, onRim, onStep, PASS, RIDGE, aloftWay, FLOOD, MOOR, coastEdge } from "./newlands";
+import { floodMarks } from "./lands/flood";
+import { moorMarks } from "./lands/moor";
+import { COAST, GREAT, ISLES, onRim, onStep, PASS, RIDGE, aloftWay, coastEdge } from "./newlands";
 import { hash2 } from "../vista/common";
 import { ropeWay } from "../concept/models/painted-canyon";
 import { type Placed, inCanyon, placed } from "./regions";
@@ -63,37 +65,8 @@ const MARKS: Record<string, () => Piece[][]> = {
     ];
   },
   "Great canyon": canyonMarks,
-  "Misty moor": () => [
-    [...ring(9, 13.5, MOOR.ring[0], MOOR.ring[1], (i) => ({ seed: i % 6, params: { h: 3.4 + ((i * 7) % 5) * 0.4 } })), { model: "trilithon", seed: 1, s: MOOR.ring[0], d: MOOR.ring[1], round: 0.5 }],
-    // (two rows of stones that lead to it)
-    Array.from({ length: 12 }, (_, i) => ({ model: "menhir", seed: (i * 5) % 6, params: { h: 2 + ((i * 3) % 4) * 0.3 }, s: 1390 + 24 * (i >> 1), d: i % 2 ? 8 : -8, round: i })),
-    // (its gate looks at the way)
-    [{ model: "castle", seed: 0, s: MOOR.castle[0], d: MOOR.castle[1], to: "out" }],
-    // (the brook and the flooded forest's channels are bridged by works.ts, as every stream across the way is)
-    // (peat is dug by the bog, and dries in rows; an old cutting further on; a hut by the brook; stones with lines cut into them, where ways part)
-    [{ model: "painted-peatcut", seed: 0, s: 1096, d: -20, to: "out", round: Math.PI }, { model: "painted-peatcut", seed: 1, s: 1110, d: -26, round: 0.4 }, { model: "painted-peatcut", seed: 3, s: 1084, d: -28, round: 0.2 }],
-    [{ model: "painted-moorhut", seed: 0, s: 2390, d: -34, to: "out", round: 0.2 }, { model: "painted-peatcut", seed: 1, s: 2408, d: -40, round: 1.2 }],
-    [{ model: "painted-waystone", seed: 0, s: 640, d: -6.5, to: "out" }], [{ model: "painted-waystone", seed: 1, s: 2860, d: 6.2, to: "out", round: Math.PI }], [{ model: "painted-waystone", seed: 2, s: 4420, d: -7, to: "out" }],
-  ],
-  "Flooded forest": () => [
-    // (its flight of steps looks at the way)
-    [{ model: "drownedstair", seed: 0, s: FLOOD.stair[0], d: FLOOD.stair[1], to: "out", round: Math.PI, at: "water" }],
-    [{ model: "flatboat", seed: 0, s: 2060, d: 34, at: "water", round: 0.5, afloat: true }, { model: "flatboat", seed: 2, s: 2110, d: 58, at: "water", round: 2, afloat: true }],
-    [{ model: "flatboat", seed: 1, s: 2560, d: 40, at: "water", round: 1.1, afloat: true }],
-    [{ model: "lotusbed", seed: 0, s: 2300, d: 22, at: "water" }, { model: "lotusbed", seed: 1, s: 2326, d: 31, at: "water" }, { model: "lotusbed", seed: 2, s: 2350, d: 20, at: "water" }],
-    // (a village on stilts at the lake's near side, its nets and traps, a light for the evening; and a shrine by itself, half drowned)
-    [{ model: "stilthut", seed: 0, s: 2330, d: 38, to: "out", round: Math.PI, at: "water" }, { model: "stilthut", seed: 1, s: 2354, d: 50, to: "out", round: 2.6, at: "water" }, { model: "stilthut", seed: 2, s: 2306, d: 54, to: "out", round: 3.6, at: "water" }, { model: "stilthut", seed: 3, s: 2378, d: 36, to: "out", round: 2.9, at: "water" },
-      { model: "levernet", seed: 0, params: { up: 0.6 }, s: 2286, d: 32, to: "out", at: "water" }, { model: "polelantern", seed: 0, params: { lit: 1 }, s: 2343, d: 27, at: "water" }, { model: "fishtrap", seed: 1, s: 2402, d: 46, at: "water" }, { model: "fishtrap", seed: 2, s: 2266, d: 50, round: 0.8, at: "water" },
-      // (further out: two more houses, and two more nets, one down and one up)
-      { model: "stilthut", seed: 1, s: 2296, d: 84, to: "out", round: 3.4, at: "water" }, { model: "stilthut", seed: 0, s: 2352, d: 88, to: "out", round: 2.8, at: "water" }, { model: "levernet", seed: 1, params: { up: 0.1 }, s: 2436, d: 30, to: "out", round: 0.3, at: "water" }, { model: "levernet", seed: 2, params: { up: 0.9 }, s: 2222, d: 36, to: "out", round: -0.2, at: "water" },
-      { model: "flatboat", seed: 2, s: 2338, d: 33, at: "water", round: 1.2, afloat: true }, { model: "flatboat", seed: 1, s: 2362, d: 43, at: "water", round: 2.6, afloat: true }] as Piece[],
-    // (their gardens float before the village, side by side, with lanes between them for a boat)
-    [...[0, 1, 2, 3, 4, 5].map((i): Piece => ({ model: "floatgarden", seed: i, s: 2452 + 5.6 * i + (i % 2), d: 34 + 3 * ((i * 2) % 3), to: "out", round: Math.PI / 2 + 0.05 * (i % 3), at: "water" })), { model: "flatboat", seed: 0, s: 2466.4, d: 30, round: 1.5, at: "water", afloat: true }],
-    [...[0, 1, 2, 3].map((i): Piece => ({ model: "floatgarden", seed: i + 2, s: 2176 + 5.8 * i, d: 46 + 2 * (i % 3), to: "out", round: Math.PI / 2 - 0.06 * (i % 2), at: "water" })), { model: "flatboat", seed: 1, s: 2184.7, d: 36, round: 1.7, at: "water", afloat: true }],
-    [{ model: "drownedshrine", seed: 1, s: 1700, d: 26, to: "out", round: Math.PI, at: "water" }, { model: "polelantern", seed: 1, params: { lit: 1 }, s: 1690, d: 19, at: "water" }, { model: "polelantern", seed: 3, params: { lit: 1 }, s: 1713, d: 21, at: "water" }],
-    // (the lotus is harvested before the drowned stair)
-    [{ model: "lotusbed", seed: 3, s: 3622, d: 24, at: "water" }, { model: "lotusbed", seed: 4, s: 3646, d: 33, at: "water" }, { model: "lotusbed", seed: 5, s: 3672, d: 23, at: "water" }, { model: "flatboat", seed: 0, s: 3634, d: 29, round: 0.6, at: "water", afloat: true }, { model: "flatboat", seed: 1, s: 3660, d: 27, round: 2.3, at: "water", afloat: true }, { model: "flatboat", seed: 2, s: 3648, d: 45, round: 1.4, at: "water", afloat: true }],
-  ],
+  "Misty moor": moorMarks,
+  "Flooded forest": floodMarks,
   // (the roof over the caves lies by the ground in the middle of their hall: cavern.ts)
   "Glowing caves": () => [
     [{ model: "caveroof", s: (CAVE.hall[0] + CAVE.hall[1]) / 2, d: 0, to: "world" }],

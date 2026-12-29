@@ -62,7 +62,7 @@ export const WONDERS: Record<string, Wonder[]> = {
       ...(busy ? round(R, 200, some(R, 5, 1, 3), 14, 24, (k) => ({ model: R(k + 3) < 0.5 ? "saltblocks" : "saltcart", seed: any(R, k), r: 3, up: 0.8, wet: true, turn: 6.283 * R(k + 1) })).map((q) => ({ ...q, u: q.u + hu, v: q.v + hv })) : [])],
       folk: busy ? [{ kind: "folk-cutter", u: hu + 11, v: hv + 3, turn: 1 }, { kind: "folk-hauler", u: hu + 8, v: hv - 9, turn: 2.5 }] : [] };
   } }],
-  "High peaks": [{ name: "highhouse", up: 9, off: [22, 180], lie: "crest", make(R) {
+  "High peaks": [{ name: "highhouse", up: 11, off: [22, 300], lie: "crest", make(R) {
     const seed = any(R, 1), foot = highFoot(seed), r = foot.r;
     return { r, tall: foot.h, pieces: [{ model: "highhouse", seed, params: { lit: 0.8 }, u: 0, v: 0, r, sink: 0.6 }, ...round(R, 100, some(R, 3, 2, 4), r + 3, r + 22, (k) => ({ model: "flagmast", seed: any(R, k), r: 2, up: 2.4, turn: 6.283 * R(k + 1), mid: true }))] };
   } }],
@@ -104,9 +104,9 @@ function place(R: { way: [number, number][]; at: number[] }, w: Wonder, from: nu
       // (its front: toward where one comes from, so that one walks into it; or the way the ground falls, for what lies on a slope)
       const back = pointAt(R.way, R.at, Math.max(0, s - 1.1 * off)), face = w.faces === "along" ? Math.atan2(dx, dz) : Math.atan2(back[0] - x, back[1] - z), fx = Math.sin(face), fz = Math.cos(face), h = ground(x, z);
       let suits = 1;
-      if (w.lie === "level") suits = 1.3 - (g.hi - g.lo) / w.up;
+      if (w.lie === "level") suits = (1.3 - (g.hi - g.lo) / w.up) * (/* (best with its foot in the shallow water that doubles it) */ w.wet && !g.dry ? 1.7 : 1);
       else if (w.lie === "slope") { const rise = (ground(x - fx * r, z - fz * r) - ground(x + fx * r, z + fz * r)) / (2 * r); if (rise < 0.03) continue; suits = smooth(0.03, 0.16, rise) + 0.15; }
-      else if (w.lie === "crest") { let mean = 0; for (let a = 0; a < 8; a++) mean += ground(x + 90 * Math.cos(a * 0.785), z + 90 * Math.sin(a * 0.785)) / 8; suits = 0.15 + smooth(-2, 22, h - mean); }
+      else if (w.lie === "crest") { let mean = 0; for (let a = 0; a < 8; a++) mean += ground(x + 90 * Math.cos(a * 0.785), z + 90 * Math.sin(a * 0.785)) / 8; suits = 0.06 + smooth(-3, 24, h - mean); }
       else { let n = 0; for (let a = 0; a < 16; a++) if (wet(x + (r + 9) * Math.cos(a * 0.3927), z + (r + 9) * Math.sin(a * 0.3927))) n++; if (n < 3 || n > 12) continue; suits = 0.4 + 0.6 * smooth(3, 7, n); }
       // how long it is before us as we come, and how large
       let seen = 0; const top = h + 0.62 * tall;

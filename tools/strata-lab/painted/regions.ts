@@ -9,8 +9,10 @@ import { KIND, fbm, hash2, hypot2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
 import { Top } from "../vista/aloft";
 import { CAVE, caveIn, caves } from "./caves";
-import { aloft, ALOFT, COAST, coast, coastEdge, flood, floodIn, floodYoung, floodStands, floodWood, isleLand, isleOutline, ISLES, isleTop, LONG, moor, type NewShape, openSide, pass, PASS, passRock, shoreAt, aloftWay } from "./newlands";
+import { aloft, ALOFT, COAST, coast, coastEdge, isleLand, isleOutline, ISLES, isleTop, LONG, type NewShape, openSide, pass, PASS, passRock, shoreAt, aloftWay } from "./newlands";
 import { canyon, handAt, layCanyon, setCanyon, springGreen } from "./lands/canyon";
+import { flood, floodIn, floodOver, floodStands, floodWood, floodYoung, setFlood } from "./lands/flood";
+import { moor, setMoor } from "./lands/moor";
 import { G, type LandData, RIVER, type Shaper, WANDER, baseAt, baseRound, ground, landFromWorld, setLand, shaped, tops, wander } from "../vista/land";
 import { STEP, bankOf, edgeOf } from "./wade";
 
@@ -66,6 +68,8 @@ const IDS = REGIONS.map((r) => r.biomes.map(id)),
   AT = Object.fromEntries(REGIONS.map((r, i) => [r.name, i])),
   /** Which region a biome belongs to, or -1. */
   OF = BIOMES.map((_, b) => IDS.findIndex((l) => l.includes(b)));
+/** The lands that are laid out anew each day (lands/): each sets its layout for a day, and says which of its tries that was. */
+const LAID: Record<string, (seed: number, go?: number) => number> = { "Great canyon": setCanyon, "Misty moor": setMoor, "Flooded forest": setFlood };
 export const regionOf = (biome: number) => OF[biome] ?? -1;
 
 // ---- Which lies where ----------------------------------------------------------------------------------------------------------------------------------------------------
@@ -253,7 +257,7 @@ export function countries(w: World2D, trial: Trial = false): LandData {
     L = landFromWorld(w);
   L.region = region;
   L.route = route;
-  if (route.parts.some((p) => REGIONS[p.region].name === "Great canyon")) L.scores = { "Great canyon": setCanyon(w.seed) };
+  for (const [name, set] of Object.entries(LAID)) if (route.parts.some((p) => REGIONS[p.region].name === name)) (L.scores ??= {})[name] = set(w.seed);
   L.rivers = outside(L.rivers, region, w.n, w.cell);
   return L;
 }
@@ -1110,7 +1114,7 @@ export function floodedAt(x: number, z: number) {
   if (!o) return -1;
   o.way.ask(x, z);
   const s = o.way.in(o.way.s);
-  return s < -400 || s > LONG + 400 || Math.abs(o.way.d) > 2600 ? -1 : floodStands({ x, z, s, d: o.way.d * o.side }) * smooth(s > 880 && s < 1620 ? 8.5 : 10.5, s > 880 && s < 1620 ? 11 : 15, Math.abs(o.way.d));
+  return s < -400 || s > LONG + 400 || Math.abs(o.way.d) > 2600 ? -1 : floodStands({ x, z, s, d: o.way.d * o.side }) * smooth(10.5 - 2 * floodOver(s), 15 - 4 * floodOver(s), Math.abs(o.way.d));
 }
 /** Whether half-grown trees may stand there. */
 export function floodHalf(x: number, z: number) { const o = ways.get(FLOODED); if (!o) return true; o.way.ask(x, z); return floodYoung(o.way.in(o.way.s)); }
@@ -1234,7 +1238,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
   ways.clear();
   SEA = undefined;
   // (the day's layout of a land that is made anew each day: which of its tries it was lies in the day's file)
-  if (L.route?.parts.some((p) => REGIONS[p.region].name === "Great canyon")) setCanyon(L.seed, L.scores?.["Great canyon"]);
+  for (const [name, set] of Object.entries(LAID)) if (L.route?.parts.some((p) => REGIONS[p.region].name === name)) set(L.seed, L.scores?.[name]);
   for (const p of L.route?.parts ?? []) {
     if (BYWAY[REGIONS[p.region].name]) {
       const a = begun,
