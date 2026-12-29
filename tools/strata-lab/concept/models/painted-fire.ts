@@ -27,8 +27,8 @@ const SINTER = colours("#b9ab93", "#dccfb8", "#efe6d4"),
 interface Basin { c: V3; a: number; /** Half as far across, and half as far out. */ w: number; q: number; deep: number; k: number; dry: boolean; id: number }
 /** The measures of one: how many steps and how high each, how far round and how far out they go, how much has run dry, lived by or not. */
 export function springPlan(seed: number, P: Params = {}) {
-  const R = rng(Math.floor(seed) * 7919 + 31), n = Math.round(num(P.steps, 5 + Math.floor(R() * 5))), drop = num(P.drop, r_(R, 0.7, 1.2)), H = drop * (n - 0.45), out = num(P.out, r_(R, 1.75, 2.8)), top = r_(R, 2.6, 4.8), half = num(P.round, r_(R, 1.15, 2.7)), side = num(P.side, r_(R, -0.5, 0.5)),
-    age = num(P.age, R() ** 1.5 * 0.7), lived = num(P.lived, R() < 0.45 ? 1 : 0) > 0.5, ph = R() * 9, long = r_(R, 1, 1.5), basins: Basin[] = [];
+  const R = rng(Math.floor(seed) * 7919 + 31), n = Math.round(num(P.steps, 5 + Math.floor(R() * 5))), drop = num(P.drop, r_(R, 0.55, 1.0)), H = drop * (n - 0.45), out = num(P.out, r_(R, 1.7, 2.1) + 0.75 * (drop - 0.55)), top = r_(R, 2.6, 4.8), half = num(P.round, r_(R, 1.15, 2.7)), side = num(P.side, r_(R, -0.5, 0.5)),
+    age = num(P.age, R() ** 1.5 * 0.42), lived = num(P.lived, R() < 0.45 ? 1 : 0) > 0.5, ph = R() * 9, long = r_(R, 1, 1.5), basins: Basin[] = [];
   /** How far out a step goes toward `a`, in shares: long tongues here, short ones there, and close and steep behind. */
   const far = (a: number) => { const d = Math.abs(Math.atan2(Math.sin(a - side), Math.cos(a - side))), c = 1 + 0.24 * Math.sin(2 * a + ph) + 0.16 * Math.sin(3 * a + ph * 2.3) + 0.09 * Math.sin(7 * a + ph); return lerp(c, 0.5, smooth(half - 0.25, half + 0.5, d)); };
   const at = (a: number, lev: number): number => (top + out * lev * far(a)) * (1 + 0.1 * (long - 1) * Math.cos(2 * a + ph)), height = (lev: number) => H - drop * lev;
@@ -79,16 +79,16 @@ const springs: Model = (seed, P) => {
 function basin(Y: Yard, b: Basin, S: ReturnType<typeof springPlan>, falls: Sheet[]) {
   const D = Y.detail, m = Y.m, e = (k: number) => h1(b.id * 2.7 + k * 3.9 + S.ph), size = Math.sqrt(b.w * b.q), N = Math.max([6, 11, 18][D], Math.round((TAU * size) / ([2.4, 1.15, 0.5][D] * Math.max(1, Math.sqrt(S.basins.length / 34))))), O = azel(b.a, 0), T: V3 = [-O[2], 0, O[0]], heat = (0.85 * b.k) / Math.max(1, S.n - 1) + 0.12 * (e(1) - 0.5);
   /** Its outline: bellied outward, with small bays. */
-  const r = (t: number) => 1 + 0.07 * Math.sin(3 * t + 9 * e(2)) + 0.055 * Math.sin(5 * t + 9 * e(3)) + 0.045 * Math.abs(Math.sin((4 + Math.round(size)) * 0.5 * t + 9 * e(4))), P = (t: number, k: number, y: number, more = 0): V3 => along([b.c[0], y - 0.07 * Math.cos(t) * b.q * r(t) * k, b.c[2]], O, Math.cos(t) * (b.q * r(t) * k + more), T, Math.sin(t) * (b.w * r(t) * k + more)), way = (t: number): V3 => norm(along([0, 0, 0], O, Math.cos(t) / b.q, T, Math.sin(t) / b.w));
+  const r = (t: number) => 1 + 0.07 * Math.sin(3 * t + 9 * e(2)) + 0.055 * Math.sin(5 * t + 9 * e(3)) + 0.045 * Math.abs(Math.sin((4 + Math.round(size)) * 0.5 * t + 9 * e(4))), P = (t: number, k: number, y: number, more = 0): V3 => along([b.c[0], y - 0.105 * Math.cos(t) * b.q * r(t) * k, b.c[2]], O, Math.cos(t) * (b.q * r(t) * k + more), T, Math.sin(t) * (b.w * r(t) * k + more)), way = (t: number): V3 => norm(along([0, 0, 0], O, Math.cos(t) / b.q, T, Math.sin(t) / b.w));
   const lip = Math.min(0.12, 0.03 * size + 0.035), y = b.c[1], wet = b.dry ? 0 : 1, i0 = b.dry ? DRY : SINTER, t = (i: number) => (i / N) * TAU,
     flute = (i: number) => h1(((i % N) + N) % N * 1.9 + b.id), runs = (i: number) => (wet ? smooth(0.25, 0.7, 0.5 + 0.5 * Math.sin(t(i) * 2 + 7 * e(5))) : 0.12);
-  // the wall: out over its foot at the lip, then hanging in folds
-  const prof: [number, number][] = [[[0, 0.02], [0.4, 0.06], [1, 0.5]], [[0, 0.0], [0.1, 0.1], [0.5, 0.1], [1, 0.5]], [[0, 0.0], [0.06, 0.09], [0.2, 0.11], [0.45, 0.08], [0.72, 0.22], [1, 0.55]]][D] as [number, number][];
+  // the wall: a round lip, then a skirt that spreads into the step below, hanging in folds
+  const prof: [number, number][] = [[[0, 0.02], [0.4, 0.26], [1, 1.0]], [[0, 0.0], [0.1, 0.07], [0.5, 0.36], [1, 1.0]], [[0, 0.0], [0.06, 0.05], [0.2, 0.13], [0.45, 0.32], [0.72, 0.62], [1, 1.05]]][D] as [number, number][];
   const rings = prof.map(([d, o], j) => Array.from({ length: N }, (_, i) => { const f = flute(i), fold = (i % 2 ? 1 : -1) * [0, 0.02, 0.03][D] * smooth(0, 0.3, d) * size + 0.05 * (f - 0.5) * size * d; return P(t(i), 1, y - d * b.deep * (0.92 + 0.16 * f), o * Math.min(1.15, 0.75 * size) + fold); }));
   for (let j = 0; j + 1 < rings.length; j++) for (let i = 0; i < N; i++) {
     const q = (i + 1) % N, col = (k: number, d: number, p: V3): V3 => {
       const f = flute(k), s = STAIN[Math.floor(h1((k % N) * 0.37 + b.id * 1.7) * STAIN.length)], c = ramp(i0, 0.55 + 0.45 * (f - 0.5) + 0.25 * (1 - d));
-      return tone(mix(c, s, runs(k) * lerp(0.3, 0.95, smooth(0.02, 0.5, d)) * (0.4 + 0.6 * f)), mottle(p, 0.8, S.ph) * lerp(1.02, 0.82, d));
+      return tone(mix(c, s, runs(k) * lerp(0.45, 1, smooth(0.02, 0.4, d)) * (0.55 + 0.45 * f)), mottle(p, 0.8, S.ph) * lerp(1.02, 0.82, d));
     }, d0 = prof[j][0], d1 = prof[j + 1][0], up = j ? 0.12 : 0.7, ps = [rings[j][i], rings[j][q], rings[j + 1][q], rings[j + 1][i]], ks = [i, i + 1, i + 1, i], ds = [d0, d0, d1, d1];
     const id = ps.map((p, v) => { const w = way(t(ks[v])), side = (D && ds[v] > 0.02 ? (ks[v] % 2 ? 1 : -1) * 0.0 : 0) + (flute(ks[v] + 1) - flute(ks[v] - 1)) * 0.5, l: V3 = [-w[2], 0, w[0]]; return m.v(p, col(ks[v], ds[v], p), norm(along(w, UP, up * (1 - ds[v]) - 0.05, l, side)), 0, lerp(0.98, 0.55, ds[v])); });
     m.quad(id[0], id[1], id[2], id[3]);

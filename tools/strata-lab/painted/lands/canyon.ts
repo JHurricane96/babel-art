@@ -185,7 +185,8 @@ function furnish(C: Canyon, D: Dice) {
   }
   const v = C.cave;
   if (v) {
-    v.rim = farAt(v.at, C);
+    // (so far in that the wall, as its beds lie today, stands 38 m out where the roof comes out of it: else the roof was a box set on the wall, 29 December 2026)
+    let out = 0; while (out < C.foot && line(C.steps, out) > v.roof) out++; v.rim = farAt(v.at, C) + 38 - out;
     const row = (q0: number, up: number, tower: number, at0: number) => { for (let ds = -v.half * 0.86 + D.from(0, 8), i = 0; ds < v.half * 0.86; i++) { const round = D.chance(tower), w = round ? 6 : D.from(6, 11), q = q0 + D.from(0, 4), most = 0.86 * ((overhangRoof(ds, at0, C)?.under ?? -1e3) - up), h = Math.min(round ? D.from(10, 16) : D.from(4, 11), most); if (h > 3 && Math.abs(ds - v.pier) > 11 + w / 2 && !D.chance(v.lived ? 0.08 : 0.25)) v.houses.push({ ds, q, w, h, up, ...(round ? { round: true as const } : {}) }); ds += w + D.from(2.5, 6.5); } };
     row(40, v.upper, 0, 38), row(59, v.floor, 0.3, 57);
   }
@@ -254,8 +255,8 @@ export const overhangAt = (ds: number, q: number): [number, number] => { const v
 /** The roof is no land but a model: a rock that sits on the wall and hangs over the floor; at one place a pier of it comes down to the floor. How high its top and its underside lie at a place, or nothing where there is none. Its ends come down to the floor; its brow is broken, not straight. */
 export function overhangRoof(ds: number, q: number, C = CAN): { top: number; under: number } | undefined {
   const v = C.cave!, r = ds / v.half, c = 1 - r ** 2, n = C.n; if (c <= 0) return undefined;
-  /* (highest to one side, and parted by a pier of rock: an even bow with a row of houses in it looked like a mouth with teeth) */ const k = Math.sqrt(c) * (0.8 - 0.42 * r) ** 0.7, pier = smooth(11, 6, Math.abs(ds - v.pier) + 4 * (vnoise(q / 7, 3.5, 668 + n) - 0.5)), front = v.brow - 20 * (1 - Math.min(1, k)) + 5 * pier + 8 * (vnoise(ds / 19 + 40, 1.5, 661 + n) - 0.5) + 3 * (vnoise(ds / 5 + 40, 2.5, 662 + n) - 0.5); if (q > front || q < 22) return undefined;
-  const u = (q - 22) / (front - 22), under = v.floor - 1 + (1 - pier) * (1 + (6.5 + (v.clear - 6.5) * k) * lerp(1, Math.min(1, k), 0.6) * (0.55 + 0.45 * smooth(0.2, 0.8, u)) * (0.8 + 0.4 * vnoise(ds / 24 + 40, q / 14, 663 + n))), top = v.roof - 5 * smooth(0.12, 0, u) - 6 * smooth(0.8, 1, Math.abs(r)) - 13 * u ** 1.6 + 3 * (vnoise(ds / 21 + 40, q / 9, 664 + n) - 0.5);
+  /* (highest to one side, and parted by a pier of rock: an even bow with a row of houses in it looked like a mouth with teeth) */ const k = Math.sqrt(c) * (0.8 - 0.42 * r) ** 0.7, pier = smooth(11, 6, Math.abs(ds - v.pier) + 4 * (vnoise(q / 7, 3.5, 668 + n) - 0.5)), front = v.brow - 36 * (1 - Math.min(1, k)) + 5 * pier + 8 * (vnoise(ds / 19 + 40, 1.5, 661 + n) - 0.5) + 3 * (vnoise(ds / 5 + 40, 2.5, 662 + n) - 0.5); if (q > front || q < 22) return undefined;
+  const u = (q - 22) / (front - 22), under = v.floor - 1 + (1 - pier) * (1 + (6.5 + (v.clear - 6.5) * k) * lerp(1, Math.min(1, k), 0.6) * (0.55 + 0.45 * smooth(0.2, 0.8, u)) * (0.8 + 0.4 * vnoise(ds / 24 + 40, q / 14, 663 + n))), top = v.roof - 5 * smooth(0.12, 0, u) - 22 * smooth(0.55, 1, Math.abs(r)) - 13 * u ** 1.6 + 3 * (vnoise(ds / 21 + 40, q / 9, 664 + n) - 0.5);
   return { top: lerp(Math.max(top, under + 5), under + 3, smooth(0.86, 1, u)), under };
 }
 
