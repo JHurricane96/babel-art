@@ -22,7 +22,7 @@ for (const [from, pace = 1, secs = 90] of o.at) {
   // (whoever stands there is made and put there before we set out: the page's clock goes faster here than its workers)
   for (let k = 0; k < 400 && (P.busy() || k < 40); k++) (P.step(1e-3), await rest(10));
   if (o.scene) { const w = P.walker(), p = st.find(o.scene, w.along + 170, w); if (p) st.plan([p], true); }
-  P.walk(true, pace); const all = new Map(), t1 = P.time(), pops = [], whys = []; let why = st.why; let was = new Set();
+  P.walk(true, pace); const all = new Map(), t1 = P.time(), pops = [], whys = [st.why]; let why = st.why; const tells = st.tells; st.tells = (s) => { whys.push(`${(P.mark() / 1000).toFixed(3)} km: ${s}`); tells?.(s); }; let was = new Set();
   for (let k = 0; k < 30 * secs; k++) {
     P.step(1 / 30); P.set({ time: P.time() + 1 / 30 }); if (k % 5 === 0) await rest(); if (k % 6) continue; P.pose(0.2); const t = P.time(), now = new Set(); if (st.why !== why && !st.search) (why = st.why), whys.push(why);
     for (const s of st.on) {
@@ -38,7 +38,7 @@ for (const [from, pace = 1, secs = 90] of o.at) {
     for (const s of was) if (!now.has(s)) { const h = s.play.home, e = seen(h.x, g.height(h.x, h.z) + 1, h.z); if (e.in && e.d < 250) pops.push(`${s.id} went ${e.d.toFixed(0)} m off in view`); }
     was = now;
   }
-  P.walk(false);
+  P.walk(false); st.tells = tells; for (const s of all.keys()) { const n = all.get(s).s.note; if (n) whys.push(`${s}: ${n}`); }
   out.push(`${km} km, ${pace}x, ${secs} s, to ${(P.where().day / 1000).toFixed(3)} km: ${all.size} on${pops.map((p) => "\n    POP " + p).join("")}${o.why ? whys.map((p) => "\n    why: " + p).join("") : ""}`);
   for (const [id, q] of all) out.push(q.n ? (q.at ? `    ${q.at.mid.in && q.at.tall >= o.least && Math.min(q.at.much, q.at.then ?? 9) >= o.much ? "ok " : "BAD"} ${id} begun at ${(q.day / 1000).toFixed(3)} km; at its best (${(q.at.km / 1000).toFixed(3)} km) ${q.at.mid.d.toFixed(0)} m off (${q.at.road.toFixed(0)} m from the road${q.s.p.off === undefined ? "" : `, ${q.s.p.off.toFixed(0)} when it was gone through`}), ${q.at.mid.in ? "in the picture" : "NOT in the picture"} at ${q.at.mid.u.toFixed(2)}, ${q.at.many} of ${q.at.of} in it, the largest ${q.at.tall.toFixed(1)}% high, ${q.at.much.toFixed(2)}% of the picture is them${q.at.then === undefined ? "" : `, ${q.at.then.toFixed(2)}% three seconds later`}; its middle in the picture for ${((100 * q.in) / q.n).toFixed(0)}% of it` : `    ... ${id} begun, and not yet at its best`) : `    NOT ${id} ${q.s.missed ? "(too late for it)" : `(${(Math.hypot(q.s.p.x - P.where().x, q.s.p.z - P.where().z)).toFixed(0)} m off at the end)`}`);
 }
