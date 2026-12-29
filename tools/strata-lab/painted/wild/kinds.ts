@@ -99,6 +99,8 @@ export interface Scene {
   as?: string;
   /** Its animals go by the clips of beasts.ts; else they hang on the skeleton (rig.ts), and the card has them as `wolf+`. */
   clips?: boolean;
+  /** Birds by their clips, and beside them others that hang on the skeleton. */
+  mixed?: boolean;
   /** Its middle lies no nearer to the road than that (m). */
   near?: number;
   /** From `begin` to its end (s): the shortest and longest; and when its best moment comes. */

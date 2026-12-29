@@ -10,7 +10,7 @@ const args = process.argv.slice(2), opt = (k, d) => args.find((a) => a.startsWit
 const D = openDay(file), w = wild(D.land, D.road, D.long, { bodies: args.includes("--all") }), P = w.scouted.planned, tally = {}, add = (k, what) => ((tally[k] ??= {}), (tally[k][what] = (tally[k][what] ?? 0) + 1));
 const pts = []; for (let s = 0; s < D.road.at.at(-1); s += 25) pts.push(w.range.at(s));
 const deep = (x, z) => { const y = ground(x, z); return G.level > y ? G.level - y : 0; }, place = { height: (x, z) => { const y = ground(x, z); return G.level > y ? G.level : y; }, deep, free: () => true, road: (x, z) => { let d = 1e9; for (const [a, b] of pts) d = Math.min(d, Math.hypot(a - x, b - z)); return d; } }; let n = 0, bad = 0;
-const CLIPPED = /peacock|peahen|flamingo|heron|egret/;
+const CLIPPED = /peacock|peahen|flamingo|heron|egret|vulture|eagle|crane/;
 for (const p of P) {
   const label = `${p.scene}: ${p.cast.map((c) => c[0]).join("+")}`; if (only && p.scene !== only) continue; const S = SCENES[p.scene]; if (!S) { add(label, "no such scene"); continue; } const without = p.cast.filter((c) => !BUILDS[c[0]] && !CLIPPED.test(c[0])); if (without.length) { add(label, `no body for ${without.map((c) => c[0]).join()}`); continue; }
   const fit = S.needs(p, place); if (!fit) { add(label, "the place does not suit it"); continue; } add(label, fit > 0.6 ? "fits" : "fits badly"); if (n++ >= most || args.includes("--list")) continue;
