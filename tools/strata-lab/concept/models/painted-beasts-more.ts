@@ -29,8 +29,8 @@ const DEG = Math.PI / 180,
     }
   },
   /** A full tail like a dog's: hangs, and streams a little when it runs. */
-  brush = (k: Kit, at: [number, number], long: number, thick: number, col: (s: number) => V3, lift = 66) => {
-    const out = clamp(k.pose.tail, 0, 1) * lift * DEG + 14 * DEG,
+  brush = (k: Kit, at: [number, number], long: number, thick: number, col: (s: number) => V3, lift = 66, low = 14) => {
+    const out = clamp(k.pose.tail, 0, 1) * lift * DEG + low * DEG,
       root = k.B(at[0], at[1]),
       p = (s: number): V3 => {
         const a = out + 0.5 * (1 - smooth(0, 0.4, s));
