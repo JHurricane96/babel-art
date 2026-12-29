@@ -53,11 +53,13 @@ function lay(seed: number, go: number): Moor {
   M.huts.push({ s: M.brooks[0] + (D.chance(0.5) ? 1 : -1) * D.from(70, 115), d: hand() * D.from(28, 44), seed: D.whole(0, 3) }); if (at.hut) M.huts.push({ s: at.hut, d: hand() * D.from(24, 60), seed: D.whole(0, 3) });
   for (const q of [D.from(120, 220), D.from(0.4, 0.6) * LONG, LONG - D.from(120, 260)]) M.stones.push({ s: q, d: hand() * D.from(6, 7.4), seed: D.whole(0, 5) });
   if (at.lone) { const n = D.whole(1, 3), h = hand(), d = D.from(14, 60); for (let i = 0; i < n; i++) M.lone.push({ s: at.lone + 14 * i, d: h * (d + 5 * (i % 2)), tall: D.from(3.8, 5.5) }); }
-  for (let q = 180 + D.from(0, 90); q < LONG - 120; q += D.from(150, 290)) {
-    const kind = D.pick(["stone", "three", "pine", "grove", "grove", "oldwall", "oldwall", "blocks", "blocks", "cairn", "wall"] as const), d = hand() * D.from(...({ stone: [9, 24], three: [12, 30], pine: [11, 34], grove: [20, 52], oldwall: [8, 15], blocks: [13, 34], cairn: [8, 14], wall: [18, 42] } as Record<string, [number, number]>)[kind]); if (M.looms.length && M.looms[M.looms.length - 1].kind === kind && D.chance(0.7)) continue;
+  // (one after another, never a gap for long: what may not stand in one place stands a little further on, or on the other side, and is another kind than the last. Dropped without anything in its place it left up to 1400 m of bare heath, 30 December 2026: sums/bare.ts)
+  const FAR: Record<string, [number, number]> = { stone: [9, 20], three: [12, 26], pine: [11, 26], grove: [18, 40], oldwall: [8, 14], blocks: [14, 30], cairn: [8, 12], wall: [16, 32] }, HOLDS: Record<string, number> = { oldwall: 34, blocks: 20, grove: 30 };
+  let was = ""; for (let q = 150 + D.from(0, 80), tries = 0; q < LONG - 120; ) {
+    const bog = M.bogs.some(([a2, c2]) => q > a2 - 20 && q < c2 + 20), kind = bog ? D.pick(["stone", "three", "pine"] as const) : D.pick(["stone", "three", "pine", "grove", "grove", "oldwall", "blocks", "blocks", "cairn", "wall", "wall"] as const), half = HOLDS[kind] ?? 8, d = hand() * D.from(...FAR[kind]);
     // (not before the great thing, nor in the wet)
-    if ([M.castle, M.ring, M.tor, M.tarn].some((o) => o && Math.abs(o.s - q) < 150 && (o.d === 0 || Math.sign(o.d) === Math.sign(d))) || M.bogs.some(([a2, c2]) => q > a2 + 60 && q < c2 - 60 && kind !== "stone") || M.brooks.some((k) => Math.abs(k - q) < 45)) continue;
-    M.looms.push({ s: q, d, kind, seed: D.whole(0, 5) });
+    if ((kind === was && kind !== "stone") || [M.castle, M.ring, M.tor, M.tarn].some((o) => o && Math.abs(o.s - q) < (o === M.tarn ? M.tarn!.long + 20 : 90) + half && (o.d === 0 || Math.sign(o.d) === Math.sign(d))) || M.brooks.some((k) => Math.abs(k - q) < 34 + half) || [...M.huts, ...M.peat].some((o) => Math.abs(o.s - q) < 26 + half && Math.sign(o.d) === Math.sign(d)) || (M.rows && q > M.rows.from - half - 10 && q < M.rows.to + half + 10)) { if (++tries % 5 === 0) q += 25; continue; }
+    M.looms.push({ s: q, d, kind, seed: D.whole(0, 5) }); was = kind; q += half + D.from(95, 190);
   }
   return M;
 }
