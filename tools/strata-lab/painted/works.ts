@@ -40,9 +40,9 @@ const POURS = `if (vPours >= 0.0) { vec3 q = cameraPosition - transpose(mat3(vie
       side = smoothstep(0.0, 0.2, min(u, 1.0 - u) + 0.16 * (s2 - 0.5)), gone = mix(0.24, 0.66, pow(vPours, 0.65)) + 0.34 * (1.0 - side) + 0.75 * vColor.b; /* (blue: how much it is still the water it comes from; there it lies on that in single tongues) */
     if (body + 0.07 * (grain - 0.5) < gone) discard;
     diffuseColor.rgb = mix(mix(mix(vec3(0.05, 0.17, 0.36), vec3(0.3, 0.46, 0.66), smoothstep(0.48, 0.66, s2)), vec3(0.2, 0.36, 0.44), smoothstep(0.0, 0.1, vPours)), vec3(0.88, 0.95, 0.97), smoothstep(0.4, 0.62, body + 0.5 * smoothstep(0.02, 0.5, vPours) - 0.2 * (1.0 - smoothstep(0.0, 0.05, vPours)))); }`;
-/** Water that stands in a bowl of stone (a hot spring's): as clear as it looks from above, and the flatter one looks over it the more it is the sky, which trembles in it a little (never more than a third of it: its own color is what tells it). */
+/** Water that stands in a bowl of stone (a hot spring's): as clear as it looks from above, and the flatter one looks over it the more it is the sky, which trembles in it a little (never more than a third of it: its own color is what tells it). Dark water (a bog's, a beavers' pond) has no color to tell and is mostly sky from the side, as a lake is. */
 const STANDS = `if (vPours < -1.5) { vec3 q = cameraPosition - transpose(mat3(viewMatrix)) * vViewPosition, v = normalize(q - cameraPosition); float far1 = 1.0 - smoothstep(20.0, 90.0, length(vViewPosition));
-    vec2 rip = vec2(vn3(vec3(q.xz * 1.7, windT * 0.5)), vn3(vec3(q.xz * 1.7 + 19.0, windT * 0.5 + 7.0))) - 0.5; vec3 n = normalize(vec3(0.16 * far1 * rip.x, 1.0, 0.16 * far1 * rip.y)), r = reflect(v, n); float fr = 0.03 + 0.24 * pow(1.0 - max(dot(-v, n), 0.0), 5.0);
+    vec2 rip = vec2(vn3(vec3(q.xz * 1.7, windT * 0.5)), vn3(vec3(q.xz * 1.7 + 19.0, windT * 0.5 + 7.0))) - 0.5; vec3 n = normalize(vec3(0.16 * far1 * rip.x, 1.0, 0.16 * far1 * rip.y)), r = reflect(v, n); float fr = 0.03 + mix(0.85, 0.24, smoothstep(0.02, 0.036, dot(vColor, vec3(0.3, 0.6, 0.1)))) * pow(1.0 - max(dot(-v, n), 0.0), 5.0);
     diffuseColor.rgb *= 1.0 - fr; totalEmissiveRadiance += fr * mix(poolLow, poolTop, pow(smoothstep(0.0, poolBand, max(r.y, 0.0)), 0.7)); }`;
 /** Windows and lanterns give light of their own. */
 function glowing<M extends THREE.Material>(m: M): M {
