@@ -463,7 +463,8 @@ function pose(dt: number) {
     let need = -9;
     for (let t = 0; t < 3; t += 0.25) { const [a, b] = onWay(along + going * t), [c, d] = onWay(along), [e, f] = escort.drift(t); need = Math.max(need, grids.height(x + origin.x + a - c + e, z + origin.z + b - d + f) + 2.3 - cam.position.y); }
     cam.position.y += escort.over1(dt, need, going);
-    floor = grids.height(x + origin.x, z + origin.z) + 1.9;
+    // (20 cm more room than a walker's eye has, but by and by as it goes aside: they were there at once with its first millimetre, and the camera hopped up; 20270103, 33.007 km)
+    floor = grids.height(x + origin.x, z + origin.z) + 1.7 + 0.2 * smooth(0, 1.5, Math.hypot(shot.x, shot.z));
   }
   // (what this floor lifts it by goes off by and by: over the lip of a ledge at 6x it ended from one picture to the next, and the camera fell by 23 cm at once; 20261230, 11.683 km)
   buoyed = Math.max(0, floor - cam.position.y, landed ? 0 : buoyed * Math.exp(-4 * dt));

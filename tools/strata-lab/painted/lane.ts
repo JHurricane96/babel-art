@@ -10,7 +10,8 @@ export class Lane {
   private now = 0;
   clear() { this.cells.clear(), (this.from = NaN); }
   /** Where we are on it, how fast we go, and when that is. */
-  tell(w: { now: number; along: number; long: number; going: number; want?: number; at: (s: number) => [number, number] }) {
+  tell(w: { now: number; along: number; long: number; going: number; want?: number; /** Where the eye is, if it is told: it goes beside the way. */ x?: number; z?: number; at: (s: number) => [number, number] }) {
+    (this.at = w.at), (this.eye = w.x === undefined || w.z === undefined || w.long <= 60 ? 0 : this.aside(w.x, w.z, w.along));
     (this.along = w.along), (this.going = w.going), (this.want = w.want ?? 0), (this.now = w.now);
     if (w.long <= 60) return void (this.cells.size && this.clear());
     if (Math.abs(w.along - this.from) < 40) return;
@@ -32,8 +33,16 @@ export class Lane {
   /** May one of the three, or we, be within `r` metres of that place then? They go some 9 to 20 m before us, and nobody knows whether they go on just as fast; and right after a jump they hardly go yet, but will. (An oryx that fled went through the red one; 20261229, 5.16 km, 6x.) */
   ours(x: number, z: number, r: number, t: number) {
     const s = this.by(x, z, r), dt = Math.max(0, t - this.now);
-    return s !== undefined && s > this.along - 4 + 0.4 * this.going * dt && s < this.along + 25 + Math.max(3, 1.4 * this.going, 1.2 * this.want) * dt;
+    const slow = 0.4 * this.going * dt, fast = Math.max(3, 1.4 * this.going, 1.2 * this.want) * dt; if (s !== undefined && s > this.along - 4 + slow && s < this.along + 25 + fast) return true;
+    // (and the eye itself, two or three metres beside the way: one beast fills the picture sooner than it touches anybody. A camel that fled ran by at 2 m and covered a third of it; 20261231, 12.78 km, 6x)
+    if (Math.abs(this.eye) < 0.4) return false; const far = 1.5 * r, q = this.by(x, z, Math.min(15.5, far + Math.abs(this.eye)));
+    return q !== undefined && q > this.along - 3 + slow && q < this.along + 3 + fast && Math.abs(this.aside(x, z, q) - this.eye) < far;
   }
+  private at?: (s: number) => [number, number];
+  /** How far to the right of the way the eye is (m). */
+  private eye = 0;
+  /** How far to the right of the way a place is, at its metre `s`. */
+  private aside(x: number, z: number, s: number) { const w = this.at; if (!w) return 0; const [ax, az] = w(Math.max(0, s - 2)), [bx, bz] = w(s + 2), [cx, cz] = w(s), l = Math.hypot(bx - ax, bz - az) || 1; return ((x - cx) * (bz - az) - (z - cz) * (bx - ax)) / l; }
 }
 /** How one who goes in a file gets on along the track: before the way they wait until the three are past, and we, unless they are over it in time. Each for themselves: so a long caravan goes on over the way until we are near, and what is left of it comes after us. (All of it waited
  * as one at first: it needs 40 seconds, and so stood there for minutes at 1x.) */

@@ -5,7 +5,7 @@ as the work. Detail lives elsewhere: open defects in
 [`BUGS.md`](../tools/strata-lab/vista/BUGS.md), the sprite artist's log in
 [`art/STYLE.md`](../tools/strata-lab/vista/art/STYLE.md), proposals in their own docs (below).
 
-_Updated 2026-12-27._ The owner reads the short form of this on their board (tab "Roadmap", collections `plan` and `backlog`): change both together.
+_Updated 2026-12-29._ The owner reads the short form of this on their board (tab "Roadmap", collections `plan` and `backlog`): change both together.
 
 ## The idea
 
@@ -20,12 +20,18 @@ design must fit the mini PC (Radeon 780M), painted at a steady 30 fps (the owner
 The owner, 2026-12-27, 07:50 UTC: "I want what's on integration to go into main, as the aesthetics are mostly in a good place. The optimizations and bugfixes will be the next batch on integration." So:
 
 0. **In `main` since 27 December, 07:52 UTC** (pull request 52, b57640a): the seven new countries, three a day; the three travellers; the camera behind them with its viewpoints; the flooded forest's meadow that drowns. Before that, since 26 December: the thunderstorm, the rice terraces anew.
-1. **On the integration page since the night of 27 December: speed and repairs only, no new features** (board: `items/speed-and-testing`; the owner, 27 December: "once bugfixes and optimizations are done you can bring the batch of changes onto integration"). `main` takes it when the owner says so. In it:
+1. **In `main` since 29 December, 08:54 UTC (pull request 53): speed and repairs only** (the owner, on the board: "Yes, to main"). In it:
    - *Faster:* the ground's paint (18 to 47% less a picture on the owner's phone, and a fifth less again since it is painted once per point there), what is built (fewer triangles from far off, not drawn while out of view), the three's cloaks beside the picture, a day's land in half the time. For every country, not for one place.
    - *Mended:* other travellers wait at a bridge until the three are over, and caravans and beasts go round them; the camera keeps clear of whoever comes toward it, and its height neither jumps nor falls at once at ledges; small bridges over streams are walked on their planks; the three get round every sharp bend; each day goes to the end of its last country; rocks and bushes do not jump on a phone; the torn mountain at the floating islands anew (the owner's mark and yes).
-   - *Next in line:* less work a picture on the phone, some 10 pictures a second there where 30 are wanted (speed programmer): people and animals are worked out once a picture instead of some fifteen times (built, for the next batch: 17 to 21 thousandths of a second less on the phone); then the light on the grass and that working out itself, the two largest costs left (three ways built, waiting for one more test on the phone). *Proposal, for the owner:* [the opening view's land made beforehand](strata-land-files.md), ready about 15 s sooner on the phone for a download of 20 MB.
-2. **After it, new things again:** the canyon town refined, the sand streams (waiting for the owner's answer), then what is in talks below.
-3. **Small faults in what we have go into `BUGS.md` and wait,** unless the owner points at one.
+   - *Next in line:* less work a picture on the phone, some 10 pictures a second there where 30 are wanted (speed programmer): people and animals are worked out once a picture instead of some fifteen times (built, for the next batch); then the grass, once a longer test on the phone has said what it is that costs there. *Proposal, for the owner:* [the opening view's land made beforehand](strata-land-files.md), ready about 15 s sooner on the phone for a download of 20 MB.
+   - *Next on the integration page (the owner, 29 December: "Yes, bring them over"), being checked:* people and animals worked out once a picture on a phone; the glowing caves' vault goes over into the passages without flat wedges across the walls; beasts that flee keep clear of the camera too, the bigger the farther; the caves' roof throws its shadow all the way through, so the floor no longer lights up from one picture to the next.
+2. **The next version, three things** (the owner, 29 December: "I'd just want a land to feel like the same kind of place"; "make sure no biome is fixed", "introduce more assets for diversity in biomes that need it", "make animals more dynamic"; agreed the same day, all three side by side):
+   - **Tonight, 29 December: all three on the trial page** (the owner, 09:46 UTC: "I'd recommend full sending it and having a test page with all 3 top-level items we'd discussed implemented. We can always revise things later"). Nothing waits for a yes on a card; all seven newer lands go over, every older land gets its great thing, scenes and new animals go into the world. Put together on the lead's branch at about 11:00, 13:00, 15:00 and 17:00 UTC, then one full round of the tester. Staging, integration and `main` do not get any of it before the owner has seen it.
+   - *No land is fixed* ([how](strata-lands-anew.md)). Measured on eight days: canyon, caves, sea cliffs and pass have 97 to 99.9% the same shape every time they come, the islands 92%; on the moor and in the flooded forest the landmarks always stand at the same metres. What one says of a land in one sentence stays; the rest is a set of scenes for each, some of them each day, each with measures of its own; many versions made beforehand and the best kept. First the canyon, twelve days side by side, then the other six at once.
+   - *More of their own where a land has little.* Counted beside the road over sixteen days: nine of the twelve older lands have only hamlets, small things by the way and single houses, some two a kilometre, and no great thing (dunes, ice and giant forest have). First fire land, rice terraces, mirror flats, high peaks; then maple lakes, flower hills, red rock, jungle towers, plains. The *new kinds of place* above are the stock for it: hot springs, stone bridges, waterfall steps, sinkholes, a ruined city, white bluffs with bison, each made anew each day, not a list of its own any more.
+   - *Animals that do things with each other.* A group's needs say where it is and when; what one sees near the road is a small scene with a beginning and an end. The day's life is reckoned beforehand, a scout picks what will be seen from the road, a stage plays it when we are there; common for now. [The plan](strata-animals.md), with who does what. First two films: wolves hunt caribou, musk oxen close a ring.
+3. **After it, new things again:** the canyon town refined, the sand streams (waiting for the owner's answer), then what is in talks below.
+4. **Small faults in what we have go into `BUGS.md` and wait,** unless the owner points at one.
 
 
 ## How we work
@@ -36,7 +42,7 @@ Agreed with the owner, 2026-12-24, so that no change goes past them:
    Fixes need no picture first: they add nothing new.
 2. **Small additions** (new animals, trees, things) come in one batch at a time, with pictures. The owner says yes or no to each before the next batch.
 3. **Big things** go through three stops, each with the owner's yes: an idea with concept pictures; rough versions on a trial page; the whole world. What the owner has chosen from pictures is begun **side by side, not one after another** (2026-12-25: "the last time you just added all 12 initial biomes simultaneously, why do we have to do 1 at a time now?"), on a page of its own, so that nothing changes under them.
-4. The test page gets a **"What's new" list**: a button to go to each new thing, and a switch to leave it out (to be built). The regular preview and `main` change on the owner's word only.
+5. The test page gets a **"What's new" list**: a button to go to each new thing, and a switch to leave it out (to be built). The regular preview and `main` change on the owner's word only.
 
 Who has what: the lead the plan, new countries and the test page; a second programmer all that pops, shadows and reflections; the
 speed session loading and frame rate; a tester who looks through the days; the artist the models; the concept session pictures and films.
@@ -88,7 +94,7 @@ What is drawn already, by country, and what is missing: [the artist's list](stra
    owner. Then the journey as a day (dawn to dusk), the cast by zone, predators and hunts, the
    party watching
 4. **People and civilization**: cultures with their own styles, towns, roads and mines built and
-   lost over centuries, ruins with names and reasons, expeditions with destinations
+   lost over centuries, ruins with names and reasons, expeditions with destinations. In talks since 2026-12-29: [five ways to do it](strata-peoples.md)
 5. **A world that changes while you watch**: over days and weeks villages grow, forests burn and
    regrow, a mine runs dry; one idea is that each world ends at the sea and the crossing to the
    next is a voyage
@@ -140,7 +146,7 @@ of its own (dunes, red rock towers, rice terraces, fire land...), after the owne
 tell apart. In `main` (#34, "This looks much better"; and on 2026-12-24 all that follows here): all twelve in every day's walk, in an order that makes sense (nothing hot near
 the ice), wide borders, bushes that stay in sight, oases, clear ice and northern lights, ships, ruins and camps in the dunes and on the ice, and people and animals mirrored in the water they stand in. **Loading is too slow** (the owner), "annoying when seeking": answered (days' worlds beside the page, the next place laid beforehand; the owner, 2026-12-24: "Wait is fine"). A jump waits until all that can be seen from there has its place, whichever way one turns (on `claude/strata-speed`; it had waited only for what was in view, and woods came two seconds late). Since then the day can be sought along by a bar with steps of 100 m and 1 km, the space bar walks and stands still, and "Stop all" leaves the machine alone.
 **Open, from the owner's next two films of that version (2026-12-24, evening; circled on the board under "What we see in your two new recordings"):** (1) maple lakes, 12.4 km, 30x, from above: trees near the camera change from soft lumps
-to jagged leaves within a second, and the shadow under them with them; (2) the same on the rice terraces, 34.5 km, 17:50 (the owner, of the shapes that slide over the ground there: the birds', "probably fine"); (3) rice water hangs over the
+to jagged leaves within a second, and the shadow under them with them; (2) the same on the rice terraces, 34.5 km, 17:50 (the owner, of the shapes that slide over the ground there: the birds', "probably fine"); (the maples: calmer since 25 December, and again on the 29th; what is left is in [`BUGS.md`](../tools/strata-lab/vista/BUGS.md)); (3) rice water hangs over the
 edge of the steps far off, and a near pool ends in a smooth lip over the grass. The next batch gathers in `vista-staging` (59ea265: birds on the ground, natural shores, a way round walls, a camera that glides).
 **The shadows that popped (2026-12-24, both of the owner's films): found, mended, approved and in `main` (b609091, 2026-12-24).** The far shadows of trees were drawn a piece a frame through a
 camera that the shadows of animals and people moved in between (`air.ts`, since 86da7f6, not in `main`). Every check of ours had the animals off. Mended with it: villages and floating rocks that jumped away when the
