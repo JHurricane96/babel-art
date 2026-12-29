@@ -1888,21 +1888,21 @@ function walk(dt: number) {
   scout();
   // (at a viewpoint all stop and look out; not in a storm, and not at the very end)
   // (what is played beside the way comes before all else: wild/stage.ts; for the great of it they stop, too)
-  const calm = !!(them && road1 && lean.on && !squall.shown), scene = lean.on && !vistas.here ? herds.stage.look(walker(), yaw) : undefined, m0 = marked(party.mid()),
+  const calm = !!(them && road1 && lean.on && !squall.shown), look1 = lean.on && !vistas.here ? herds.stage.look(walker(), yaw) : undefined, scene = look1 && !watch.over(look1.id) ? look1 : undefined, m0 = marked(party.mid()),
     watched = watch.step(time, going, calm ? scene : undefined, !road1?.decks?.some((q) => m0 > q.from - 12 && m0 < q.to + 6)), stop = calm && !watched && vistas.step(dt, eyes.now, m0, going), vista = stop ? vistas.here : undefined;
-  if (watched) vistas.rested();
+  if (watched) vistas.rested(m0);
   if (vista) { const [x, z] = pointAt(road1!.way, road1!.at, vista.m), [x1, z1] = pointAt(road1!.way, road1!.at, vista.m + 8), l = Math.hypot(x1 - x, z1 - z) || 1, k = vista.side * 300; party.look = { x: x + ((z1 - z) / l) * k + ((x1 - x) / l) * 170, z: z - ((x1 - x) / l) * k + ((z1 - z) / l) * 170 }; } else party.look = watched && scene ? { x: scene.x, z: scene.z } : watched ? party.look : undefined;
   resting = stop || watched;
   eyes.calm = 2.4;
   const show = vista ? undefined : scene;
   // (and the camera is told of what comes within some twelve seconds: it was still high over the land, from a shot of its own, when small ones were at their best, and they were dots; the speed session, 2026-12-29)
-  const near = show ?? (calm && !vista ? herds.stage.sights(walker()).find((o) => o.best - time < 12) : undefined);
+  const near = show ?? (calm && !vista ? herds.stage.sights(walker()).find((o) => o.best - time < 12 && !watch.over(o.id)) : undefined);
   eyes.hold(show && { id: `live:${show.id}`, x: show.x, y: show.y + 1.4, z: show.z, worth: 3, near: 0, far: 400 });
   if (them) {
     // (their cloaks blow in the wind that is in the grass and the trees, a storm's too)
     party.wind = 0.45 + 0.95 * AIR.gust.value;
     party.step(time + dt, dt, along, going, wayEnd(), calls);
-    escort.step(dt, marked(along), marked(party.mid()), going, road1?.decks, free, lookout, scout(), eye.up, vista, herds.passers(9 + 6 * (going + 1.5)), near && (turn(Math.atan2(near.x - eye.x - origin.x, near.z - eye.z - origin.z) - yaw) > 0 ? 1 : -1), !!near?.stop && !roofs?.near(eye.x + origin.x, eye.z + origin.z, 25));
+    escort.step(dt, marked(along), marked(party.mid()), going, road1?.decks, free, lookout, scout(), eye.up, vista, herds.passers(9 + 6 * (going + 1.5)), near && (turn(Math.atan2(near.x - eye.x - origin.x, near.z - eye.z - origin.z) - yaw) > 0 ? 1 : -1), /* (only for what is some way off: with cheetahs 20 m before us it looked down at the grass) */ !!near?.stop && Math.hypot(near.x - eye.x - origin.x, near.z - eye.z - origin.z) > (escort.up > 1 ? 38 : 45) && !roofs?.near(eye.x + origin.x, eye.z + origin.z, 25));
   } else if (escort.right || escort.on) escort.step(dt, 0, 0, going, undefined, free, () => 0);
   herds.party = them ? mates : undefined;
   struck.step(time + dt, party.struck, origin);
@@ -1926,7 +1926,7 @@ function walk(dt: number) {
     aside1.step(dt, eyes.now, eyes.at?.s?.id, eyes.at?.s?.worth, !!show);
     const most = aside1.most, to = holding(me.x + shot.x, cam.position.y, me.z + shot.z, at ? yaw + Math.max(-most, Math.min(most, turn(at.yaw - yaw))) : yaw + turn(up1.az - yaw) * out, at?.pitch ?? tip, Math.max(most, 0.36), yaw);
     // (the three and what is played, both; the look comes some two seconds behind what it follows, so that at 6x a scene slid out of a phone's narrow picture: it goes by where we shall be a little later)
-    if (show) { const [mx, mz] = onWay(party.mid()), k = aside1.wide * (1 - escort.beside), [q0, r0] = onWay(along), [q1, r1] = onWay(along + 1.3 * going), sx = show.x - me.x - shot.x, sz = show.z - me.z - shot.z, near = smooth(6, 20, Math.hypot(sx, sz)); to.yaw += turn(both(Math.atan2(mx - me.x - shot.x, mz - me.z - shot.z), Math.atan2(sx - (q1 - q0) * near, sz - (r1 - r0) * near), half()) - to.yaw) * k; }
+    if (show) { const [mx, mz] = onWay(party.mid()), k = aside1.wide * (1 - escort.beside), [q0, r0] = onWay(along), [q1, r1] = onWay(along + 1.3 * going), sx = show.x - me.x - shot.x, sz = show.z - me.z - shot.z, near = smooth(6, 20, Math.hypot(sx, sz)); to.yaw += turn(both(Math.atan2(mx - me.x - shot.x, mz - me.z - shot.z), Math.atan2(sx - (q1 - q0) * near, sz - (r1 - r0) * near), half(), /* (a phone held upright shows either the one or the other) */ !watched && half() > 0.45) - to.yaw) * k; }
     gaze.step(dt, to.yaw, to.pitch, GAZE[0], () => 0, 0.22 + (vista ? 0.14 : watched ? /* (a herd at a gallop was at the picture's edge three seconds after its best moment) */ 0.3 : 0.22 * to.k * smooth(2, 7, going)));
   } else if (on && !show) gaze.step(dt, yaw + on.off, tip - on.down, GAZE[0], () => 0);
   else if (at) {

@@ -69,7 +69,10 @@ export function held(az: number, want: number, most: number, way: number): numbe
   return want + t(az + Math.max(-most, Math.min(most, t(want - az))) - want) * k;
 }
 /** Where to look while something is played beside the way: at the three and at it, so that neither is out of the picture; and where it lies too far round for both, at it. `az`: the three, `to`: the scene; `half`: half of what is seen (radians). */
-export function both(az: number, to: number, half: number) { const e = Math.atan2(Math.sin(to - az), Math.cos(to - az)), a = Math.abs(e); return az + Math.sign(e) * (a < 1.4 * half ? 0.64 * a : a - 0.504 * half); }
+export function both(az: number, to: number, half: number, /** They are never out of the picture for it: where it lies too far round, one looks at them again. (Sheep by the way at 6x: 10.8 s without the three, 20270102, 37.96 km; the tester.) */ keep = false): number {
+  const e = Math.atan2(Math.sin(to - az), Math.cos(to - az)), a = Math.abs(e), off = a < 1.4 * half ? 0.64 * a : a - 0.504 * half;
+  return az + Math.sign(e) * (keep ? Math.min(off, 0.8 * half) * smooth(2.3, 1.75, a / half) : off);
+}
 /** Whether the three are with us. They are only as long as we go no faster than they can run, and never behind us: after 30x, two seconds of it, the page still went at 40 m/s when they were put before it; it ran past them, waited for them at a crawl for most of a minute, and
  * looked round at them all the while (the owner's mark, 2026-12-26; `sums/lag.ts`). */
 export class Apart {
@@ -114,6 +117,8 @@ export class Watch {
   private had = new Set<string>();
   /** Somewhere else at once. */
   land() { (this.at = this.of = undefined), this.had.clear(); }
+  /** They have stood for it, and go on: then one looks ahead again. (The look stayed with it at 6x, and the three were out of the picture; 20261229, 17.7 km.) */
+  over(id: string) { return this.at === undefined && this.had.has(id); }
   /** `v`: how fast all go (m/s). Whether to stand now. */
   step(now: number, v: number, s: { id: string; stop: boolean; begun?: number; best: number; ends: number } | undefined, free: boolean): boolean {
     if (this.at !== undefined) {
@@ -147,8 +152,8 @@ export class Vistas {
   constructor(private see: (m: number, off: number) => Generator<unknown, number | undefined> | number | undefined) {}
   /** Somewhere else at once: not there, and not for a while. */
   land() { this.now = this.at = undefined; this.quiet = 0; this.last = -1e9; }
-  /** They have just stood and looked at something else. */
-  rested() { this.quiet = 0; }
+  /** They have just stood and looked at something else there: not again so soon (the viewpoint for which they were about to stop, too: they stood again after five seconds). */
+  rested(m: number) { (this.quiet = 0), (this.last = m); if (this.at === undefined) this.now = undefined; }
   /** The road is another, or goes on further: what was seen from it is asked again. */
   anew() { this.much.clear(), (this.work = undefined); }
   /** How much more there is to a side of a place than ahead: more than 0 on the right, less on the left. */

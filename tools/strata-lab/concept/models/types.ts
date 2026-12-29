@@ -4,7 +4,7 @@
 // the foot at the origin, facing +x. Colours are the surface's own colour only (sRGB, 0 to 1): no
 // light is painted in, the rig lights the scene.
 
-export type MeshKind = "solid" | "foliage" | "bark" | "water" | "emissive";
+export type MeshKind = "solid" | "foliage" | "bark" | "water" | "emissive" | /** Water that stands: its color is that of its bed and its depth; whoever draws it may lay the sky in it. */ "pool";
 
 export type MeshData = {
   positions: Float32Array; // xyz per vertex, metres
