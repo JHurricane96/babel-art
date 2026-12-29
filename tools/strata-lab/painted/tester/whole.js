@@ -1,10 +1,11 @@
 // A question for walk.mjs ask (put by run.mjs, which sets O): what does a whole picture cost along the day, as it is drawn while one walks? For one version against another: the same in both trees, by turns (old, new, old, new), as a card that grows hot is slower. tester/versus.mjs makes one page of two versions that asks this of both by turns, for a phone.
-// At `n` places spread evenly over the day we come to stand, wait till all is made, draw `warm` pictures untimed, then `each` timed while walking at `pace`: every picture is waited for (the card has drawn it). walk: seconds of walking on from there, all told in the 95th.
+// At `n` places spread evenly over the day we come to stand, wait till all is made, draw `warm` pictures untimed, then `each` timed while walking at `pace`: every picture is waited for (the card has drawn it). walk: seconds of walking on from there, all told in the 95th. `bare`: at each place once more without the animals (is it they that a version is dearer by?).
 const o = { n: 8, warm: 60, each: 90, pace: 1, from: 0.03, to: 0.97, ...O }, R = P.renderer, gl = R.getContext(), px = new Uint8Array(4), end = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), rest = (t = 4) => new Promise((f) => setTimeout(f, t)), at = (l, k) => [...l].sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(k * l.length))], rows = [], land = P.countries(), long = land[land.length - 1].to;
-for (let i = 0; i < o.n; i++) {
+for (let i = 0; i < o.n; i++) for (const bare of o.bare ? [false, true] : [false]) {
+  P.herds.on = !bare; if (o.bare) await P.stand(long * (i / o.n < 0.5 ? 0.9 : 0.1));
   const m = long * (o.from + ((o.to - o.from) * (i + 0.5)) / o.n); o.say?.(`${i + 1} of ${o.n}`); P.walk(false, o.pace); await P.stand(m); for (let k = 0; P.busy() && k < 9000; k++) P.step(0), await rest(1); P.settle?.(); P.walk(true, o.pace);
   const t = [], js = []; for (let k = 0; k < o.warm + o.each; k++) { await rest(1); end(); const a = performance.now(); P.onward(1 / 30); P.set({ time: P.time() + 1 / 30 }); P.draw(1 / 30); const b = performance.now(); end(); if (k >= o.warm) t.push(performance.now() - a), js.push(b - a); }
-  rows.push({ km: +(m / 1000).toFixed(1), name: land.find((c) => m >= c.from && m < c.to)?.name, mid: +at(t, 0.5).toFixed(1), late: +at(t, 0.95).toFixed(1), page: +at(js, 0.5).toFixed(1), triangles: R.info.render.triangles });
+  rows.push({ ...(o.bare ? { bare } : {}), km: +(m / 1000).toFixed(1), name: land.find((c) => m >= c.from && m < c.to)?.name, mid: +at(t, 0.5).toFixed(1), late: +at(t, 0.95).toFixed(1), page: +at(js, 0.5).toFixed(1), triangles: R.info.render.triangles });
 }
-P.walk(false, o.pace);
+P.walk(false, o.pace); P.herds.on = true;
 return JSON.stringify({ size: [P.parts.dev().main.width, P.parts.dev().main.height], mid: +(rows.reduce((s, r) => s + r.mid, 0) / rows.length).toFixed(1), late: +(rows.reduce((s, r) => s + r.late, 0) / rows.length).toFixed(1), rows });

@@ -5,7 +5,7 @@ import { BIOMES, ZONE } from "../../../../engine/strata/biomes";
 import type { Doing, Group, Life, Meeting, Size, Weather } from "./kinds";
 import { ALSO, AWAITS, DOES, type Does, FOLK, kindOfName, WAYS, type Way, wayOf } from "./ways";
 import { G } from "../../vista/land";
-import { cellOf, ground, middle, open, type Range, STEADY, warmth } from "./range";
+import { cellOf, ground, middle, open, type Range, warmth } from "./range";
 import { BY, WHO, ZONES } from "./who";
 
 /** How much there is of it all: 1 is what the owner asked for now ("more common for now, we can tone it down later", 2026-12-29), something every 300 to 500 m. More or less live here by it, and more or fewer scenes are chosen (scout.ts). */
@@ -15,6 +15,16 @@ export const BUSY = 1;
 export interface Met extends Meeting { face: number; size: Size; cast: [string, number][]; at?: Does["at"]; awaits: boolean }
 /** What the day is: at which hour one is at which metre of the road, and the other way; its storm, if one may come up. */
 export interface Hours { hour: (s: number) => number; at: (hour: number) => number; storm?: number }
+/** One land along the road: from where to where, and its name (the same land a second time has another). */
+export interface Land { from: number; to: number; name: number }
+/** The clock the animals live by. It begins anew in each land, on the half hour next to the one at which we come into it, and goes there at a pace that is one of a few: so a road that becomes longer somewhere is nothing to the lands after it (docs/strata-animals.md, "A day that does not turn over"). A quarter of an hour off ours at most, and some minutes. */
+export interface Clock extends Hours { lands: Land[]; /** In which land a metre of the road is, and at which hour that begins. */ land: (s: number) => Land & { begins: number; pace: number } }
+export function clock(H: Hours, lands: Land[]): Clock {
+  const end = lands[lands.length - 1].to, STEP = 0.03, all = lands.map((q) => ({ ...q, begins: Math.round(H.hour(q.from) * 2) / 2, pace: Math.exp(STEP * Math.round(Math.log(Math.max(1e-6, (H.hour(q.to) - H.hour(q.from)) / (q.to - q.from))) / STEP)) })),
+    land = (s: number) => { let q = all[0]; for (const l of all) if (l.from <= s) q = l; return q; },
+    hour = (s0: number) => { const s = Math.max(0, Math.min(end, s0)), q = land(s); return q.begins + (s - q.from) * q.pace; };
+  return { lands, land, hour, at: (h) => { let q = all[0]; for (const l of all) if (l.begins <= h) q = l; return Math.max(q.from, Math.min(q.to, q.from + (h - q.begins) / q.pace)); }, storm: H.storm === undefined ? undefined : hour(H.at(H.storm)) };
+}
 const N_ = 5, SMALL = 1 / 60;
 /** Whether a kind of animal lives in a biome: an elephant does not go up to the maple lakes, near as they may be. */
 const homes = new Map<string, boolean>();
@@ -30,6 +40,8 @@ interface Live {
   goes: [number, number][]; pace: number;
   /** Its name: the mark in the land it was settled at. */
   slot: number;
+  /** At which metre of the road it lived first, and at which hour that land begins. */
+  s0: number; begins: number;
   /** At which hour we come by where it lives (99: never), and what it sets out for then: a way over a pass or through a river, in time to be at its best part when we are there. */
   ours: number; due?: { hour: number; way: [number, number][] };
   /** Has it nothing left to do with the living: all of it was taken. */
@@ -50,29 +62,37 @@ export const landKey = (biome: number) => WHO[BIOMES[biome]?.name ?? ""] ?? ZONE
 const about = (w: Way, hour: number) => (w.about === "dusk" ? 0.35 + 0.65 * Math.max(0, 1 - Math.abs(hour - 6.5) / 3.2, 1 - Math.abs(hour - 18.8) / 3.2) : w.about === "night" ? 0.45 + 0.55 * Math.max(0, 1 - Math.abs(hour - 5.5) / 4, 1 - Math.abs(hour - 20) / 4) : 1);
 
 /** The day's weather as a cause. The storm is the page's own (squall.ts): some two minutes, at the hour that day.ts of the page says. Light showers are ours: one to three a day, a quarter to half an hour each, where rain falls at all; and rather where peacocks live. */
-export function weatherOf(seed: number, H: Hours, end: number, biome: (s: number) => number): Weather[] {
-  const r = dice(seed * 31 + 7), out: Weather[] = [], first = H.hour(0), last = H.hour(end);
+export function weatherOf(seed: number, H: Clock, biome: (s: number) => number): Weather[] {
+  const r = dice(seed * 31 + 7), out: Weather[] = [], end = H.lands[H.lands.length - 1].to, first = H.hour(0), last = H.hour(end), name = (s: number) => biome(Math.max(0, Math.min(end, s)));
   if (H.storm !== undefined && H.storm < last) { const s = H.at(H.storm); out.push({ from: H.storm, to: H.storm + 0.06, s: [s - 400, s + 700], is: "storm" }); }
-  const wet = (h: number) => { const z = BIOMES[biome(H.at(h))]?.zone ?? -1, k = landKey(biome(H.at(h))); return ALSO[k]?.some((q) => q[0][0][0] === "peacock") ? 1 : z === ZONE.OCEANIC || z === ZONE.RAINFOREST || z === ZONE.MONSOON ? 0.5 : z === ZONE.CONTINENTAL || z === ZONE.BOREAL || z === ZONE.SAVANNA ? 0.25 : 0; };
-  for (let k = 0, n = 1 + Math.floor(3 * r()); k < 120 && n > 0; k++) {
-    const h = first + 0.8 + (last - first - 1.6) * r(), long = 0.25 + 0.3 * r(), all = [h, h + long / 2, h + long].every((q) => wet(q) === 1);
-    // (the first one where peacocks live, if we come through such a land: they dance in it)
-    if ((!out.some((w) => w.is === "rain") && k < 40 ? !all : r() > wet(h + long / 2)) || out.some((w) => h < w.to + 1 && h + long > w.from - 1)) continue;
-    const s: [number, number] = [Math.round(H.at(h) - 350), Math.round(H.at(h + long) + 350)];
-    // (none before a cave or in it: there it would rain through the roof)
-    let roof = false; for (let a = s[0] - 300; a < s[1] + 300; a += 100) roof ||= BIOMES[biome(Math.max(0, Math.min(end, a)))]?.name === "Glowing caves";
-    if (roof) continue;
-    out.push({ from: h, to: h + long, s, is: "rain" }), n--;
+  const wet = (s: number) => { const b = name(s), z = BIOMES[b]?.zone ?? -1, k = landKey(b); return ALSO[k]?.some((q) => q[0][0][0] === "peacock") ? 1 : z === ZONE.OCEANIC || z === ZONE.RAINFOREST || z === ZONE.MONSOON ? 0.5 : z === ZONE.CONTINENTAL || z === ZONE.BOREAL || z === ZONE.SAVANNA ? 0.25 : 0; };
+  // (each land has one that may come, by its own chances; and the day takes the likeliest of them, so that no land's shower hangs on another's)
+  const may: { w: Weather; v: number; all: boolean }[] = [];
+  for (const l of H.lands) {
+    const q = H.land(l.from), own = dice(mixed(seed, 31, l.name)), long1 = (l.to - l.from) * q.pace;
+    for (let k = 0; k < 12; k++) {
+      const u = long1 * own(), long = 0.25 + 0.3 * own(), luck = own(), h = q.begins + u, at = (v: number) => q.from + v / q.pace, w = wet(at(u + long / 2));
+      if (!w || h < first + 0.8 || h + long > last - 0.8) continue;
+      const s: [number, number] = [Math.round(at(u) - 350), Math.round(at(u + long) + 350)];
+      // (none before a cave or in it: there it would rain through the roof)
+      let roof = false; for (let a = s[0] - 300; a < s[1] + 300; a += 100) roof ||= BIOMES[name(a)]?.name === "Glowing caves";
+      if (roof) continue;
+      may.push({ w: { from: h, to: h + long, s, is: "rain" }, v: luck ** (1 / (w * long1)), all: [u, u + long / 2, u + long].every((v) => wet(at(v)) === 1) }); break;
+    }
   }
+  // (the first one where peacocks live, if we come through such a land: they dance in it)
+  may.sort((a, b) => b.v - a.v); const dance = may.findIndex((q) => q.all); if (dance > 0) may.unshift(...may.splice(dance, 1));
+  let n = 1 + Math.floor(3 * r());
+  for (const { w } of may) if (n > 0 && !out.some((o) => w.from < o.to + 1 && w.to > o.from - 1)) out.push(w), n--;
   return out.sort((a, b) => a.from - b.from);
 }
 
 /** The day with all that came about in it, and how its hunts went. */
-export type Lived = Omit<Life, "meets"> & { meets: Met[]; hunts: { tried: number; caught: number }; /** Each group's, by its place in `groups`: what its chances hang on. */ names: number[] };
+export type Lived = Omit<Life, "meets"> & { meets: Met[]; hunts: { tried: number; caught: number }; /** Each group's, by its place in `groups`: what its chances hang on; and at which metre of the road it lived first. */ names: number[]; homes: number[] };
 /** The day, lived. */
-export function live(R: Range, H: Hours, weather: Weather[], seed: number, { busy = BUSY, bodies = false }: { busy?: number; /** Also those whose bodies have still to be made. */ bodies?: boolean } = {}): Lived {
-  let cur = dice(seed * 997 + 13), slot = 0;
-  const /** From here on the chances of this one, whatever others have asked for. */ own = (...k: number[]) => { if (STEADY.on) cur = dice(mixed(seed, ...k)); }, r = () => cur(), all: Live[] = [], meets: Met[] = [], tally = { tried: 0, caught: 0 }, T0 = H.hour(0) - 1.5, T1 = H.hour(1e9) + 0.2,
+export function live(R: Range, H: Clock, weather: Weather[], seed: number, { busy = BUSY, bodies = false }: { busy?: number; /** Also those whose bodies have still to be made. */ bodies?: boolean } = {}): Lived {
+  let cur = dice(seed), slot = 0;
+  const /** From here on the chances of this one, whatever others have asked for. */ own = (...k: number[]) => { cur = dice(mixed(seed, ...k)); }, r = () => cur(), all: Live[] = [], meets: Met[] = [], tally = { tried: 0, caught: 0 }, T0 = H.hour(0) - 1.5, T1 = H.hour(1e9) + 0.2,
     level = (x: number, z: number) => { const c = cellOf(R, x, z); return c < 0 ? undefined : c; },
     /** One of that kind can stand there. */
     can = (w: Way, c: number) => c >= 0 && (R.is[c] === 1 ? R.steep[c] <= w.climbs && (w.wet === undefined || R.deep[c] > 0.05 || R.water[c] < 130) : R.is[c] === 2 && w.wet !== undefined && w.swims > 100 && R.deep[c] < 1.6),
@@ -123,7 +143,7 @@ export function live(R: Range, H: Hours, weather: Weather[], seed: number, { bus
         if (v > most && firm(way, q, x, z)) (most = v), (best = [x, z, q]);
       }
       if (!best) return false;
-      const [x, z, q] = best, ours = near ? H.hour(R.near[q]) : 99, made: Live = { slot, id: all.length, of: g.map(([name, a0, b0]) => [name, a0 + Math.floor((b0 - a0 + 0.999) * r())] as [string, number]).filter((q) => q[1] > 0), kind: kindOfName(g[0][0]), way, n: 0, key: landKey(R.biome[q]), x, z, home: [x, z], need: [0.3 + 0.5 * r(), 0.2 + 0.5 * r(), 0, 0.2 + 0.4 * r(), 0], doing: "rest", until: 0, goes: [], pace: way.walk, ours, after: 0, fed: 0, duel: 0, face: 6.283 * r(), track: [] };
+      const [x, z, q] = best, ours = near ? H.hour(R.near[q]) : 99, made: Live = { slot, s0: R.near[q], begins: H.land(R.near[q]).begins, id: all.length, of: g.map(([name, a0, b0]) => [name, a0 + Math.floor((b0 - a0 + 0.999) * r())] as [string, number]).filter((q) => q[1] > 0), kind: kindOfName(g[0][0]), way, n: 0, key: landKey(R.biome[q]), x, z, home: [x, z], need: [0.3 + 0.5 * r(), 0.2 + 0.5 * r(), 0, 0.2 + 0.4 * r(), 0], doing: "rest", until: 0, goes: [], pace: way.walk, ours, after: 0, fed: 0, duel: 0, face: 6.283 * r(), track: [] };
       if (near) {
         // (thirst comes round every so many hours: so that it is greatest as we come by; and hunger with those who hunt)
         if (way.thirsty) made.need[1] = 0.8 - ((ours - 0.35 * r() - T0) / way.thirsty) % 0.75;
@@ -153,17 +173,17 @@ export function live(R: Range, H: Hours, weather: Weather[], seed: number, { bus
     };
   const end = R.near.reduce((a, b) => Math.max(a, b), 0);
   // (every 220 m a mark, moved a little by its own chances: whoever lives there is called by it)
-  for (let k0 = 0, s = 60; s < end; k0++, own(1, k0, 9), s = STEADY.on ? (60 + 220 * k0 + 140 * (r() - 0.5)) / busy : s + (150 + 140 * r()) / busy) {
-    own(1, k0), (slot = mixed(1, k0));
+  for (const { from, to, name } of H.lands) for (let k0 = 0, s = from + 60; s < to; k0++, own(1, name, k0, 9), s = from + (60 + 220 * k0 + 140 * (r() - 0.5)) / busy) {
+    own(1, name, k0), (slot = mixed(1, name, k0));
     const [x, z] = R.at(s);
     // (most of a flooded forest is too deep for whoever was picked: then somebody else)
     for (let k = 0; k < 4 && !settle(x, z, 520, true); k++);
   }
   // (and in every land that has hunters some of them every few kilometres, when those they hunt are there)
   // (and peacocks where a shower comes over their land as we go through it)
-  for (const w of weather) if (w.is === "rain") for (let s = w.s[0] + 350; s < w.s[1] - 300; s += 420) { const c = cellOf(R, ...R.at(s)), g = c < 0 ? undefined : ALSO[landKey(R.biome[c])]?.find((q) => q[0][0][0] === "peacock"); own(2, s / 420), (slot = mixed(2, s / 420)); if (g) settle(...R.at(s), 170, true, false, g[0]); }
-  for (let k0 = 0, s = STEADY.on ? 1300 : 900 + 900 * r(); s < end; k0++, own(3, k0, 9), s = STEADY.on ? (1300 + 2350 * k0 + 900 * (r() - 0.5)) / busy : s + (1900 + 900 * r()) / busy) {
-    own(3, k0), (slot = mixed(3, k0));
+  for (const w of weather) if (w.is === "rain") for (let s = w.s[0] + 350; s < w.s[1] - 300; s += 420) { const c = cellOf(R, ...R.at(s)), g = c < 0 ? undefined : ALSO[landKey(R.biome[c])]?.find((q) => q[0][0][0] === "peacock"); { const l = H.land(w.s[0]).name, k = Math.round((s - w.s[0]) / 420); own(2, l, k), (slot = mixed(2, l, k)); } if (g) settle(...R.at(s), 170, true, false, g[0]); }
+  for (const { from, to, name } of H.lands) for (let k0 = 0, s = from + 900; s < to; k0++, own(3, name, k0, 9), s = from + (900 + 2350 * k0 + 900 * (r() - 0.5)) / busy) {
+    own(3, name, k0), (slot = mixed(3, name, k0));
     settle(...R.at(s), 700, true, true);
   }
   const TILE = 25;
@@ -198,10 +218,11 @@ export function live(R: Range, H: Hours, weather: Weather[], seed: number, { bus
     for (const g of all) if (!g.gone) { const k = spot(g.x, g.z); (tiles.get(k) ?? tiles.set(k, []).get(k)!).push(g); }
     for (const g of all) {
       if (g.gone || g.after > hour) continue;
-      own(g.slot, m);
+      const mine = Math.round((hour - g.begins) * 60);
+      own(g.slot, mine);
       // (far off, in long steps)
       const slow = R.off[Math.max(0, cellOf(R, g.x, g.z))] > 1100 && g.doing !== "flee" && g.doing !== "hunt";
-      if (slow && (m + (STEADY.on ? g.slot : g.id)) % 5) continue;
+      if (slow && (mine + 6000 + g.slot) % 5) continue;
       const dt = (slow ? 5 : 1) * SMALL;
       if (g.after) { (g.after = 0), note(g, hour); continue; }
       const w = g.way, c = level(g.x, g.z);
@@ -300,8 +321,9 @@ export function live(R: Range, H: Hours, weather: Weather[], seed: number, { bus
       }
     }
   }
-  for (const g of all) note(g, T1);
-  return { day: seed, weather, meets: meets.sort((a, b) => a.hour - b.hour), hunts: tally, names: all.map((g) => g.slot), groups: all.map((g) => ({ id: g.id, of: g.of, track: Array.from({ length: g.track.length / (4 + N_) }, (_, i) => { const o = i * (4 + N_), t = g.track; return { hour: t[o], x: t[o + 1], z: t[o + 2], doing: DOINGS[t[o + 3]], needs: t.slice(o + 4, o + 9) as Group["track"][number]["needs"] }; }) })) };
+  // (at the end of the last minute, for so far they have come)
+  for (const g of all) note(g, T0 + (Math.ceil((T1 - T0) * 60) + 1) * SMALL);
+  return { day: seed, weather, meets: meets.sort((a, b) => a.hour - b.hour), hunts: tally, names: all.map((g) => g.slot), homes: all.map((g) => g.s0), groups: all.map((g) => ({ id: g.id, of: g.of, track: Array.from({ length: g.track.length / (4 + N_) }, (_, i) => { const o = i * (4 + N_), t = g.track; return { hour: t[o], x: t[o + 1], z: t[o + 2], doing: DOINGS[t[o + 3]], needs: t.slice(o + 4, o + 9) as Group["track"][number]["needs"] }; }) })) };
 
   function one(p?: [number, number]) { return p ? [p] : undefined; }
   function male(g: Live) { return g.of[0][0]; }
