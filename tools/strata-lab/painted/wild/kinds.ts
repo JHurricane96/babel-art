@@ -60,6 +60,10 @@ export interface Place {
   free: (x: number, z: number, r: number) => boolean;
   /** Metres to the day's road. */
   road: (x: number, z: number) => number;
+  /** May we, or the three who walk before us, be within `r` metres of that place at that moment? Whoever crosses the road asks before. (On the page only: the scout does not know when we come.) */
+  ours?: (x: number, z: number, r: number, t: number) => boolean;
+  /** How a kind goes (its stride in metres, before its size, and how long that takes), how large the page has it, and how far before its middle its nose is. (On the page only.) */
+  gaits?: (kind: string) => { walk: { stride: number; seconds: number }; run: { stride: number; seconds: number }; size: number; front: number };
 }
 export interface Actor {
   kind: string;

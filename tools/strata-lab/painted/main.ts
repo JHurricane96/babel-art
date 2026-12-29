@@ -32,7 +32,7 @@ import { Gusts } from "./gusts";
 import { posed } from "./beasts";
 import { type Group, HOT, Herds, type Mate, type Walker, herdsOf } from "./herds";
 import { type Asked, MIDDLE, PARTY, Party, type Stones } from "./party";
-import { Apart, Aside, Scout, Shots, Vistas, held as within } from "./shots";
+import { Apart, Aside, Scout, Shots, Vistas, both, held as within } from "./shots";
 import type { Shown, Wanted } from "./show";
 import { Horizon } from "./horizon";
 import { Motes } from "./motes";
@@ -183,6 +183,10 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
   horizon = new Horizon(),
   gusts = new Gusts();
 herds.on = !without("herds");
+herds.stage.most = lite ? 24 : 48;
+// (&wild=0: none, to see the page without; &scenes=stags: only these, put by hand where they can be)
+herds.stage.off = Q.get("wild") === "0";
+herds.stage.hand = Q.get("scenes")?.split(",") ?? Object.keys(herds.stage.scenes);
 if (WITH_PARTY) herds.first = PARTY.map((o) => o.kind);
 works.on = !without("works");
 works.changed = life.changed = () => grass.mow([...works.all.flatMap((w) => w.site.mown), ...life.grazed].map((m) => ({ m, d: Math.hypot(m[0] - eye.x - origin.x, m[1] - eye.z - origin.z) })).sort((a, b) => a.d - b.d).map((q) => q.m));
@@ -1697,7 +1701,7 @@ const startled = { rounds: 0 };
 function sights(): Thing[] {
   const out: Thing[] = [];
   for (const h of herds.on ? herds.all : []) {
-    if (h.until !== undefined || h.site === -9) continue;
+    if (h.until !== undefined || h.site === -9 || h.show?.begun !== undefined) continue;
     const a = h.herd.animals[0].at(time);
     if (!names.has(h)) names.set(h, `live:${named1++}`);
     out.push({ id: names.get(h)!, x: a.x, y: grids.height(a.x, a.z) + 1.2, z: a.z, worth: Math.min(1.7, 0.75 + 0.12 * h.herd.animals.length), near: 14, far: 300 });
@@ -1860,11 +1864,14 @@ function walk(dt: number) {
   if (vista) { const [x, z] = pointAt(road1!.way, road1!.at, vista.m), [x1, z1] = pointAt(road1!.way, road1!.at, vista.m + 8), l = Math.hypot(x1 - x, z1 - z) || 1, k = vista.side * 300; party.look = { x: x + ((z1 - z) / l) * k + ((x1 - x) / l) * 170, z: z - ((x1 - x) / l) * k + ((z1 - z) / l) * 170 }; } else party.look = undefined;
   resting = stop;
   eyes.calm = 2.4;
+  // (what is played beside the way comes before all else: wild/stage.ts)
+  const show = lean.on && !vista ? herds.stage.look(walker(), yaw) : undefined;
+  eyes.hold(show && { id: `live:${show.id}`, x: show.x, y: show.y + 1.4, z: show.z, worth: 3, near: 0, far: 400 });
   if (them) {
     // (their cloaks blow in the wind that is in the grass and the trees, a storm's too)
     party.wind = 0.45 + 0.95 * AIR.gust.value;
     party.step(time + dt, dt, along, going, wayEnd(), calls);
-    escort.step(dt, marked(along), marked(party.mid()), going, road1?.decks, free, lookout, scout(), eye.up, vista, herds.passers(9 + 6 * (going + 1.5)));
+    escort.step(dt, marked(along), marked(party.mid()), going, road1?.decks, free, lookout, scout(), eye.up, vista, herds.passers(9 + 6 * (going + 1.5)), show && (turn(Math.atan2(show.x - eye.x - origin.x, show.z - eye.z - origin.z) - yaw) > 0 ? 1 : -1));
   } else if (escort.right || escort.on) escort.step(dt, 0, 0, going, undefined, free, () => 0);
   herds.party = them ? mates : undefined;
   struck.step(time + dt, party.struck, origin);
@@ -1876,20 +1883,24 @@ function walk(dt: number) {
     m1 = marked(along),
     side = lean.on && !them ? opensTo(me.x, me.z) : 0,
     on = lean.on && !them ? road1?.decks?.map((d) => overDeck(d, m1, going, opensTo)).find((o) => o) : undefined;
-  if (on) (eyes.at = undefined), (eyes.last = eyes.now);
-  // (birds that feed by the way are put up, and fly on ahead: one looks after them)
-  else if (startled.rounds !== (startled.rounds = life.ground.state === "away" ? 0 : life.ground.rounds) && startled.rounds) eyes.ahead(7);
-  else if (lean.on && strides % 15 === 0) eyes.choose(me, sights(), open, (off) => score(view(me.x, me.z, me.az + off)), side);
+  if (!show) {
+    if (on) (eyes.at = undefined), (eyes.last = eyes.now);
+    // (birds that feed by the way are put up, and fly on ahead: one looks after them)
+    else if (startled.rounds !== (startled.rounds = life.ground.state === "away" ? 0 : life.ground.rounds) && startled.rounds) eyes.ahead(7);
+    else if (lean.on && strides % 15 === 0) eyes.choose(me, sights(), open, (off) => score(view(me.x, me.z, me.az + off)), side);
+  }
   const at = lean.on ? eyes.where(me) : undefined;
   if (them) {
     // (they are what is held in the picture)
-    aside1.step(dt, eyes.now, eyes.at?.s?.id, eyes.at?.s?.worth);
+    aside1.step(dt, eyes.now, eyes.at?.s?.id, eyes.at?.s?.worth, !!show);
     const most = aside1.most, to = holding(me.x + shot.x, cam.position.y, me.z + shot.z, at ? yaw + Math.max(-most, Math.min(most, turn(at.yaw - yaw))) : yaw + turn(up1.az - yaw) * out, at?.pitch ?? tip, Math.max(most, 0.36), yaw);
+    // (the three and what is played, both)
+    if (show) { const [mx, mz] = onWay(party.mid()), k = aside1.wide * (1 - escort.beside); to.yaw += turn(both(Math.atan2(mx - me.x - shot.x, mz - me.z - shot.z), Math.atan2(show.x - me.x - shot.x, show.z - me.z - shot.z), half()) - to.yaw) * k; }
     gaze.step(dt, to.yaw, to.pitch, GAZE[0], () => 0, 0.22 + (vista ? 0.14 : 0.22 * to.k * smooth(2, 7, going)));
-  } else if (on) gaze.step(dt, yaw + on.off, tip - on.down, GAZE[0], () => 0);
+  } else if (on && !show) gaze.step(dt, yaw + on.off, tip - on.down, GAZE[0], () => 0);
   else if (at) {
     // (and without them as with them: a little to the side, and all the way only for something great)
-    aside1.step(dt, eyes.now, eyes.at?.s?.id, eyes.at?.s?.worth);
+    aside1.step(dt, eyes.now, eyes.at?.s?.id, eyes.at?.s?.worth, !!show);
     gaze.step(dt, yaw + Math.max(-aside1.most, Math.min(aside1.most, turn(at.yaw - yaw))), at.pitch ?? tip, GAZE[0], () => 0);
   }
   else gaze.step(dt, yaw + turn(up1.az - yaw) * out, tip * (1 - out) - 0.07 * out, far + (GAZE[0] - far) * out, out > 0.5 ? () => 0 : round);
