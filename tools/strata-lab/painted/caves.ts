@@ -67,8 +67,10 @@ function floorAt(s: number, d: number, x: number, z: number, inside: number): nu
   // in the passage: level, the river beside the road on the way in, dry on the way out
   const dry = 0.1 + bumps * smooth(2, 7, off) + 3 * smooth(5, 0, inside), wet = s < C.great.mid ? smooth(4.4, 2.6, Math.abs((d - l) * C.river - 11)) : 0;
   if (H && H !== C.great) h = lerp(h, C.lake - 1.6, wet);
+  // (what has fallen from the vault lies along its foot, on the hall's ends too)
+  const fallen = 3.4 * smooth(9, 1, inside) * (0.7 + 0.6 * vnoise(x / 7, z / 7, 754)) * hall;
   // (the road itself goes evenly, up on to the island and down again: it took its edge in a step)
-  const o = Math.hypot(s - C.mid, l - C.hd), road = 0.2 + 2.6 * smooth(C.isle + 13, C.isle - 11, o); return lerp(lerp(lerp(dry, C.lake - 1.6, wet), h, hall), road + 0.4 * bumps, smooth(6.4, 3.4, off));
+  const o = Math.hypot(s - C.mid, l - C.hd), road = 0.2 + 2.6 * smooth(C.isle + 13, C.isle - 11, o); return lerp(lerp(lerp(dry, C.lake - 1.6, wet), h, hall) + fallen, road + 0.4 * bumps, smooth(6.4, 3.4, off));
 }
 /** The ravine that leads up to the ridge, and the one that leads away from it: how near the rock one is (0 at the country's edge, 1 where the road goes in or comes out), how wide its floor is to a side of the way (m), and how high its walls
  * stand. (The owner, 2026-12-26: "glowing caverns is great, but entrance and exit are plain": a meadow lay before it, and one saw the mouth from a kilometre off.) */
@@ -80,12 +82,17 @@ export function ravine(s: number, d: number, x: number, z: number): { near: numb
 export const riverOff = (s: number, d: number) => Math.abs(-d * CAVE.river + 11 + 27 * smooth(CAVE.mouth - 20, CAVE.mouth - 260, s) + 15 * Math.sin(s / 88) * smooth(CAVE.mouth - 60, CAVE.mouth - 300, s));
 /** How high the way lies: level up to the ridge and through it, then down into the next country. */
 export const caveWay = (s: number) => -22 * smooth(CAVE.out + 60, CAVE_LONG, s);
-/** So far behind the vault's wall the land is cut out (m). */
-export const caveCut = (s: number) => 7 * smooth(14, 44, s - CAVE.mouth) * smooth(14, 44, CAVE.out - s);
+/** Whether the land is cut out there: in the cave and some way behind the vault's own wall, so that no cliff of the land stands before it. Told along the way as well as across it: where a hall ends its wall stands across the way, and 7 m across were 3 m along (its foot
+ * was bare slabs and pointed teeth, 29 December 2026). Not at the two mouths, where one sees it from outside. `inside`: `caveIn` there. */
+export function caveOpen(s: number, d: number, inside: number, least = 0): boolean {
+  if (inside > least) return true;
+  const back = smooth(14, 44, s - CAVE.mouth) * smooth(14, 44, CAVE.out - s); if (inside > least - 7 * back) return true;
+  return back > 0.99 && (caveIn(s - 8, d) > 0 || caveIn(s + 8, d) > 0);
+}
 export const caves: NewShape = ({ x, z, base, s, d }) => {
   const off = Math.abs(d), inside = caveIn(s, d), W = caveWay(s), before = smooth(CAVE.mouth + 10, CAVE.mouth - 40, s);
   // (the land is cut out some way behind the vault's own wall: cut at the wall itself, its cliff stood before the vault wherever a hall ends, one flat board to each square of the ground; 29 December 2026. Not at the two mouths, where one sees it from outside)
-  if (inside > -caveCut(s) && s > CAVE.mouth - 30 && s < CAVE.out + 30) return { h: base + floorAt(s, d, x, z, inside), level: base + CAVE.lake };
+  if (s > CAVE.mouth - 30 && s < CAVE.out + 30 && caveOpen(s, d, inside) && s > CAVE.mouth - 30 && s < CAVE.out + 30) return { h: base + floorAt(s, d, x, z, inside), level: base + CAVE.lake };
   // the land before it and behind it: meadows that swell, higher away from the road
   const swell = 34 * (fbm(x / 330, z / 330, 732, 3) - 0.4) * smooth(50, 300, off) + 1.2 * (vnoise(x / 14, z / 14, 733) - 0.5) * smooth(4, 20, off);
   // (its walls: a slope of what has fallen, a wall, a ledge with trees on it, and a wall again)
