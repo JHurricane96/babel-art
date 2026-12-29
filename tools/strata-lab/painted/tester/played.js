@@ -9,9 +9,10 @@ const tall = { elephant: 3.2, giraffe: 4.6, camel: 2.1, bison: 1.8, moose: 2, rh
 for (const [km, pace = 1, metres = 1000] of o.at) {
   const t0 = performance.now(); P.walk(false, pace); P.eye.up = 1.7; void P.seek(km * 1000); let there = false; for (let k = 0; performance.now() - t0 < o.wait * 1000; k++) { await rest(5); if (k > 4 && P.ready() && P.aim() === undefined && Math.abs(P.where().day - km * 1000) < 250) { there = true; break; } }
   if (!there) { out.push(`${km} km: NOT there`); continue; }
-  P.walk(true, pace); const from = P.where().day, book = new Map(), base = S.planned.filter((p) => !S.placed.has(p) || true).map((p) => ({ p, s: p.s, name: p.scene, size: p.size, cast: p.cast.map(([k, n]) => `${n} ${k}`).join(" + ") })).filter((q) => q.p.worth !== 0.7 && q.s > from + 60 && q.s < from + metres);
+  // (by the metres of the road, as the plan has them: the day's kilometres are others, by up to three)
+  const metre = () => { const w = P.walker(); return w.mark(w.along); }; P.walk(true, pace); const from = metre(), book = new Map(), base = S.planned.map((p) => ({ p, s: p.s, name: p.scene, size: p.size, cast: p.cast.map(([k, n]) => `${n} ${k}`).join(" + ") })).filter((q) => q.p.worth !== 0.7 && q.s > from + 60 && q.s < from + metres);
   const most = Math.ceil((metres / (1.4 * pace)) * 30 * 1.6) + 900; let k = 0, came = 0;
-  for (; k < most && P.where().day < from + metres; k++) {
+  for (; k < most && metre() < from + metres; k++) {
     P.step(dt); P.set({ time: P.time() + dt }); if (k % 4 === 0) await rest(); if (k % 30 === 0 && P.busy() && !P.ready()) await rest(20);
     const t = P.time(), w = P.walker();
     for (const e of S.on) {
@@ -29,11 +30,11 @@ for (const [km, pace = 1, metres = 1000] of o.at) {
     const e = [...book.values()].find((b) => b.e.p === q.p || (b.e.p.seed === q.p.seed && b.e.scene.name === (S.of(q.p)?.name ?? ""))), b = e?.best, ok = b && b.sees && b.inside >= Math.min(2, b.n) && b.h >= o.high; n++; if (ok) seen++; if (e) sum.put++; if (b) sum.begun++;
     const reason = ok ? "SEEN" : !S.of(q.p) ? "nobody plays it" : !e ? (S.placed.has(q.p) ? "placed, not put on" : "no place found") : !b ? (e.missed ? "come to too late" : "not begun") : !b.sees ? "land between" : b.inside < Math.min(2, b.n) ? "out of the picture" : "too small";
     why[reason] = (why[reason] ?? 0) + 1;
-    if (o.every || !ok) lines.push(`   ${reason.padEnd(20)} ${(q.s / 1000).toFixed(2)} km ${q.size} ${q.name}: ${q.cast}${e ? `; put on ${e.put} m off${e.sudden ? " BEFORE OUR EYES" : ""}` : ""}${b ? `; best at ${b.d} m, ${b.az} degrees aside, ${b.h} points high, ${b.inside} of ${b.n} in the picture, ${b.open} % open` : ""}`);
+    if (o.every || !ok) lines.push(`   ${reason.padEnd(20)} ${(q.s / 1000).toFixed(2)} km of the road ${q.size} ${q.name}: ${q.cast}${e ? `; put on ${e.put} m off${e.sudden ? " BEFORE OUR EYES" : ""}` : ""}${b ? `; best at ${b.d} m, ${b.az} degrees aside, ${b.h} points high, ${b.inside} of ${b.n} in the picture, ${b.open} % open` : ""}`);
   }
   sum.planned += n; sum.seen += seen;
   const own = [...book.values()].filter((b) => !base.some((q) => b.e.p === q.p || b.e.p.seed === q.p.seed));
-  out.push(`${km} km, ${pace}x, ${metres} m (${k} steps, ${((performance.now() - t0) / 1000).toFixed(0)} s): ${seen} of ${n} planned are seen; ${own.length} more by hand (${own.map((b) => `${b.e.scene.name}${b.best ? "" : " not begun"}`).join(", ")}); ${came} appeared before our eyes`, ...lines);
+  out.push(`${km} km, ${pace}x, ${metres} m (${k} steps, ${((performance.now() - t0) / 1000).toFixed(0)} s): ${seen} of ${n} planned are seen; ${own.length} more besides (${own.map((b) => `${b.e.scene.name} at ${Math.round(b.e.p.s)} m${b.best ? "" : " not begun"}`).join(", ")}); ${came} appeared before our eyes`, ...lines);
 }
 out.push(`in all ${sum.seen} of ${sum.planned} seen: ${Object.entries(why).map(([a, b]) => `${b} ${a}`).join(", ")}`);
 ch.port1.close(); return out.join("\n");
