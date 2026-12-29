@@ -127,7 +127,7 @@ export function wondersOn(R: { way: [number, number][]; at: number[] }, seed: nu
     for (let i = 0; i < n; i++) {
       const k = (times[q.name] = (times[q.name] ?? -1) + 1), own = 1 + Math.floor(60000 * hash2(seed, 7 + k + 31 * Math.round(q.from / 60), 883)); let got: Found | undefined;
       // (what finds no seat gives way to the next: falls want a bank that rises, and there may be none)
-      for (let t = 0; t < l.length && !got; t++) got = place(R, l[(Math.floor(l.length * hash2(seed, 3, 883)) + k + t) % l.length], q.from + long * (n > 1 ? (i ? 0.58 : 0.12) : 0.2), q.from + long * (n > 1 ? (i ? 0.92 : 0.42) : 0.88), own, (s, x, z, r) => free(s, x, z, r) && out.every((o) => Math.hypot(o.x - x, o.z - z) > o.r + r + 200));
+      for (let t = 0; t < l.length && !got; t++) { const w = l[(Math.floor(l.length * hash2(seed, 3, 883)) + k + t) % l.length]; /* (never the same twice within one stretch) */ if (i && out.some((o) => o.name === w.name && o.s > q.from && o.s < q.to)) continue; got = place(R, w, q.from + long * (n > 1 ? (i ? 0.58 : 0.12) : 0.2), q.from + long * (n > 1 ? (i ? 0.92 : 0.42) : 0.88), own, (s, x, z, r) => free(s, x, z, r) && out.every((o) => Math.hypot(o.x - x, o.z - z) > o.r + r + 200)); }
       if (got) out.push(got);
     }
   }
