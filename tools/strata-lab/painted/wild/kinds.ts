@@ -81,7 +81,7 @@ export interface Played {
   /** We are gone, or it is no longer wanted: they go off as they would, and are out of the way by the moment that comes back. Never at once. */
   leave(now: number): number;
   /** Dust, water, snow thrown up; what lies there afterwards: where, what, how much (0 to 1). */
-  marks?(now: number): { is: "dust" | "splash" | "snow" | "carcass" | "tracks"; x: number; z: number; r: number; much: number }[];
+  marks?(now: number): { is: "dust" | "splash" | "snow" | "carcass" | "tracks"; x: number; z: number; r: number; much: number; /** So high over the ground (m), if not on it: water or dust thrown over a back, that comes down from there. */ up?: number }[];
 }
 export interface Scene {
   name: string;

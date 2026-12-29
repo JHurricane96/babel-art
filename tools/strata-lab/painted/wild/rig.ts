@@ -8,9 +8,9 @@ export type V3 = [number, number, number];
 export type M3 = [V3, V3, V3];
 /** Where a bone is and how it is turned. */
 export interface Joint { p: V3; r: M3 }
-/** The trunk in three (over the hind legs, in the middle, over the fore), the neck in four, the head; each leg's four bones (near and far hind, near and far fore: thigh, shank, cannon, foot); the tail in four; and two places on the neck where hair hangs that keeps hanging, whichever way the neck goes. */
-export const BONES = ["rump", "loin", "chest", "neck0", "neck1", "neck2", "neck3", "head", ...[0, 1, 2, 3].flatMap((i) => ["thigh", "shank", "cannon", "foot"].map((n) => `${n}${i}`)), "tail0", "tail1", "tail2", "tail3", "hair0", "hair1"] as const;
-export const COUNT = BONES.length, [RUMP, LOIN, CHEST, NECK, HEAD, LEGS, TAIL, HAIR] = [0, 1, 2, 3, 7, 8, 24, 28];
+/** The trunk in three (over the hind legs, in the middle, over the fore), the neck in four, the head; each leg's four bones (near and far hind, near and far fore: thigh, shank, cannon, foot); the tail in four; and two places on the neck where hair hangs that keeps hanging, whichever way the neck goes; and an elephant's trunk in four (who has none: they lie on the head, and nothing holds on to them). */
+export const BONES = ["rump", "loin", "chest", "neck0", "neck1", "neck2", "neck3", "head", ...[0, 1, 2, 3].flatMap((i) => ["thigh", "shank", "cannon", "foot"].map((n) => `${n}${i}`)), "tail0", "tail1", "tail2", "tail3", "hair0", "hair1", "trunk0", "trunk1", "trunk2", "trunk3"] as const;
+export const COUNT = BONES.length, [RUMP, LOIN, CHEST, NECK, HEAD, LEGS, TAIL, HAIR, TRUNK] = [0, 1, 2, 3, 7, 8, 24, 28, 30];
 const DEG = Math.PI / 180, clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x)), lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 export const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (a: V3): V3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 /** A turn applied to something. */
@@ -32,6 +32,8 @@ export interface Rig {
   rest: Joint[];
   /** From the root of its tail to the tip, and where that is. */
   tail: { at: V3; long: number };
+  /** An elephant's trunk as it is hung up: where it begins, seen from the head, and each quarter's length and lean (radians up from level). */
+  nose?: { at: V3; long: number[]; lean: number[] };
   /** The length of its hind legs, for all that goes by its size. */
   leg: number;
 }
@@ -65,6 +67,8 @@ export const bonesOfLeg = (j: V3[], side: V3): Joint[] => [0, 1, 2, 3].map((k) =
 export const hangs = (b: Build, J: Joint[]): Joint[] => [1, 2].map((k) => { const under = b.neck.r.reduce((a, q) => (Math.abs(q[0] - k / 3) < Math.abs(a[0] - k / 3) ? q : a))[4]; const a = J[NECK + k].r[0], l = Math.hypot(a[0], a[2]) || 1, yaw = Math.atan2(a[2] / l, Math.max(0.2, a[0] / l)); return { p: add(J[NECK + k].p, J[NECK + k].r[1], -0.85 * under), r: turned(0, yaw) }; });
 /** The tail's four bones, end to end from its root, each turned as told. As it is hung up it falls a little back. */
 export const tailed = (R: Rig, root: V3, r: [M3, M3, M3, M3]): Joint[] => { let p = root; return r.map((q) => { const j = { p, r: q }; p = add(p, by(q, [-0.08 * R.tail.long, -0.24 * R.tail.long, 0])); return j; }); };
+/** The trunk's four bones, from where the head is and how each quarter leans (radians up from level, seen from the side) and is turned aside. */
+export function nosed(R: Rig, head: Joint, lean?: number[], aside = 0): Joint[] { if (!R.nose) return [head, head, head, head]; const yaw = Math.atan2(head.r[0][2], head.r[0][0]); let p = add(head.p, by(head.r, R.nose.at)); return R.nose.long.map((l, k) => { const r = turned((lean ?? R.nose!.lean)[k], yaw + aside * (k + 1) * 0.25), j = { p, r }; p = add(p, r[0], l); return j; }); }
 /** All bones in one of the kit's own poses. */
 export function fromKit(R: Rig, p: Pose): Joint[] {
   const { b } = R, F = frame(b, p), J: Joint[] = [], side: V3 = [0, 0, 1], ahead: V3 = [1, 0, 0];
@@ -77,7 +81,7 @@ export function fromKit(R: Rig, p: Pose): Joint[] {
     const j = legOf(b, hind, [t[0], t[1], 0], [l.at[0] + f.x + (hind ? -0.04 : 0.03) * l.at[1], f.y, 0], f.lean, f.fold, side, ahead).map((q, k): V3 => [q[0], q[1], ([0.72, 0.96, 1, 1, 1][k] * z) + (f.out ?? 0) * [0, 0.6, 1, 1, 1][k] * s]);
     J.push(...bonesOfLeg(j, side));
   }
-  const out = -(clamp(p.tail) * 62 * DEG), root = F.B(R.tail.at[0], R.tail.at[1]), r = turned(out); J.push(...tailed(R, root, [r, r, r, r])); J.push(...hangs(b, J));
+  const out = -(clamp(p.tail) * 62 * DEG), root = F.B(R.tail.at[0], R.tail.at[1]), r = turned(out); J.push(...tailed(R, root, [r, r, r, r])); J.push(...hangs(b, J)); J.push(...nosed(R, J[HEAD]));
   return J;
 }
 /** What the card is told (three rows of four for each bone): from where a point is as it is hung up to where it is now. */
@@ -104,6 +108,7 @@ export function skinOf(b: Build, detail: number): Skin {
     const l = i < 2 ? b.hind : b.fore, B = trunk(l.at[0] + (i < 2 ? -0.03 : -0.05) * l.at[1]), L = LEGS + i * 4, T: Part = [[L, 1]], S: Part = [[L + 1, 1]], C: Part = [[L + 2, 1]], E: Part = [[L + 3, 1]];
     hull([B, mixed(T, B, 0.35), T, mixed(T, S, 0.5), S, mixed(S, C, 0.5), C, C, mixed(C, E, 0.5), E, E, E], [5, 7, 10][detail], b.limb ? [1, 3, 4][detail] : detail ? 2 : 1);
   }
+  const J0 = fromKit(R, standing(b));
   // ---- What the artist adds: every point it asks for says what it holds on to.
   const skins = parts.length; type Held = { p: V3; w: Part }; let now: Held[] = [], all: Held[] = [], rooted: Held | undefined, begun = false; const tails: { w: Part; p: V3 }[] = [], note = (p: V3, w: Part): V3 => { if (!begun) (now = []), (begun = true); const h = { p, w }; now.push(h), all.push(h); return p; };
   const nearest = (L: Held[], p: V3) => { let best = L[0], d = 1e9; for (const h of L) { const e = Math.hypot(...sub(h.p, p)); if (e < d) (d = e), (best = h); } return { best, d }; };
@@ -111,7 +116,10 @@ export function skinOf(b: Build, detail: number): Skin {
   const held = (p: V3): Part => { const near = nearest(now.length ? now : all, p); if (near.d > 1e-4 && rooted && p[0] < r0 && Math.abs(p[2]) < 0.35 * R.leg && nearest(all, p).d > 1e-4 && Math.hypot(...sub(p, rooted.p)) < 1.4 * R.leg && near.best.p[0] < r0) { const w = [...rooted.w]; tails.push({ w, p }); return w; } return near.best?.w ?? trunk(p[0]); };
   const spy = (k: Kit): Kit => ({
     ...k, B: (x, y, z) => { const p = k.B(x, y, z), h = note(p, trunk(x)); if (x < r0 && Math.abs(z ?? 0) < 1e-6) rooted = now[now.length - 1]; return h; }, on: (x, up, side, off) => note(k.on(x, up, side, off), trunk(x)), N: (s, up, z) => note(k.N(s, up, z), neck(s)), H: (f, up, z) => note(k.H(f, up, z), head),
-    rod: (pts, rs, c, swing, sides = [4, 5, 7][detail]) => { for (const p of pts) { const w = held(p); for (let j = 0; j < sides; j++) parts.push(w); } begun = false; k.rod(pts, rs, c, swing, sides); },
+    rod: (pts, rs, c, swing, sides = [4, 5, 7][detail]) => {
+      // (what begins at the head, as thick as an arm, and hangs a metre down from there is a trunk)
+      const n = pts.length - 1, H = J0[HEAD]; if (n > 4 && pts[0][1] - pts[n][1] > 1 && rs[0] > 0.12 && Math.hypot(...sub(pts[0], H.p)) < 1.3) { const at = (s: number): V3 => { const u = clamp(s) * n, i = Math.min(n - 1, Math.floor(u)); return add(pts[i], sub(pts[i + 1], pts[i]), u - i); }, q = [0, 0.25, 0.5, 0.75, 1].map(at), d = sub(q[0], H.p), t = (v: V3): V3 => [dot(H.r[0], v), dot(H.r[1], v), dot(H.r[2], v)]; R.nose = { at: t(d), long: [0, 1, 2, 3].map((k) => Math.hypot(...sub(q[k + 1], q[k]))), lean: [0, 1, 2, 3].map((k) => Math.atan2(q[k + 1][1] - q[k][1], q[k + 1][0] - q[k][0])) }; R.rest = fromKit(R, standing(b)); pts.forEach((_p, i) => { const s = (i / n) * 4 - 0.5, k = Math.max(0, Math.min(2, Math.floor(s))), w = i === 0 ? ([[HEAD, 0.5], [TRUNK, 0.5]] as Part) : two(TRUNK + k, TRUNK + k + 1, ease(s - k)); for (let j = 0; j < sides; j++) parts.push(w); }); begun = false; k.rod(pts, rs, c, swing, sides); return; }
+      for (const p of pts) { const w = held(p); for (let j = 0; j < sides; j++) parts.push(w); } begun = false; k.rod(pts, rs, c, swing, sides); },
     lock: (root, way, long, thick, c, swing, fall) => {
       // (a lock that falls straight down from the neck goes on hanging; one that lies along it goes with it)
       const w = held(root), n = [2, 3, 4][detail], up = w[0][0] >= NECK && w[0][0] < HEAD, down = up && -way[1] / Math.hypot(...way) > 0.8 && long > 0.1, h: Part = down ? two(HAIR, HAIR + 1, w.reduce((a, [q, m]) => a + (q - NECK) * m, 0) - 1) : w;

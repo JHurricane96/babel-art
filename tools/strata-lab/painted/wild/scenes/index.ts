@@ -4,4 +4,5 @@ import { hunt } from "./hunt";
 import { acts } from "./herd";
 import { ring } from "./ring";
 import { rivals } from "./rivals";
-export const SCENES: Record<string, Scene> = { hunt, ring, rivals, wrestle: { ...rivals, name: "wrestle", size: "small", cast: [[["bear", 2, 2]], [["bear-white-cub", 2, 2]]] }, ...acts };
+import { waters } from "./water";
+export const SCENES: Record<string, Scene> = { hunt, ring, rivals, wrestle: { ...rivals, name: "wrestle", size: "small", cast: [[["bear", 2, 2]], [["bear-white-cub", 2, 2]]] }, ...acts, ...waters };
