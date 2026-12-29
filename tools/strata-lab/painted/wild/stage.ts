@@ -226,5 +226,5 @@ export const drawn = (s: Scene, kind: string) => (s.clips ? kind : `${kind}+`);
 /** Those of one kind out of a scene, as the herds have them. */
 export function part(o: Show, kind: string): { animals: Actor[]; home: { x: number; z: number }; live(now: number): void } {
   const animals = o.play.animals.filter((a) => a.kind === kind), home = { x: o.p.x, z: o.p.z };
-  return { animals, home, live(now) { if (o.awake) o.play.live(now); if (animals.length) (home.x = animals.reduce((m, a) => m + a.end.x, 0) / animals.length), (home.z = animals.reduce((m, a) => m + a.end.z, 0) / animals.length); } };
+  return { animals, home, live(now) { /* (who has not taken a step yet may not know where they stand, `end`) */ if (!o.awake) return; o.play.live(now); if (animals.length) (home.x = animals.reduce((m, a) => m + a.end.x, 0) / animals.length), (home.z = animals.reduce((m, a) => m + a.end.z, 0) / animals.length); } };
 }
