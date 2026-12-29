@@ -37,7 +37,7 @@ export interface Way {
   wet?: "edge";
 }
 /** Whose bodies have still to be made: they are left out of the day till then. **When a body is there, its name goes from this list, and that is all.** */
-export const AWAITS = new Set("crane salmon turtle otter beaver".split(" "));
+export const AWAITS = new Set("salmon turtle".split(" "));
 const w = (walk: number, run: number, long: number, sees: number, hungry: number, thirsty: number, hot: number, about: Way["about"], big: number, swims: number, climbs: number, more: Partial<Way> = {}): Way => ({ walk, run, long, sees, hungry, thirsty, hot, about, big, swims, climbs, ...more });
 export const WAYS: Record<string, Way> = {
   caribou: w(1.5, 18, 70, 380, 3, 9, 14, "day", 3, 200, 0.6, { rivals: 0.5, treks: 0.8, rain: true }),
@@ -198,7 +198,7 @@ export const DOES: Does[] = [
   { what: "wallow", of: ["rhino", "hippo", "warthog", "tapir"], size: "small", doing: ["bathe", "drink", "rest"], per: 4, ends: one, at: "water" },
   { what: "wade and feed", of: ["moose", "tapir"], size: "small", doing: ["bathe", "drink", "graze"], per: 5, ends: one, at: "water" },
   { what: "gnaw", of: ["beaver", "panda"], size: "small", doing: ["graze", "rest"], per: 5, ends: one },
-  { what: "swim", of: ["otter", "beaver", "tiger", "turtle", "pelican"], size: "small", doing: ["bathe", "drink", "graze", "rest"], per: 3, ends: one, at: "water" },
+  { what: "swim", of: ["otter", "beaver", "tiger", "jaguar", "turtle", "pelican"], size: "small", doing: ["bathe", "drink", "graze", "rest"], per: 3, ends: one, at: "water" },
   { what: "wings spread", of: ["vulture", "pelican", "ostrich"], size: "small", doing: ["rest", "watch", "graze"], per: 2, ends: one, rain: false },
   { what: "from a high place", of: ["puma", "snow-leopard", "leopard", "lynx", "caracal", "owl"], size: "small", doing: ["watch", "rest"], per: 4, ends: one },
   { what: "leap at a bird", of: ["caracal", "lynx"], size: "small", doing: ["hunt", "watch", "graze"], per: 3, ends: pounce, at: "open" },
@@ -214,7 +214,7 @@ export const DOES: Does[] = [
   { what: "dance in the rain", of: ["peacock"], size: "middle", doing: ["court", "graze", "rest", "watch", "drink"], per: 12, ends: one, rain: true },
   { what: "dance", of: ["peacock"], size: "middle", doing: ["court"], per: 1, ends: one, rain: false },
   { what: "shake", of: ["muskox", "bison", "wolf", "bear", "horse"], size: "small", doing: ["graze", "rest", "watch", "drink", "bathe"], per: 6, ends: one, rain: true },
-  { what: "a long drink", of: ["camel", "oryx", "wildebeest", "zebra", "horse", "elephant", "bison", "deer", "gazelle", "yak"], size: "middle", grand: 12, doing: ["drink"], per: 9, ends: one, least: 4, at: "water" },
-  { what: "fishing", of: ["bear"], size: "middle", doing: ["drink", "bathe", "graze"], per: 4, ends: [["caught", 2], ["missed", 1]], at: "water", with: [["salmon", 6]] },
+  { what: "a long drink", of: ["camel", "oryx", "wildebeest", "zebra", "horse", "elephant", "bison", "deer", "gazelle", "yak", "tapir", "moose"], size: "middle", grand: 12, doing: ["drink"], per: 9, ends: one, least: 4, at: "water" },
+  { what: "fishing", of: ["bear"], size: "middle", doing: ["drink", "bathe", "graze"], per: 4, ends: [["caught", 2], ["missed", 1]], at: "water" },
   { what: "gallop", of: ["horse", "pronghorn", "zebra", "wildebeest", "gazelle"], size: "middle", grand: 9, doing: ["graze", "trek", "watch"], per: 1.4, ends: one, least: 5, at: "open" },
 ];

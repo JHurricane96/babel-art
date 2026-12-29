@@ -18,7 +18,7 @@ import { CAN } from "./lands/canyon";
 import { EYE } from "../concept/stage/flow";
 import { BRUSH, FINE, Styler } from "../concept/stage/looks";
 import { AIR, rough } from "../concept/stage/wind";
-import { type Box, Develop, Light, lit, skyMesh, SKY, SKYAT } from "./air";
+import { BACKLIT, BY_DAY, type Box, Develop, Light, lit, skyMesh, SKY, SKYAT } from "./air";
 import { Air } from "./climes";
 import { type Moment, clock, daylight } from "./day";
 import { Edges } from "./edges";
@@ -33,7 +33,7 @@ import { posed } from "./beasts";
 import type { Life as Lives } from "./wild/kinds";
 import { type Group, HOT, Herds, type Mate, type Walker, herdsOf } from "./herds";
 import { type Asked, MIDDLE, PARTY, Party, type Stones } from "./party";
-import { Apart, Aside, Scout, Shots, Vistas, both, held as within } from "./shots";
+import { Apart, Aside, Scout, Shots, Vistas, Watch, both, held as within } from "./shots";
 import type { Shown, Wanted } from "./show";
 import { Horizon } from "./horizon";
 import { Drift } from "./drift";
@@ -169,7 +169,7 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
     return shoulder(onWay, (a, b) => (grids.flooded(a, b) ? -1e9 : grids.height(a, b)), ground1.kept, s, side);
   },
   herds: Herds = new Herds(
-    { get origin() { return origin; }, height: (a, b) => grids.height(a, b), deep: (a, b) => grids.bed(a, b), kind: (a, b) => grids.kind(a, b), film: (a, b) => grids.film(a, b), field: (a, b) => grids.flooded(a, b), filmy: () => grids.filmy(), pool: (a, b) => grids.pool(a, b, eye.x + origin.x, eye.z + origin.z), here: () => named, crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => treads(road1, a, b, works.tread(a, b, grids.height(a, b))), narrow: (s, side): number => Math.min(works.narrow(s), roomOn(road1, marked(s)), beside(s, side)), leaps: (s) => { const l = stonesAt(s); return !!l && s > l[0].s - 4 && s < l[l.length - 1].s + 4; }, /* (nor in the town under the canyon's rock: horses galloped through its street) */ ledge: (a, b) => grids.ledge(a, b) || inTown(a, b), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
+    { get origin() { return origin; }, height: (a, b) => grids.height(a, b), deep: (a, b) => grids.bed(a, b), kind: (a, b) => grids.kind(a, b), film: (a, b) => grids.film(a, b), field: (a, b) => grids.flooded(a, b), filmy: () => grids.filmy(), pool: (a, b) => grids.pool(a, b, eye.x + origin.x, eye.z + origin.z), here: () => named, crowns: (a, b, r) => wood.crowns(a, b, r), low: (a, b, r) => low.crowns(a, b, r), tread: (a, b): number => treads(road1, a, b, works.tread(a, b, grids.height(a, b))), narrow: (s, side): number => Math.min(works.narrow(s), roomOn(road1, marked(s)), beside(s, side)), leaps: (s) => { const l = stonesAt(s); return !!l && s > l[0].s - 4 && s < l[l.length - 1].s + 4; }, /* (nor in the town under the canyon's rock: horses galloped through its street) */ ledge: (a, b) => grids.ledge(a, b) || inTown(a, b), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
     (kind) => ask({ type: "beast", kind, detail: lite ? 0 : /^walker-/.test(kind) ? 2 : 1 }).then((d) => { if (d.beast.cloak) party.dress(kind, d.beast.cloak); return d.beast; }),
     (t) => renderer.initTexture(t),
   ),
@@ -194,7 +194,8 @@ herds.stage.off = Q.get("wild") === "0";
 herds.stage.hand = Q.get("scenes")?.split(",") ?? Object.keys(herds.stage.scenes).filter((n) => n !== "stags");
 if (WITH_PARTY) herds.first = PARTY.map((o) => o.kind);
 works.on = !without("works");
-works.changed = life.changed = () => grass.mow([...works.all.flatMap((w) => w.site.mown), ...life.grazed].map((m) => ({ m, d: Math.hypot(m[0] - eye.x - origin.x, m[1] - eye.z - origin.z) })).sort((a, b) => a.d - b.d).map((q) => q.m));
+works.changed = life.changed = herds.stage.changed = () => grass.mow([...works.all.flatMap((w) => w.site.mown), ...life.grazed, ...herds.stage.mown].map((m) => ({ m, d: Math.hypot(m[0] - eye.x - origin.x, m[1] - eye.z - origin.z) })).sort((a, b) => a.d - b.d).map((q) => q.m));
+herds.stage.clears = (at, soft) => { low.clearing(at, soft && $("loading").hidden); light.stale = true; grass.fresh(); };
 works.wet = (x, z) => grids.kind(x, z) === 255 && !grids.film(x, z) && !spanned(road1, x, z) && Math.abs(x - origin.x - eye.x) < 900 && Math.abs(z - origin.z - eye.z) < 900;
 motes.on = !without("motes");
 drift.on = !without("drift");
@@ -1176,7 +1177,7 @@ function stand(p: { x: number; z: number }, yaw: number, pitch: number) {
   Object.assign(gaze, { yaw, pitch, v: 0, w: 0 });
   Object.assign(aside, { yaw: 0, pitch: 0, t: 9 });
   lean.now = 0;
-  eyes.land(), party.land(), escort.land(), aside1.land(eyes.now), vistas.land(), (party.look = undefined), (apart.away = resting = false), (shot.x = shot.z = shot.up = 0);
+  eyes.land(), party.land(), escort.land(), aside1.land(eyes.now), vistas.land(), watch.land(), (party.look = undefined), (apart.away = resting = false), (shot.x = shot.z = shot.up = 0);
   Object.assign(rise, { to: 0, now: 0, v: 0, t: 0, stay: 45 });
   icy = nameOf(grids.kind(p.x, p.z)) === "Blue ice" ? 1 : 0;
   frames = 0;
@@ -1215,7 +1216,7 @@ function holding(x: number, y: number, z: number, want: number, tip: number, mos
 }
 const lookout = (m: number) => opensTo(...onWay(alongOf(stones, m)));
 /** The land along the road, for the camera that goes with the three: as it really lies, for it looks further ahead than the fine land is made. */
-const scouted = { of: undefined as unknown, scout: undefined as Scout | undefined }, vistas = new Vistas(prospect), scout = () => {
+const scouted = { of: undefined as unknown, scout: undefined as Scout | undefined }, vistas = new Vistas(prospect), watch = new Watch(), scout = () => {
   if (scouted.of !== road1) (scouted.of = road1), vistas.anew(), (scouted.scout = road1 && new Scout((m) => pointAt(road1!.way, road1!.at, m), (m) => { const [x, z] = pointAt(road1!.way, road1!.at, m); return footing(road1!, m, x, z, solid(x, z)); }, solid));
   return scouted.scout;
 }, solid = (x: number, z: number) => Math.max(onTop(() => ground(x, z)), G.level);
@@ -1886,18 +1887,22 @@ function walk(dt: number) {
   const them = PARTYING && (pace < 20 || party.staged) && !apart.away;
   scout();
   // (at a viewpoint all stop and look out; not in a storm, and not at the very end)
-  const stop = !!(them && road1 && lean.on && !squall.shown && vistas.step(dt, eyes.now, marked(party.mid()), going)), vista = stop ? vistas.here : undefined;
-  if (vista) { const [x, z] = pointAt(road1!.way, road1!.at, vista.m), [x1, z1] = pointAt(road1!.way, road1!.at, vista.m + 8), l = Math.hypot(x1 - x, z1 - z) || 1, k = vista.side * 300; party.look = { x: x + ((z1 - z) / l) * k + ((x1 - x) / l) * 170, z: z - ((x1 - x) / l) * k + ((z1 - z) / l) * 170 }; } else party.look = undefined;
-  resting = stop;
+  // (what is played beside the way comes before all else: wild/stage.ts; for the great of it they stop, too)
+  const calm = !!(them && road1 && lean.on && !squall.shown), scene = lean.on && !vistas.here ? herds.stage.look(walker(), yaw) : undefined, m0 = marked(party.mid()),
+    watched = watch.step(time, going, calm ? scene : undefined, !road1?.decks?.some((q) => m0 > q.from - 12 && m0 < q.to + 6)), stop = calm && !watched && vistas.step(dt, eyes.now, m0, going), vista = stop ? vistas.here : undefined;
+  if (watched) vistas.rested();
+  if (vista) { const [x, z] = pointAt(road1!.way, road1!.at, vista.m), [x1, z1] = pointAt(road1!.way, road1!.at, vista.m + 8), l = Math.hypot(x1 - x, z1 - z) || 1, k = vista.side * 300; party.look = { x: x + ((z1 - z) / l) * k + ((x1 - x) / l) * 170, z: z - ((x1 - x) / l) * k + ((z1 - z) / l) * 170 }; } else party.look = watched && scene ? { x: scene.x, z: scene.z } : watched ? party.look : undefined;
+  resting = stop || watched;
   eyes.calm = 2.4;
-  // (what is played beside the way comes before all else: wild/stage.ts)
-  const show = lean.on && !vista ? herds.stage.look(walker(), yaw) : undefined;
+  const show = vista ? undefined : scene;
+  // (and the camera is told of what comes within some twelve seconds: it was still high over the land, from a shot of its own, when small ones were at their best, and they were dots; the speed session, 2026-12-29)
+  const near = show ?? (calm && !vista ? herds.stage.sights(walker()).find((o) => o.best - time < 12) : undefined);
   eyes.hold(show && { id: `live:${show.id}`, x: show.x, y: show.y + 1.4, z: show.z, worth: 3, near: 0, far: 400 });
   if (them) {
     // (their cloaks blow in the wind that is in the grass and the trees, a storm's too)
     party.wind = 0.45 + 0.95 * AIR.gust.value;
     party.step(time + dt, dt, along, going, wayEnd(), calls);
-    escort.step(dt, marked(along), marked(party.mid()), going, road1?.decks, free, lookout, scout(), eye.up, vista, herds.passers(9 + 6 * (going + 1.5)), show && (turn(Math.atan2(show.x - eye.x - origin.x, show.z - eye.z - origin.z) - yaw) > 0 ? 1 : -1));
+    escort.step(dt, marked(along), marked(party.mid()), going, road1?.decks, free, lookout, scout(), eye.up, vista, herds.passers(9 + 6 * (going + 1.5)), near && (turn(Math.atan2(near.x - eye.x - origin.x, near.z - eye.z - origin.z) - yaw) > 0 ? 1 : -1), !!near?.stop && !roofs?.near(eye.x + origin.x, eye.z + origin.z, 25));
   } else if (escort.right || escort.on) escort.step(dt, 0, 0, going, undefined, free, () => 0);
   herds.party = them ? mates : undefined;
   struck.step(time + dt, party.struck, origin);
@@ -1920,9 +1925,9 @@ function walk(dt: number) {
     // (they are what is held in the picture)
     aside1.step(dt, eyes.now, eyes.at?.s?.id, eyes.at?.s?.worth, !!show);
     const most = aside1.most, to = holding(me.x + shot.x, cam.position.y, me.z + shot.z, at ? yaw + Math.max(-most, Math.min(most, turn(at.yaw - yaw))) : yaw + turn(up1.az - yaw) * out, at?.pitch ?? tip, Math.max(most, 0.36), yaw);
-    // (the three and what is played, both)
-    if (show) { const [mx, mz] = onWay(party.mid()), k = aside1.wide * (1 - escort.beside); to.yaw += turn(both(Math.atan2(mx - me.x - shot.x, mz - me.z - shot.z), Math.atan2(show.x - me.x - shot.x, show.z - me.z - shot.z), half()) - to.yaw) * k; }
-    gaze.step(dt, to.yaw, to.pitch, GAZE[0], () => 0, 0.22 + (vista ? 0.14 : 0.22 * to.k * smooth(2, 7, going)));
+    // (the three and what is played, both; the look comes some two seconds behind what it follows, so that at 6x a scene slid out of a phone's narrow picture: it goes by where we shall be a little later)
+    if (show) { const [mx, mz] = onWay(party.mid()), k = aside1.wide * (1 - escort.beside), [q0, r0] = onWay(along), [q1, r1] = onWay(along + 1.3 * going), sx = show.x - me.x - shot.x, sz = show.z - me.z - shot.z, near = smooth(6, 20, Math.hypot(sx, sz)); to.yaw += turn(both(Math.atan2(mx - me.x - shot.x, mz - me.z - shot.z), Math.atan2(sx - (q1 - q0) * near, sz - (r1 - r0) * near), half()) - to.yaw) * k; }
+    gaze.step(dt, to.yaw, to.pitch, GAZE[0], () => 0, 0.22 + (vista ? 0.14 : watched ? /* (a herd at a gallop was at the picture's edge three seconds after its best moment) */ 0.3 : 0.22 * to.k * smooth(2, 7, going)));
   } else if (on && !show) gaze.step(dt, yaw + on.off, tip - on.down, GAZE[0], () => 0);
   else if (at) {
     // (and without them as with them: a little to the side, and all the way only for something great)
@@ -2743,7 +2748,8 @@ function tune(o: { once?: boolean; poses?: boolean; byPoint?: boolean; tufts?: b
   sea,
   walker,
   about,
-  parts: { light, land, drift, grass, grids, sky, cam, herds, posed, shower, dev: () => dev },
+  /** (`byDay[2] = 0`: a side turned from the sun as dark as it was, to compare; what stands still is drawn anew only after a jump.) */
+  parts: { light, backlit: BACKLIT.backlit, byDay: BY_DAY, land, drift, grass, grids, sky, cam, herds, posed, shower, dev: () => dev },
   /** To try: how blades are shaded (plants.ts). */
   blade: BLADE.value,
   blade2: LEAN.value,

@@ -23,6 +23,11 @@ const OF: Record<Size, { off: [number, number]; sight: number; least: number; ro
   /** How rare a thing is, and so how glad one is of it (1 if it is not named). */
   DEAR: Record<string, number> = { hunt: 1.25, ring: 1.35, crossing: 1.25, "driven from the water": 1.3, "from the air": 1.1, "dance in the rain": 1.35, bathing: 1.15, rivals: 1.15, howl: 1.1, fishing: 1.2, "in step": 1.15, vultures: 0.9, "at the kill": 0.8, "chase of the young": 0.8, groom: 0.6, suckle: 0.7, roll: 0.85, "scratch in the grass": 0.6, "a long drink": 0.9, "freeze and dash": 0.7, root: 0.75, play: 1 };
 
+/** How plainly one sees them from the road (0.3 to 1): by how much of the picture they are, all of them together. A fox by itself, or three hares, are a hundredth of what a herd of horses is, and in the page's pictures nobody found them (tester/played.js, 2026-12-29: of nine scenes that began in the picture, six). */
+const plain = (cast: [string, number][]) => { const much = cast.reduce((a, [k, n]) => { const kind = kindOfName(k), b = WAYS[kind]?.big ?? 1; return a + Math.min(n, 12) * (/^(peacock|crane|flamingo|ostrich)$/.test(kind) ? 0.8 : [0.12, 0.3, 0.8, 1.6, 2.6, 6][b]); }, 0); return Math.min(1, 0.3 + 0.7 * Math.sqrt(much / 5)); },
+  /** Below that they are a speck, however near: good to come upon now and then, not every few hundred metres. */
+  SPECK = 0.6;
+
 export interface Scouted { planned: Planned[]; /** What came about near enough to the road and the hour; how many of these could be put where one sees them. */ near: number; tried: Record<Size, number>; put: Record<Size, number> }
 /** `bodies`: also those whose bodies have still to be made. `light(s)`: how light it is there at our hour (0 to 1). */
 export function scout(R: Range, H: Hours, life: Lived, seed: number, more: { busy?: number; bodies?: boolean } = {}): Scouted {
@@ -91,7 +96,7 @@ export function scout(R: Range, H: Hours, life: Lived, seed: number, more: { bus
     const view = Math.atan2(best.x - R.at(best.seen[0])[0], best.z - R.at(best.seen[0])[1]), across = Math.sin(m.face - view);
     const f = Math.abs(across) > 0.45 ? m.face : view + (across < 0 ? -1 : 1) * (1.2 + 0.6 * r());
     best.face = Math.round(Math.atan2(Math.sin(f), Math.cos(f)) * 100) / 100;
-    best.worth = OF[m.size].worth * (DEAR[m.what] ?? 1) * most;
+    best.worth = OF[m.size].worth * (DEAR[m.what] ?? 1) * (0.4 + 0.6 * plain(m.cast)) * most;
     return best;
   };
   /** Is it written, and can they play it? */
@@ -99,20 +104,22 @@ export function scout(R: Range, H: Hours, life: Lived, seed: number, more: { bus
   // -- what came about where and when we are about
   const late = (m: Met) => { const c = cellOf(R, m.x, m.z); return c < 0 ? 99 : Math.abs(H.hour(R.near[c]) - m.hour); },
     near = life.meets.filter((m) => (more.bodies || !m.awaits) && plays(m.what, m.cast) && late(m) < OF[m.size].late && R.off[cellOf(R, m.x, m.z)] < OF[m.size].off[1] + OF[m.size].aside && !(m.what === "hunt" && m.cast.length < 2)),
-    first = near.map((m) => ({ m, s: R.near[cellOf(R, m.x, m.z)], v: OF[m.size].worth * (DEAR[m.what] ?? 1) * (1 - 0.4 * (late(m) / OF[m.size].late)) * (0.7 + 0.6 * r()) })).sort((a, b) => b.v - a.v),
+    first = near.map((m) => ({ m, s: R.near[cellOf(R, m.x, m.z)], v: OF[m.size].worth * (DEAR[m.what] ?? 1) * (1 - 0.4 * (late(m) / OF[m.size].late)) * plain(m.cast) * (0.7 + 0.6 * r()) })).sort((a, b) => b.v - a.v),
     label = (p: { scene: string; cast: [string, number][] }) => `${p.scene} ${kindOfName(p.cast[0]?.[0] ?? "")}`;
   /** May it stand there, with those that stand already? */
-  const free = (p: { scene: string; size: Size; s: number; cast: [string, number][] }) => planned.every((q) => {
+  const free = (p: { scene: string; size: Size; s: number; cast: [string, number][] }, /** Between two that are far apart one is not so particular. */ easy = false) => planned.every((q) => {
     const d = Math.abs(q.s - p.s), k = 1 / busy;
     if (d < APART.small * k) return false;
     if (p.size === q.size && d < APART[p.size] * k) return false;
     if (p.size !== "small" && q.size !== "small" && d < 420 * k) return false;
     if (p.size !== "small" && q.size === "great" && p.s > q.s && d < APART.after) return false;
     // (not the same again so soon: neither the same thing by the same animals, nor the same thing, nor for ever the same animals)
+    if (easy) return !(label(p) === label(q) && d < 900);
     if (label(p) === label(q) && d < 2600) return false;
     // (of the great ones none is another of the last two, or of the next two)
     if (p.size === "great" && q.size === "great" && p.scene === q.scene && planned.filter((o) => o.size === "great" && (o.s - p.s) * (o.s - q.s) < 0).length < 2) return false;
     if (p.scene === q.scene && d < 950) return false;
+    if (d < 1800 && plain(p.cast) < SPECK && plain(q.cast) < SPECK) return false;
     return !(kindOfName(p.cast[0]?.[0] ?? "") === kindOfName(q.cast[0]?.[0] ?? "") && d < 330);
   });
   const tried = { small: 0, middle: 0, great: 0 }, set = { small: 0, middle: 0, great: 0 };
@@ -135,25 +142,25 @@ export function scout(R: Range, H: Hours, life: Lived, seed: number, more: { bus
   // -- and a long stretch where nothing came about: something small of those who live there. Nothing is reckoned again for it
   const by = () => planned.sort((a, b) => a.s - b.s);
   by();
-  // (the same stretch is never asked twice: `mid` only goes on)
+  // (the same stretch is asked twice at most: `mid` only goes on; the second time only the very long ones, 1.1 km and more, and less particular: a quarter of an hour at 1x)
   const LONG = 500 / busy, small = DOES.filter((D) => D.size === "small" && D.rain !== true && !D.with && (more.bodies || SCENES[D.what]));
-  for (let mid = 230 / busy; mid < end - 150; mid += 110 / busy) {
+  for (const easy of [false, true]) for (let mid = 230 / busy; mid < end - 150; mid += 110 / busy) {
     let before = 0, next = end;
     for (const p of planned) p.s <= mid ? (before = p.s) : p.s < next && (next = p.s);
-    if (next - before < LONG || mid - before < 250 / busy || next - mid < 200 / busy) continue;
+    if (next - before < (easy ? 2.2 : 1) * LONG || mid - before < 250 / busy || next - mid < 200 / busy) continue;
     const [x, z] = R.at(mid), h = H.hour(mid);
     // (whoever is within some 900 m at that hour, by the day's own book)
-    const who = life.groups.map((g) => { let k = 0; while (k < g.track.length - 1 && g.track[k + 1].hour < h) k++; const q = g.track[k]; return { g, d: Math.hypot(q.x - x, q.z - z) }; }).filter((q) => q.d < 900).sort((a, b) => a.d - b.d).slice(0, 5);
-    let left = 6;
+    const who = life.groups.map((g) => { let k = 0; while (k < g.track.length - 1 && g.track[k + 1].hour < h) k++; const q = g.track[k]; return { g, d: Math.hypot(q.x - x, q.z - z) }; }).filter((q) => q.d < (easy ? 1300 : 900)).sort((a, b) => a.d - b.d - 700 * (plain(a.g.of) - plain(b.g.of))).slice(0, easy ? 10 : 6);
+    let left = easy ? 12 : 6;
     for (const { g } of who) {
       const kind = kindOfName(g.of[0][0]), n = g.of.reduce((a, q) => a + q[1], 0), l = small.filter((D) => D.of.includes(kind) && (D.least ?? 1) <= n && plays(D.what, g.of) && !((D.what === "suckle" || D.what === "chase of the young") && g.of.every(([k]) => k === "stag"))).map((D) => [D, (seen.get(D.what) ?? 0) * (0.5 + r()) + r()] as const).sort((a, b) => a[1] - b[1]);
       let put = false;
       for (let k = 0; k < l.length && !put && left > 0; k++) {
         const [D] = l[k], m: Met = { hour: h, x: x + 20, z: z + 20, who: [g.id], what: D.what, ends: D.ends[Math.floor(r() * D.ends.length)][0], size: "small", face: 6.283 * r(), cast: g.of, at: D.at, awaits: false };
-        if (!free({ scene: m.what, size: "small", s: mid, cast: m.cast })) continue;
+        if (!free({ scene: m.what, size: "small", s: mid, cast: m.cast }, easy)) continue;
         left--;
-        const p = place(m, 8);
-        if (p && free(p)) add(p), by(), (put = true);
+        const p = place(m, easy ? 20 : 8);
+        if (p && free(p, easy)) add(p), by(), (put = true);
       }
       if (put || left <= 0) break;
     }

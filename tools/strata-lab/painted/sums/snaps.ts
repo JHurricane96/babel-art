@@ -8,7 +8,7 @@ const J = { rump: 0, chest: 2, head: 7, tail: 26, foot0: 11, foot1: 15, foot2: 1
 const at = (k) => (rest[k] ??= fromKit(rigOf(BUILDS[k]), standing(BUILDS[k])).map((j) => j.p));
 for (const name of names.length ? names : Object.keys(SCENES)) {
   const S = SCENES[name], found = {}; let now0 = name;
-  const place = { height: (x, z) => 0.6 * Math.sin(x * 0.03) + 0.5 * Math.cos(z * 0.04 + 1), deep: (x, z) => { const d = z + 285 + 2 * Math.sin(x * 0.1); return /drink|bathing|wade/.test(now0) ? Math.max(0, Math.min(1.8, (d - 6) * 0.11)) : now0 === "crossing" ? Math.max(0, Math.min(1.7, (9 - Math.abs(d - 4)) * 0.24)) : 0; }, free: () => true, road: () => 200 };
+  const place = { height: (x, z) => 0.6 * Math.sin(x * 0.03) + 0.5 * Math.cos(z * 0.04 + 1), deep: (x, z) => { const d = z + 285 + 2 * Math.sin(x * 0.1); return /drink|bathing|wade|water|fishing|swim|slide/.test(now0) ? Math.max(0, Math.min(1.8, (d - 6) * 0.11)) : now0 === "crossing" ? Math.max(0, Math.min(1.7, (9 - Math.abs(d - 4)) * 0.24)) : 0; }, free: () => true, road: () => 200 };
   for (let seed = from; seed < from + Math.max(n, S.cast.length); seed++) {
     const line = S.cast[seed % S.cast.length].map(([k, a, z]) => [k, Math.min(8, a + ((seed * 7) % (z - a + 1)))]), sc = S.make({ scene: name, size: S.size, s: 0, x: 500, z: -300, face: seed * 1.3, side: 1, cast: line, ends: seed % 2 ? "caught" : "", seed: seed * 7919, seen: [0, 0], worth: 1 }, place, 100), h = 1 / 30, was = [];
     for (let i = 1; i < (6 + S.long[1]) / h; i++) {

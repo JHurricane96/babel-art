@@ -59,7 +59,7 @@ One number (`BUSY`) turns all of it up or down. Quiet stretches stay: after a gr
 
 ## What they do
 
-*Now:* bodies we have. *New:* a body to make. All of the movements are new: today they walk, run, graze and look up.
+*Now:* bodies we have. *New:* a body to make. The movements were all new on 29 December; what plays is in `painted/wild/scenes/`.
 
 | Animal | Alone or among themselves | With others |
 | --- | --- | --- |
@@ -120,9 +120,9 @@ Side by side, not one after the other. Each part can be tried without the others
 
 | Part | Who | First to see |
 | --- | --- | --- |
-| Movements and scenes (3): one skeleton for all four-legged animals, sized to each, as the three have theirs; so what one learns all can do | concept session | films: wolves hunt caribou; musk oxen close a ring |
+| Movements and scenes (3): one skeleton for all four-legged animals, sized to each, as the three have theirs; so what one learns all can do | concept session | films: wolves hunt caribou; musk oxen close a ring. *Plays since 29 December: 41 scenes with some 200 casts, from the hunts of 16 kinds of hunter to a hare that lies flat; to look at on the page "Animals in motion" and beside the road. Not made: whatever needs a tree (a leopard on a branch, monkeys), a quarrel at the kill, swimming* |
 | The day's life and the scout (1, 2) | speed programmer | a day as a film on a map; how much one meets, by land and km |
-| The stage (4): beginnings and ends, cost, shadows, mirrors, nothing pops | second programmer ("Details") | stags that lock antlers beside the road, on the trial page. *Plays since 29 December: the day's own scenes, and where the day has none near the road, others that suit the land; `?wild=0` leaves them out (`painted/README.md`)* |
+| The stage (4): beginnings and ends, cost, shadows, mirrors, nothing pops | second programmer ("Details") | stags that lock antlers beside the road, on the trial page. *Plays since 29 December: the day's own scenes, and where the day has none near the road, others that suit the land; `?wild=0` leaves them out (`painted/README.md`). The great ones are gone through beforehand, unseen, and put where their best moment comes before us; a scene that finds no good place is left out; where small ones play the grass is short and no flowers stand* |
 | New bodies, a family at a time, hunters first | the animal maker (new) | all the cats side by side |
 | The peacock | asset artist, beside the things for the lands | train down and up |
 | Camera and the three, what is worth a stop; putting it together | lead | |

@@ -21,7 +21,9 @@ const DEG = Math.PI / 180,
 const C = {
   blue: hex("#1d3f86"), deep: hex("#17305f"), sheen: hex("#1f6f7c"), back: hex("#4f6b35"), gold: hex("#7d7a35"), bar: hex("#a89a7e"), dark: hex("#2c2a28"), rust: hex("#9a6238"), leg: hex("#7b7166"),
   white: hex("#cfccc2"), under: hex("#6f6558"), stalk: hex("#5f6d33"), bronze: hex("#7a5a2c"),
-  pupil: hex("#151d4e"), ring: hex("#2391a0"), copper: hex("#94602b"), rim: hex("#8f9440"),
+  // (its fan: a clear green that goes over into bronze; it was olive, and black in dull light)
+  leaf: hex("#769948"), moss: hex("#588549"), glint: hex("#a08b40"),
+  pupil: hex("#18246a"), ring: hex("#2aa3b2"), copper: hex("#9a622b"), rim: hex("#8d9645"),
 };
 /** How its train is held: how far up (0 lies behind, 1 a fan), how far it has gone in its shiver (0-1, or -1: still), and how it swings to the side behind (m at its end). */
 interface Train { up: number; shiver: number; swing: number; walk: number }
@@ -29,15 +31,15 @@ const LONG = 1.22, SHORT = 0.36;
 
 function train(k: Bird, T: Train) {
   const { m, seen, detail } = k,
-    N = [26, 50, 84][detail],
-    segs = [2, 3, 5][detail],
-    sides = [5, 6, 8][detail],
+    N = [22, 40, 84][detail],
+    segs = [1, 3, 5][detail],
+    sides = [6, 6, 8][detail],
     rings: [number, V3][] = [
-      [[0.55, C.ring], [1, C.rim]] as [number, V3][],
+      [[0.62, C.ring], [1, C.copper]] as [number, V3][],
       [[0.38, C.pupil], [0.6, C.ring], [1, C.rim]] as [number, V3][],
       [[0.36, C.pupil], [0.5, C.ring], [0.76, C.copper], [1, C.rim]] as [number, V3][],
     ][detail],
-    big = [1.5, 1.2, 1][detail],
+    big = [1.9, 1.42, 1][detail],
     // it goes up first, and opens as it comes up
     lift = smooth(0, 0.7, T.up),
     open = lerp(0.03, 1, smooth(0.28, 1, T.up)),
@@ -78,11 +80,18 @@ function train(k: Bird, T: Train) {
       for (let j = 1; j <= n; j++) {
         const [a, z] = [rows[j - 1], rows[j]];
         m.quad(a[0][1], a[0][0], z[0][0], z[0][1]);
-        m.quad(a[1][0], a[1][1], z[1][1], z[1][0]);
+        // (cut along the same diagonal as its front: cut along the other, the back came through it in pale patches)
+        m.quad(a[1][1], z[1][1], z[1][0], a[1][0]);
       }
     };
   // the stiff brown tail that holds it up from behind
   each([4, 7, 11][detail], (t, i) => strip(lerp(-0.62, 0.62, t), 0, 0.44 + 0.06 * Math.sin(Math.PI * t), -0.02 - 0.035 * lift, 200 + i, (s) => 0.012 + 0.03 * Math.sin(Math.PI * Math.min(1, 0.1 + s * 0.8)), (s) => tone(C.under, 0.8 + 0.1 * s), C.under, [1, 2, 3][detail]));
+  // the loose barbs of all its feathers together: a closed green ground behind the eyes, ragged at its edge. (Without it the fan was a handful of rods from 20 m on.)
+  const W = [13, 19, 29][detail];
+  each(W, (t, i) => {
+    const r = LONG * (0.9 + 0.07 * h1(i + 61) - 0.03 * (i % 2)), own = 0.9 + 0.2 * h1(i + 23), half = Math.sin((103 * DEG * open) / (W - 1)) * 1.16;
+    strip(lerp(-0.985, 0.985, t), 0.02, r, -0.006 - 0.004 * (i % 2), 300 + i, (s) => Math.max(0.012 + 0.012 * s, r * s * half) * (1 - 0.62 * smooth(0.86, 1, s)), (s) => tone(mix(mix(C.glint, C.moss, smooth(0.1, 0.42, s)), C.leaf, smooth(0.4, 0.9, s)), own * (0.92 + 0.12 * s)), C.under, [3, 4, 5][detail]);
+  });
   for (let i = 0; i < N; i++) {
     const g = (i + 0.5) / N,
       r = lerp(SHORT ** 2.6, LONG ** 2.6, 1 - g) ** (1 / 2.6),
@@ -91,7 +100,7 @@ function train(k: Bird, T: Train) {
       off = 0.055 * (1 - r / LONG) + 0.0007 * (i % 7),
       own = 0.86 + 0.28 * h1(i + 7),
       size = (0.034 + 0.021 * (r / LONG)) * big;
-    strip(q, 0.02, long - size * 0.5, off, i, (t) => (0.009 + 0.036 * smooth(0.05, 0.75, t) - 0.012 * smooth(0.8, 1, t)) * big ** 1.3 * (0.7 + 0.45 * (r / LONG)), (t) => tone(mix(mix(C.gold, C.stalk, smooth(0, 0.4, t)), C.bronze, 0.55 * smooth(0.5, 1, t)), own), C.under, segs);
+    strip(q, 0.02, long - size * 0.5, off, i, (t) => (0.009 + [0.022, 0.03, 0.036][detail] * smooth(0.05, 0.75, t) - 0.012 * smooth(0.8, 1, t)) * [1.2, 1.2, 1][detail] * (0.7 + 0.45 * (r / LONG)), (t) => tone(mix(mix(C.gold, C.leaf, smooth(0, 0.4, t)), C.glint, 0.7 * smooth(0.45, 1, t)), own), C.under, segs);
     const o = along(q, long, off + 0.004, i),
       // (each turned a little its own way, as they catch the light one by one)
       e0 = norm(cross(o.d, o.up)),

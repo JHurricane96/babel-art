@@ -1,5 +1,5 @@
 // @ts-nocheck (runs in Node, whose types this project does not have)
-// The scenes a day's plan asks for (wild/plan.ts), each played where it is planned, on that day's land: is there such a scene, are there bodies for its cast, does the place suit it, and does it run through? No trees here (they are the page's). `npx tsx sums/planned.ts DAY.bin [--most=30: so many of them are played] [--only=NAME] [--list] [--all: also what the page would not play yet]`
+// The scenes a day's plan asks for (wild/plan.ts), each played where it is planned, on that day's land: is there such a scene, are there bodies for its cast, does the place suit it, and does it run through? No trees here (they are the page's). `npx tsx sums/planned.ts DAY.bin [--most=30: so many of them are played] [--only=NAME] [--list] [--all: also what the page would not play yet] [--wet: of the scenes in water, how many stand in it, every 4 s from its beginning; the camera is there at `best`]`
 import { openDay } from "./opened";
 import { wild } from "../wild/plan";
 import { SCENES } from "../wild/scenes";
@@ -11,6 +11,14 @@ const D = openDay(file), w = wild(D.land, D.road, D.long, { bodies: args.include
 const pts = []; for (let s = 0; s < D.road.at.at(-1); s += 25) pts.push(w.range.at(s));
 const deep = (x, z) => { const y = ground(x, z); return G.level > y ? G.level - y : 0; }, place = { height: (x, z) => { const y = ground(x, z); return G.level > y ? G.level : y; }, deep, free: () => true, road: (x, z) => { let d = 1e9; for (const [a, b] of pts) d = Math.min(d, Math.hypot(a - x, b - z)); return d; } }; let n = 0, bad = 0;
 const CLIPPED = /peacock|peahen|flamingo|heron|egret|vulture|eagle|crane/;
+if (args.includes("--wet")) {
+  for (const p of P) {
+    const S = SCENES[p.scene]; if (!["bathing", "wade and feed", "swim", "wallow", "strike"].includes(p.scene) || (only && p.scene !== only) || !S || p.cast.some((c) => !BUILDS[c[0]] && !CLIPPED.test(c[0])) || !S.needs(p, place)) continue;
+    const sc = S.make(p, place, 0), row = []; for (let i = 1; i < 32 * 15; i++) { const now = i / 15; if (i === 30) sc.begin(now); sc.live(now); if (i >= 30 && (i - 30) % 60 === 0) row.push(sc.animals.filter((a) => { const m = a.at(now); return place.deep(m.x, m.z) > 0.12; }).length); }
+    console.log(`${(p.s / 1000).toFixed(2)} km ${p.scene}: ${p.cast.map((c) => `${c[1]} ${c[0]}`).join(" + ")}: in water ${row.join(" ")} of ${sc.animals.length}; best at ${S.best} s`);
+  }
+  process.exit(0);
+}
 for (const p of P) {
   const label = `${p.scene}: ${p.cast.map((c) => c[0]).join("+")}`; if (only && p.scene !== only) continue; const S = SCENES[p.scene]; if (!S) { add(label, "no such scene"); continue; } const without = p.cast.filter((c) => !BUILDS[c[0]] && !CLIPPED.test(c[0])); if (without.length) { add(label, `no body for ${without.map((c) => c[0]).join()}`); continue; }
   const fit = S.needs(p, place); if (!fit) { add(label, "the place does not suit it"); continue; } add(label, fit > 0.6 ? "fits" : "fits badly"); if (n++ >= most || args.includes("--list")) continue;

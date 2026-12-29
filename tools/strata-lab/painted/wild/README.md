@@ -24,6 +24,7 @@ The plan and who does what: [`docs/strata-animals.md`](../../../../docs/strata-a
 | `npx tsx sums/kinds.ts` | Can every animal there is be hung on the skeleton, as fine as it is drawn near, in the middle and far off? After every change of the makers (beast-kit.ts). |
 | `npx tsx sums/four.ts [KIND ...]` | Steered at random and through all acts: do feet stand, does nothing jump. |
 | `npx tsx sums/planned.ts DAY.bin [--most=150 --only=NAME]` | The scenes a real day plans, each played where it is planned, on that day's land (`worlds.mjs` makes the file, with `LANDS=new`): which are missing, which do not fit, who ends up on a wall. |
+| `npx tsx sums/snaps.ts [NAME...] [--n=4]` | Does anybody snap from one pose into another? How much rump, chest, head, tail and feet change their speed within a thirtieth of a second, through every scene. |
 | `npx tsx sums/scenes.ts NAME [--n=6 --from=1 --ends=caught --say]` | A scene played through day after day: how it goes and ends, bodies in each other, who leaves the room, what it costs. |
 | `node motion/view.mjs OUT --of=../wild/view.ts --js=FILE.js --part=...` | Strips and films of the plain stage, in this container. |
 
