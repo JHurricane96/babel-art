@@ -90,10 +90,11 @@ const WHITE: Build = sized(
 
 // ---- The wolf, 0.8 m at the shoulder: long legged and narrow, dark over the back, pale below and on its legs and cheeks.
 const WF = { coat: hex("#66696f"), dark: hex("#35383e"), pale: hex("#93959a"), nose: hex("#222223"), warm: hex("#716b65") };
-export const WOLF: Build = {
+/** `edge`: from where to where round it the dark of its back comes in (0 level, 1 on top). */
+export const wolf = (WF: Record<"coat" | "dark" | "pale" | "nose" | "warm", V3>, edge: [number, number] = [0.12, 0.66], low: [number, number] = [-0.25, -0.65]): Build => ({
   coat: WF.coat,
   under: WF.pale,
-  pale: [-0.25, -0.65],
+  pale: low,
   round: [[60, 14, -22, -65], [68, 38, 10, -14, -40, -74], [80, 56, 34, 12, -8, -28, -52, -80]],
   trunk: [
     [-0.53, 0.65, 0.03, 0.05, 0.06],
@@ -106,7 +107,7 @@ export const WOLF: Build = {
     [0.46, 0.64, 0.03, 0.05, 0.06],
   ],
   shag: () => 0.007,
-  mark: (x, up, own) => mix(own, WF.dark, 0.85 * smooth(0.12, 0.66, up + 0.12 * Math.sin(x * 19) + 0.25 * smooth(0, 0.3, x))),
+  mark: (x, up, own) => mix(own, WF.dark, 0.85 * smooth(edge[0], edge[1], up + 0.12 * Math.sin(x * 19) + 0.25 * smooth(0, 0.3, x))),
   nape: (s, up, own) => mix(own, WF.dark, 0.75 * smooth(0.2, 0.7, up) * smooth(1.1, 0.5, s)),
   face: (s, up, own) => mix(own, WF.pale, 0.75 * smooth(0, -0.4, up) * smooth(-0.02, 0.05, s) * smooth(0.24, 0.2, s)),
   hind: { at: [-0.37, 0.63], z: 0.082, len: [0.21, 0.225, 0.2, 0.07], r: [[0.075, 0.13], [0.052, 0.078], [0.026, 0.037], [0.0205, 0.025], [0.025, 0.028], [0.033, 0.047]], low: WF.pale, hoof: mix(WF.pale, WF.dark, 0.25), lean: 1.1 },
@@ -151,7 +152,8 @@ export const WOLF: Build = {
       k.lock(add(at(s), [0, 0, 1], 0.03 * (h1(i) - 0.5)), add(d, [h1(i + 2) - 0.5, 0, h1(i + 7) - 0.5], 0.7), 0.1 + 0.03 * k.R(), [0.03, 0.022, 0.016][k.detail], tone(col(s), 0.85 + 0.35 * k.R()), long * 0.4 * s + 0.03);
     });
   },
-};
+});
+export const WOLF: Build = wolf(WF);
 
 // ---- The elephant, 3.1 m at the shoulder: a wall of grey with a dip in its back, great ears, a trunk that hangs, feeds and curls, tusks.
 const EL = { coat: hex("#696665"), dark: hex("#4f4b4b"), dust: hex("#81766b"), tusk: hex("#cfc4ad"), nail: hex("#8d8378") };

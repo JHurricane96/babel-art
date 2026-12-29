@@ -38,6 +38,8 @@ interface Coat {
   ear: V3;
   tip: V3;
   nose?: V3;
+  /** How low round its body the pale of its belly begins and is whole (-1 right under). */
+  low?: [number, number];
   /** Its markings, laid on the skin as dabs of paint; `S` its height, `b` the body they are for. */
   marks?: (b: Build, S: number) => Build["dabs"];
   /** Rings round the tail: how far apart (shares of its height), and how dark. */
@@ -50,7 +52,7 @@ interface Coat {
 const MARKED: Build["round"] = [[60, 14, -28, -70], [72, 42, 12, -16, -44, -76], [82, 63, 44, 26, 8, -10, -28, -47, -66, -83]],
   ROUND: Build["round"] = [[60, 14, -28, -70], [72, 42, 12, -16, -44, -76], [80, 56, 34, 12, -10, -32, -56, -80]];
 
-function cat(s: Shape, c: Coat): Build {
+export function cat(s: Shape, c: Coat): Build {
   const S = s.tall,
     L = s.long * S,
     u = (v: number) => v * S,
@@ -109,7 +111,7 @@ function cat(s: Shape, c: Coat): Build {
     maned: !!c.ruff,
     coat: c.coat,
     under: c.under,
-    pale: [-0.3, -0.8],
+    pale: c.low ?? [-0.3, -0.8],
     fine: [1, 2, c.marks ? 4 : 3],
     round: c.marks ? MARKED : ROUND,
     trunk,
@@ -341,7 +343,7 @@ const T = {
     // under its chest, and at its elbows
     each([4, 10, 22][k.detail], (t, i) => k.lock(k.on(u(lerp(0.2, 0.62, t)), -0.88, i % 2 ? 1 : -1, -0.01), [-0.35, -1, (i % 2 ? 1 : -1) * 0.15], u(0.14 + 0.05 * k.R()), u([0.07, 0.048, 0.034][k.detail]), tone(T.maneDark, 0.9 + 0.4 * k.R()), u(0.08)));
   };
-const KINDS: Record<string, [Shape, Coat]> = {
+export const KINDS: Record<string, [Shape, Coat]> = {
   // a fifth heavier than she is, high and deep in front
   lion: [{ ...LIONESS, tall: 1.18, deep: 0.45, wide: 1.1, bone: 1.1, paw: 1.08, neck: [0.32, 1.24], head: [1.18, 0.98], carry: { walk: [6, -14], look: [34, -12] } }, { ...LIONCOAT, ruff, more: mane }],
   lioness: [LIONESS, LIONCOAT],
