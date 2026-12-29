@@ -1,6 +1,6 @@
 // A question for walk.mjs ask (put by run.mjs, which sets O): is what is played beside the way (wild/stage.ts) caught? Walked as it is walked, everything on, from a little before each place; and of every scene whose place lies on the stretch: did it begin, was its best moment in the picture, how large, and how much of
 // the rest of it.
-// at: [[km, pace, seconds], ...]: from there, so long (`road`: km of the road, as the day's file has them, not of the day's walk). `scene`: a name, put by hand 170 m on from each place, if the day has none there (the stage does it by itself without `&scenes=`).
+// at: [[km, pace, seconds], ...]: from there, so long; or before: { names, metres, pace, secs }: so far before each great one of these names (`road`: km of the road, as the day's file has them, not of the day's walk). `scene`: a name, put by hand 170 m on from each place, if the day has none there (the stage does it by itself without `&scenes=`).
 // Told of each: at which second of the page's clock and where it began, how far off it was at its best, how far to the side of the picture's middle (1: at its edge), how high the largest of those who take part stands in it (% of its height), how many of them are in it (within its edges, and no land before them), and for which part of its length
 // the middle of it was in the picture. BAD: not in the picture at its best, or smaller than `least` (4%), or hidden: less than `much` (0.15%) of the picture is they, then or three seconds later. NOT: it lay there and never began (at 30x none does). POP: one of them came or went in view, nearer than 250 m.
 // why: 1 has the stage tell of each place it looked for how it went (`Stage.why`).
@@ -13,6 +13,8 @@ const g = P.parts.grids, v3 = cam.position.clone();
 // where in the picture a place is, and whether the land lets one see it
 const seen = (x, y, z) => { const p = v3.clone().set(x - P.origin().x, y, P.origin().z - z), d = p.distanceTo(cam.position), q = p.clone().project(cam), me = P.where(); if (q.z > 1) return { in: false, u: 9, d }; let clear = true; for (let k = 1; k < 16 && clear; k++) if (g.height(me.x + ((x - me.x) * k) / 16, me.z + ((z - me.z) * k) / 16) > cam.position.y + ((y - cam.position.y) * k) / 16) clear = false; return { in: Math.abs(q.x) < 1 && Math.abs(q.y) < 1 && clear, u: q.x, d }; };
 const tall = (a, m) => (1.35 * a.size) / (2 * Math.tan((cam.fov * Math.PI) / 360) * Math.max(1, m)) * 100;
+// (so far before each great one of these names, as the day has them)
+if (o.before) { o.road = 1; const { names, metres = 270, pace = 6, secs = 45, most = 7 } = o.before; o.at = [...st.planned].filter((p) => names.includes(p.scene)).map((p) => st.asDay?.get(p)?.s ?? st.first?.get(p)?.p.s ?? p.s).sort((a, b) => a - b).slice(0, most).map((s) => [Math.max(20, s - metres) / 1000, pace, secs]); }
 for (const [from, pace = 1, secs = 90] of o.at) {
   let km = o.road ? (await P.dayAt(from * 1000)) / 1000 : from, there = false; P.walk(false, pace);
   // (metres of the road and of the day's walk are not the same: once there, one sees by how much)
