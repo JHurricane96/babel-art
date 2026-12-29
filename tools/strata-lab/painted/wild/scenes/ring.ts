@@ -66,7 +66,7 @@ class Ring extends Scene0 {
   }
 }
 export const ring: Scene = {
-  name: "ring", size: "great", cast: [[["muskox", 7, 11], ["muskox-calf", 1, 3], ["wolf", 4, 6]]], room: ROOM, long: [42, 60], best: 14,
-  needs: (p, g) => { let bad = 0; const h0 = g.height(p.x, p.z); for (let i = 0; i < 20; i++) { const a = i * 2.4, r = 0.55 * ROOM * Math.sqrt((i + 0.5) / 20), x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r; if (g.deep(x, z) > 0.1 || !g.free(x, z, 2.5) || Math.abs(g.height(x, z) - h0) > 0.2 * r + 1) bad++; } const u = 1 - bad / 20; return u < 0.85 ? 0 : (u - 0.85) / 0.15; },
+  name: "ring", size: "great", cast: [[["muskox", 7, 11], ["muskox-calf", 1, 3], ["wolf", 4, 6]]], room: ROOM, near: 24, long: [42, 60], best: 14,
+  needs: (p, g) => { let bad = 0; const h0 = g.height(p.x, p.z); for (let i = 0; i < 20; i++) { const a = i * 2.4, r = 0.55 * ROOM * Math.sqrt((i + 0.5) / 20), x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r; if (g.deep(x, z) > 0.2 || !g.free(x, z, 1.2) || Math.abs(g.height(x, z) - h0) > 0.28 * r + 1.6) bad++; } const u = 1 - bad / 20; return u < 0.6 ? 0 : Math.min(1, (u - 0.45) / 0.4); },
   make: (p, g, now) => { const s = new Ring(p, g); s.live(now); return s; },
 };
