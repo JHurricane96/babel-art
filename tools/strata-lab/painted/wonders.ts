@@ -10,14 +10,16 @@ import type { Params } from "../concept/models/types";
 import { springFoot, springSteam } from "../concept/models/painted-fire";
 import { stairFoot } from "../concept/models/painted-rice";
 import { towerFoot } from "../concept/models/painted-salt";
+import { cityFoot } from "../concept/models/painted-lostcity";
+import { fallFoot } from "../concept/models/painted-maple";
 import { highFoot } from "../concept/models/painted-high";
 import { bridgeFoot, bridgePlan, pileFoot } from "../concept/models/painted-stonelands";
 
 /** One piece of it: metres from its middle, `u` along the way it faces, `v` to the right of that; `turn`: radians from there. Each stands on the ground where it is; what finds none that is even enough (`up`, m under its `r`) or dry is left out, but the first, without which there is nothing. */
-export interface Piece { model: string; seed: number; params?: Params; u: number; v: number; turn?: number; r: number; up?: number; size?: number; sink?: number; /** It may stand in water. */ wet?: boolean; /** In how much detail near by (2 for the first, 1 for the others). */ fine?: number; /** It stands by its middle and not by the lowest of its ground. */ mid?: boolean }
+export interface Piece { model: string; seed: number; params?: Params; u: number; v: number; turn?: number; r: number; up?: number; size?: number; sink?: number; /** It may stand in water. */ wet?: boolean; /** Its foot is at the water's level, as that is so many metres on along its front; `deep`: and it is only there where the water is so deep (from, to). */ level?: number; deep?: [number, number]; /** In how much detail near by (2 for the first, 1 for the others). */ fine?: number; /** It stands by its middle and not by the lowest of its ground. */ mid?: boolean }
 /** One of them, made: how far all of it reaches (m), how high it is, its pieces; what smokes or steams (metres of its first piece, up from its ground); who is about and what they keep, as in sites.ts. */
 export interface Made {
-  r: number; tall: number; pieces: Piece[]; /** It has an opening so wide (m) along its front, large enough for the way itself to go through. */ through?: number; smoke?: [number, number, number][];
+  r: number; tall: number; pieces: Piece[]; /** Its front edge, on which it stands at the water (m from its middle). */ front?: number; /** It has an opening so wide (m) along its front, large enough for the way itself to go through. */ through?: number; smoke?: [number, number, number][];
   folk?: { kind: string; u: number; v: number; turn: number }[]; flocks?: { group: [string, number, number][]; u: number; v: number; room: number }[];
 }
 export interface Wonder {
@@ -75,6 +77,16 @@ export const WONDERS: Record<string, Wonder[]> = {
     const seed = any(R, 1), foot = pileFoot(seed), r = foot.r;
     return { r, tall: foot.h, pieces: [{ model: "boulderpile", seed, u: 0, v: 0, r }, ...round(R, 100, some(R, 3, 2, 5), r + 6, r + 42, (k) => ({ model: "boulder-granite", seed: any(R, k), r: 2.4, up: 1.6, turn: 6.283 * R(k + 1), size: 0.8 + 1.1 * R(k + 2) }))] };
   } }],
+  // (a stream that comes down steps into the lake: its foot at the water's edge. A house of beavers in the shallows near by, and what they have gnawed)
+  "Red maple lakes": [{ name: "fallsteps", up: 9, off: [6, 90], lie: "shore", glade: true, make(R) {
+    const seed = any(R, 1), foot = fallFoot(seed), r = foot.r;
+    return { r, tall: foot.h, front: foot.front, pieces: [{ model: "fallsteps", seed, u: 0, v: 0, r, wet: true, level: foot.front + 7 }, { model: "beaverlodge", seed: any(R, 2), u: foot.front + 14 + 14 * R(3), v: (R(4) < 0.5 ? -1 : 1) * (15 + 16 * R(5)), r: 6, up: 9, wet: true, level: 0, deep: [0.25, 2.6], turn: 6.283 * R(6) },
+      ...round(R, 100, some(R, 7, 3, 6), r + 3, r + 24, (k) => ({ model: "gnawedtree", seed: any(R, k), r: 2, up: 1.4, turn: 6.283 * R(k + 1) }))] };
+  } }],
+  "Jungle towers": [{ name: "lostcity", up: 7, off: [10, 80], lie: "level", glade: true, make(R) {
+    const seed = any(R, 1), foot = cityFoot(seed), r = foot.r;
+    return { r, tall: foot.h, pieces: [{ model: "lostcity", seed, u: 0, v: 0, r, fine: 1, mid: true }] };
+  } }],
 };
 const of = (seed: number) => (k: number) => hash2(seed, k, 887);
 export const wonderOf = (name: string) => Object.values(WONDERS).flat().find((w) => w.name === name);
@@ -112,19 +124,36 @@ function place(R: { way: [number, number][]; at: number[] }, w: Wonder, from: nu
     if (!best || worth > best.worth) best = { s: Math.round(s * 4) / 4, as: `mark:wonder:${w.name}:${seed}:${face.toFixed(3)}:${x.toFixed(2)}:${z.toFixed(2)}`, x, z, r, worth, name: w.name };
   }
   if (best) return best;
+  // (what stands at the water: from each piece of dry land near the road the nearest water that is wide, and there its very edge; its front to the water, its back in ground that rises, and not turned away from us)
+  if (w.lie === "shore") { for (let s = from; s < to; s += Math.max(18, (to - from) / 90)) {
+    const [px, pz] = pointAt(R.way, R.at, s), [bx, bz] = pointAt(R.way, R.at, Math.max(0, s - 70));
+    for (let a = 0; a < 16; a++) {
+      const fx = Math.cos(a * 0.3927), fz = Math.sin(a * 0.3927);
+      for (const start of [-w.off[1], -0.5 * w.off[1], 0]) {
+        // (along a line that crosses the road's neighbourhood: from dry to wet)
+        const side = [-fz, fx], j = Math.round(s) * 7 + a + start, across = (rnd(j) - 0.5) * 2 * w.off[1], ox = px + side[0] * across + fx * start, oz = pz + side[1] * across + fz * start; if (wet(ox, oz)) continue;
+        let q = 0; while (q < 70 && !wet(ox + fx * q, oz + fz * q)) q += 2; if (q >= 70) continue; while (q > 0 && wet(ox + fx * (q - 0.5), oz + fz * (q - 0.5))) q -= 0.5;
+        const ex = ox + fx * q, ez = oz + fz * q; if (![8, 16, 26].every((m2) => wet(ex + fx * m2, ez + fz * m2))) continue;
+        const x = ex - fx * (m.front ?? r), z = ez - fz * (m.front ?? r); if (!free(s, x, z, r)) continue; ground(ex + fx * 8, ez + fz * 8); const level = G.level, g = lies(x, z, r * 0.7); if (g.hi - g.lo > w.up) continue;
+        const rise = ground(x - fx * r, z - fz * r) - level, D = Math.hypot(x - bx, z - bz), toUs = ((bx - x) * fx + (bz - z) * fz) / D, ey = ground(bx, bz) + 3.2; if (rise < -0.5 || toUs < -0.1) continue;
+        let clear = true; for (let k = 0.12; k < 0.9 && clear; k += 0.1) if (ground(bx + (x - bx) * k, bz + (z - bz) * k) > ey + (level + 0.7 * tall - ey) * k) clear = false; if (!clear) continue;
+        const worth = (0.5 + smooth(-0.5, 0.5 * tall, rise)) * (0.4 + Math.max(0, toUs)) * Math.min(1.3, (3 * tall) / D) * (0.9 + 0.2 * rnd(j + 5555));
+        if (!best || worth > best.worth) best = { s: Math.round(s * 4) / 4, as: `mark:wonder:${w.name}:${seed}:${Math.atan2(fx, fz).toFixed(3)}:${x.toFixed(2)}:${z.toFixed(2)}`, x, z, r, worth, name: w.name };
+      }
+    }
+  } return best; }
   for (let s = from; s < to; s += Math.max(24, (to - from) / 60)) {
     const [px, pz] = pointAt(R.way, R.at, s), [ax, az] = pointAt(R.way, R.at, s - 12), [bx, bz] = pointAt(R.way, R.at, s + 12), l = Math.hypot(bx - ax, bz - az) || 1, dx = (bx - ax) / l, dz = (bz - az) / l;
     for (const side of [1, -1]) for (let k = 0; k < 5; k++) {
       const j = Math.round(s) * 11 + k * 2 + (side > 0 ? 1 : 0), off = r + w.off[0] + (w.off[1] - w.off[0]) * ((k + rnd(j)) / 5) ** 1.3, x = px + dz * side * off, z = pz - dx * side * off;
       if (!free(s, x, z, r)) continue;
-      const g = lies(x, z, r * 0.8); if (!g.dry && w.lie !== "shore" && !(w.wet && G.level - g.lo < 0.6)) continue; if (g.hi - g.lo > w.up) continue;
+      const g = lies(x, z, r * 0.8); if (!g.dry && !(w.wet && G.level - g.lo < 0.6)) continue; if (g.hi - g.lo > w.up) continue;
       // (its front: toward where one comes from, so that one walks into it; or the way the ground falls, for what lies on a slope)
       const back = pointAt(R.way, R.at, Math.max(0, s - 1.1 * off)), face = w.faces === "along" ? Math.atan2(dx, dz) : Math.atan2(back[0] - x, back[1] - z), fx = Math.sin(face), fz = Math.cos(face), h = ground(x, z);
       let suits = 1;
       if (w.lie === "level") suits = (1.3 - (g.hi - g.lo) / w.up) * (/* (best with its foot in the shallow water that doubles it) */ w.wet && !g.dry ? 1.7 : 1);
       else if (w.lie === "slope") { const rise = (ground(x - fx * r, z - fz * r) - ground(x + fx * r, z + fz * r)) / (2 * r); if (rise < 0.03) continue; suits = smooth(0.03, 0.16, rise) + 0.15; }
       else if (w.lie === "crest") { let mean = 0; for (let a = 0; a < 8; a++) mean += ground(x + 90 * Math.cos(a * 0.785), z + 90 * Math.sin(a * 0.785)) / 8; suits = 0.06 + smooth(-3, 24, h - mean); }
-      else { let n = 0; for (let a = 0; a < 16; a++) if (wet(x + (r + 9) * Math.cos(a * 0.3927), z + (r + 9) * Math.sin(a * 0.3927))) n++; if (n < 3 || n > 12) continue; suits = 0.4 + 0.6 * smooth(3, 7, n); }
       // how long it is before us as we come, and how large
       let seen = 0; const top = h + 0.62 * tall;
       for (let b = 30; b <= 420; b += 30) {
