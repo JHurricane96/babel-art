@@ -13,6 +13,8 @@ const FASTEST = 9,
   AHEAD = 330,
   /** A scene is seen best from so many times as far before it as it lies to the side: some 30 degrees off the way, where the three and it are in one picture. */
   BACK = 1.7,
+  /** From so near on they move (m). */
+  WAKE = 210,
   /** So many places are tried in a picture. */
   TRIES = 4;
 /** We, as the herds know us (herds.ts, `Walker`). `of`: which metre of the way a metre of the day's road is; `mark`: the other way round. */
@@ -42,6 +44,8 @@ export interface Show {
   stood: number;
   /** We are past, and it never was the time for it. */
   missed?: boolean;
+  /** They live and move: only from near enough to be seen at it (`WAKE`), or once it has begun. Till then they stand as they are, some three points high. */
+  awake?: boolean;
   /** The herds have let them go. */
   over?: boolean;
 }
@@ -116,6 +120,7 @@ export class Stage {
       this.on.push(o), this.house.bring(o, Math.hypot(p.x - w.x, p.z - w.z) > 40);
       break; // (one a step)
     }
+    for (const o of this.on) if (!o.awake) o.awake = o.begun !== undefined || Math.hypot(o.p.x - w.x, o.p.z - w.z) < WAKE + o.scene.room;
     // -- whether it is time
     for (const o of this.on) if (o.begun === undefined && !o.over && !quick && w.now - o.since > 1.2) {
       const { s, off, on } = this.view(o.p, w), far = Math.hypot(o.p.x - w.x, o.p.z - w.z), aside = Math.abs(turned(Math.atan2(o.p.x - w.x, o.p.z - w.z) - w.yaw)), best = o.scene.best;
@@ -208,5 +213,5 @@ export const drawn = (s: Scene, kind: string) => (s.clips ? kind : `${kind}+`);
 /** Those of one kind out of a scene, as the herds have them. */
 export function part(o: Show, kind: string): { animals: Actor[]; home: { x: number; z: number }; live(now: number): void } {
   const animals = o.play.animals.filter((a) => a.kind === kind), home = { x: o.p.x, z: o.p.z };
-  return { animals, home, live(now) { o.play.live(now); if (animals.length) (home.x = animals.reduce((m, a) => m + a.end.x, 0) / animals.length), (home.z = animals.reduce((m, a) => m + a.end.z, 0) / animals.length); } };
+  return { animals, home, live(now) { if (o.awake) o.play.live(now); if (animals.length) (home.x = animals.reduce((m, a) => m + a.end.x, 0) / animals.length), (home.z = animals.reduce((m, a) => m + a.end.z, 0) / animals.length); } };
 }
