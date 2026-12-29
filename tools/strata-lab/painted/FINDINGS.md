@@ -4,6 +4,13 @@ Open faults, worst first; the day is 20261223 unless said. Pictures are in [`fin
 
 ## Open
 
+### 5e75b99 as a phone: the poses worked out once a picture (2026-12-29, 01:20 to 01:50 UTC)
+29 December, `--lite`, 452x510. **No difference seen between the two ways, and nothing wrong that is new.**
+
+- **The same moment both ways** (`twoways.js`, laptop): 60 moments, among them right after jumps, herds, flamingos in water, storms; no point of the picture differs by more than 24 of 255 in the first 36, nor by more than 8 in the other 24, beyond what a way differs from itself. A planted fault (poses a third of a second old) is seen in 18 of those 24, most with people close by (34.3 km: 50 of 10,000 points), but in only one of the five in a storm: there and in the first 36, run before the fault was planted, the zeros say less. The programmer's own `poses.js` on this day, in software: 36 moments, at most 4 points of the scene differ, by at most 14.4 of 255, the flow by none; its fault is found in all 36.
+- **Walks** at ten places, 1x, 6x and 30x: 30 whole pictures and 12 strips looked at, people passing close at 10.41, 34.37 and 38.50 km among them: no pops, no torn or misplaced bodies, shadows and reflections with their owners.
+- **Not looked at:** a real phone, whose card may read the picture of the poses otherwise than this laptop's; people close by in a storm; other days; caravans; a long walk without a jump.
+
 ### The integration page b951f20 (same page code as 776e841): phone, 1x, 30x, caves, four days (2026-12-29, 00:00 to 01:20 UTC)
 28 and 29 December, 1 and 3 January; main is c428967. Worst first. Nothing found that main does not have as well, where main was run.
 
