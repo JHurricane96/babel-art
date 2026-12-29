@@ -158,7 +158,7 @@ function drowned(Y: Yard, c: V3, H: number, id: number) {
 }
 /** The measures of a pond that beavers have made: a long wall of sticks along the shore (+x), bowed out, and behind it the water, held a man's height and more above the lake; round its back a low bank that goes over into the ground. */
 export function pondPlan(seed: number, P: Params = {}) {
-  const R = rng(Math.floor(seed) * 6007 + 29), a = num(P.wide, r_(R, 12, 19)), b = num(P.deep, r_(R, 8.5, 13)), h = num(P.h, r_(R, 1.7, 2.7)), half = r_(R, 1.14, 1.36), ph = R() * 40, w = [R() * TAU, R() * TAU, R() * TAU], bank = r_(R, 5.5, 8.5), house = { a: Math.PI + r_(R, -1.1, 1.1), d: r_(R, 0.12, 0.42), r: r_(R, 3.2, 5) };
+  const R = rng(Math.floor(seed) * 6007 + 29), a = num(P.wide, r_(R, 12, 19)), b = num(P.deep, r_(R, 8.5, 13)), h = num(P.h, r_(R, 1.4, 2.1)), half = r_(R, 1.14, 1.36), ph = R() * 40, w = [R() * TAU, R() * TAU, R() * TAU], bank = r_(R, 10, 14), house = { a: Math.PI + r_(R, -1.1, 1.1), d: r_(R, 0.12, 0.42), r: r_(R, 3.2, 5) };
   /** How far out the water reaches on that side (0: straight to the lake). */
   const lean = r_(R, -0.22, 0.22), snake = r_(R, 0.5, 1.3), round = (t: number) => (1 / Math.hypot(Math.cos(t) / b, Math.sin(t) / a)) * (1 + 0.1 * Math.sin(2 * t + w[0]) + 0.08 * Math.sin(3 * t + w[1]) + 0.035 * Math.sin(7 * t + w[2])),
     // (the wall goes over from bank to bank in a long crooked line, as they had to build it; it is no rim)
@@ -166,7 +166,7 @@ export function pondPlan(seed: number, P: Params = {}) {
   const crest = (t: number) => h * (1 + 0.05 * Math.sin(t * 11 + ph) + 0.035 * Math.sin(t * 29 + ph * 2)) * (1 - 0.12 * smooth(half * 0.7, half * 1.1, Math.abs(t)));
   return { a, b, h, half, ph, bank, house, shore, crest, level: h * 0.86, R };
 }
-export const pondFoot = (seed: number, P: Params = {}) => { const S = pondPlan(seed, P); return { r: Math.max(S.a, S.b) + 0.45 * S.bank, h: S.h + 6, front: S.shore(0) + 1.3 * S.h }; };
+export const pondFoot = (seed: number, P: Params = {}) => { const S = pondPlan(seed, P); return { r: Math.max(S.a, S.b) + 0.4 * S.bank, h: S.h + 6, front: S.shore(0) + 1.3 * S.h }; };
 const beaverpond: Model = (seed, P) => {
   const Y = yard(seed, P), D = Y.detail, S = pondPlan(seed, P), { h, half, ph, level, shore, crest, R } = S, W = yard(seed, P), pol = (t: number, r: number, y: number): V3 => [Math.cos(t) * r, y, Math.sin(t) * r];
   // ---- the wall: mud within, and over it sticks and small trunks, most of them leaning on its lower side with their thick ends down
@@ -180,10 +180,10 @@ const beaverpond: Model = (seed, P) => {
   // ---- the bank round its back: hummocks of dry grass and fallen leaves, moss by the water, down into the ground
   const E = yard(seed, P), around = (t: number) => half - 0.2 + t * (TAU - 2 * half + 0.4), gold = [hex("#a8742a"), hex("#c98f35")], red = hex("#a8462a");
   /** The bank at a place: `u` along it, `v` from the water (0) to where it is lost in the ground (1). */
-  const lies = (u: number, v: number): V3 => { const t = around(u), end = smooth(0, 0.16, u) * smooth(1, 0.84, u), far = S.bank * (0.75 + 0.3 * Math.sin(u * 13 + ph) + 0.55 * (1 - end)) * lerp(0.2, 1, smooth(0, 0.1, u) * smooth(1, 0.9, u)), hum = (0.35 + 0.55 * (0.5 + 0.5 * Math.sin(u * 17 + ph * 2)) + 0.3 * drift([u * 26, v * 3, 1], ph)) * end + 0.2 * (1 - end);
-    return pol(t, shore(t) + (v < 0 ? v * 5 : v * far), v <= 0 ? level + v * 4 : level + (0.1 + hum * smooth(0, 0.3, v)) - (level + hum + 0.7) * smooth(lerp(0.02, 0.26, end), 1.15, v) ** lerp(0.85, 1.2, end) + 0.4 * drift([u * 44, v * 5, 3], ph) * smooth(0, 0.3, v)); };
+  const lies = (u: number, v: number): V3 => { const t = around(u), end = smooth(0, 0.16, u) * smooth(1, 0.84, u), far = S.bank * (0.75 + 0.3 * Math.sin(u * 13 + ph) + 0.55 * (1 - end)) * lerp(0.2, 1, smooth(0, 0.1, u) * smooth(1, 0.9, u)), hum = (0.12 + 0.4 * (0.5 + 0.5 * Math.sin(u * 17 + ph * 2)) + 0.3 * drift([u * 26, v * 3, 1], ph)) * end + 0.15 * (1 - end);
+    return pol(t, shore(t) + (v < 0 ? v * 5 : v * far), v <= 0 ? level + v * 4 : level + (0.1 + hum * smooth(0, 0.3, v)) - (level + hum + 0.7) * smooth(lerp(-0.15, 0.04, end), lerp(1.15, 1.02, end), v) ** lerp(0.85, 0.72, end) + 0.35 * drift([u * 44, v * 6, 3], ph) * smooth(0, 0.3, v)); };
   sheet(E.m, steps(0, 1, [18, 44, 96][D]), [-0.22, 0, 0.1, 0.24, 0.42, 0.62, 0.82, 1, 1.2], (u, v) => lies(u, v), () => UP, (p, _u, v) => {
-    const e = 0.5 + 0.5 * drift([p[0] / 2.6, 1, p[2] / 2.6], ph), leaves = smooth(0.5, 0.72, 0.5 + 0.5 * drift([p[0] / 1.8, 3, p[2] / 1.8], ph + 5)); return v < 0 ? mud[0] : mix(ramp(MOSS, 0.15 + 0.6 * e), mix(mix(gold[0], gold[1], e), red, 0.8 * leaves), smooth(0.05, 0.32, v + 0.25 * (e - 0.5)));
+    const e = 0.5 + 0.5 * drift([p[0] / 2.6, 1, p[2] / 2.6], ph), leaves = smooth(0.5, 0.72, 0.5 + 0.5 * drift([p[0] / 1.8, 3, p[2] / 1.8], ph + 5)); return v < 0 ? mud[0] : mix(ramp(MOSS, 0.15 + 0.6 * e), mix(mix(gold[0], gold[1], e), red, 0.55 * leaves), smooth(0.05, 0.32, v + 0.25 * (e - 0.5)));
   });
   // ---- the water: dark and brown as bog water is, lighter over the weed at its edge
   const N = [18, 40, 72][D], ks = [[1, 0.7, 0.35], [1, 0.9, 0.7, 0.4], [1, 0.94, 0.84, 0.66, 0.42, 0.2]][D], deep = hex("#1c2a28"), weed = hex("#55592f"), rings = ks.map((k) => Array.from({ length: N }, (_, i) => { const t = (i / N) * TAU, p = pol(t, (shore(t) + 0.3) * k, level); return W.m.v(p, mix(deep, weed, clamp(0.85 * smooth(0.72, 1, k + 0.16 * drift([p[0] / 3, 2, p[2] / 3], ph)))), UP, 0, 1); })), mid = W.m.v([0, level, 0], deep, UP, 0, 1);
@@ -195,7 +195,7 @@ const beaverpond: Model = (seed, P) => {
   // one that came down across the wall, its crown in the lake
   if (R() < 0.6) { const t = half * r_(R, -0.6, 0.6), p = pol(t, shore(t) * 0.55, level + 0.25), q = pol(t + r_(R, -0.25, 0.25), shore(t) + 2.6 * h, 0.1), ps = steps(0, 1, [3, 5, 9][D]).map((k): V3 => { const c = mix(p, q, k); return [c[0], Math.max(c[1], 0) + (h * 1.12 - level) * Math.sin(Math.PI * Math.min(1, k * 1.25)) * 1.6, c[2]]; }); tube(Y.m, { p: ps, r: ps.map((_, i) => 0.26 * (1 - 0.7 * (i / (ps.length - 1)))), w: ps.map(() => 0) }, [5, 7, 9][D], (_i, k, c) => ramp(colours("#8f8678", "#b7ae9e", "#d6cfc0"), 0.5 + 0.5 * (h1(k * 3.7) - 0.5) + 0.1 * Math.sin(c[1] * 9)), { capColour: CUT }); for (let i = 0; i < [2, 5, 10][D]; i++) { const k = 0.45 + 0.5 * h1(i * 2.7 + ph), c = ps[Math.min(ps.length - 1, Math.round(k * (ps.length - 1)))]; stick(Y, c, along(c, norm([h1(i) - 0.5 + 0.5 * Math.cos(t), 0.2 + h1(i + 3), h1(i + 5) - 0.5]), 0.7 + 1.4 * h1(i + 7)), 0.07, 0.02, hex("#b7ae9e")); } }
   // rushes along its edge, and the leaves that have come down on it
-  const rush: V3[] = [], dry: V3[] = []; for (let i = 0; i < [0, 150, 460][D]; i++) { const u = h1(i * 1.7 + ph), t = around(u), k = h1(i * 3.3 + ph); if (i % 3 === 0 && 0.5 + 0.5 * Math.sin(t * 5 + ph) + 0.4 * (h1(i) - 0.5) > 0.4) rush.push(pol(t, shore(t) - 1.2 + 1.7 * k, level - 0.12)); else { const q = lies(u, 0.1 + 0.9 * k); q[1] -= 0.08; dry.push(q); } }
+  const rush: V3[] = [], dry: V3[] = []; for (let i = 0; i < [0, 200, 640][D]; i++) { const u = h1(i * 1.7 + ph), t = around(u), k = h1(i * 3.3 + ph); if (i % 3 === 0 && 0.5 + 0.5 * Math.sin(t * 5 + ph) + 0.4 * (h1(i) - 0.5) > 0.4) rush.push(pol(t, shore(t) - 1.2 + 1.7 * k, level - 0.12)); else { const q = lies(u, 0.1 + 0.85 * k); q[1] -= 0.08; dry.push(q); } }
   tufts(Y, rush, 1.15, [hex("#4a5a2a"), hex("#8a8f3e"), hex("#c2a24c")]); tufts(Y, dry, 0.62, [hex("#8a5f22"), hex("#c08a30"), hex("#dcae52")]);
   for (let i = 0; i < [0, 40, 130][D]; i++) { const t = h1(i * 1.3 + ph) * TAU, p = pol(t, shore(t) * Math.sqrt(h1(i * 2.9 + ph)) * 0.97, level + 0.03), e = azel(h1(i * 4.1) * TAU, 0); if (Math.hypot(p[0] - at[0], p[2] - at[2]) < S.house.r * 1.35) continue; dab(Y.leaf, p, along(p, e, 0.34), cross(e, UP), 0.16, UP, hex("#a8361c"), h1(i * 7) < 0.6 ? hex("#c9482a") : hex("#d79a35"), 0, 0.02); }
   // ---- and everywhere it finds its way through: threads and bands between the sticks, that foam a little where they come down
