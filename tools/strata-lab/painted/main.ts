@@ -1794,9 +1794,11 @@ function about(): Here {
   return { now: time, x, z, yaw: eye.yaw, going, way: walkOn ? Math.atan2(ax - x, az - z) : eye.yaw, biome: Math.max(0, named), hour: moment.hour, origin, up: rise.now, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), crowns: wood.crowns, open: bare, on: walkOn ? (d) => onWay(along + d) : undefined };
 }
 /** And the herds. */
+/** The three at a metre of the road stand on a bridge, or all but: there they do not stop. */
+const bridged = (m: number) => !!road1?.decks?.some((q) => m > q.from - 12 && m < q.to + 6);
 /** How long we shall take from one metre of the way to another (s), as steep and winding as it is. */
 const takes = (from: number, to: number) => { let t = 0.8 * Math.max(0, 1 - going / (WALK * pace)); for (let s = from; s < to; s += 6) t += Math.min(6, to - s) / Math.max(0.2, stridden(s + 3, WALK * pace)); return t; };
-const walker = () => ({ now: time, x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw, along, long: way.length > 1 ? wayEnd() : 0, at: onWay, raw: rawWay, going, want: walkOn ? WALK * pace : 0, would: WALK * pace, takes, half: half(), mark: (s: number) => markOf(stones, s), of: (m: number) => alongOf(stones, m) });
+const walker = () => ({ now: time, x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw, along, long: way.length > 1 ? wayEnd() : 0, at: onWay, raw: rawWay, going, want: walkOn ? WALK * pace : 0, would: WALK * pace, takes, /* (whether the three will stop to look when we are there; they are some way before us) */ stays: (m: number) => !squall.shown && !bridged(m + 20), half: half(), mark: (s: number) => markOf(stones, s), of: (m: number) => alongOf(stones, m) });
 /** One step of everything but the drawing. */
 function advance(dt: number) {
   ticks++;
@@ -1920,7 +1922,7 @@ function walk(dt: number) {
   // (at a viewpoint all stop and look out; not in a storm, and not at the very end)
   // (what is played beside the way comes before all else: wild/stage.ts; for the great of it they stop, too)
   const calm = !!(them && road1 && lean.on && !squall.shown), look1 = lean.on && !vistas.here ? herds.stage.look(walker(), yaw) : undefined, scene = look1 && !watch.over(look1.id) ? look1 : undefined, m0 = marked(party.mid()),
-    watched = watch.step(time, going, calm ? scene : undefined, !road1?.decks?.some((q) => m0 > q.from - 12 && m0 < q.to + 6)), stop = calm && !watched && (!!vistas.here || !herds.stage.comes(walker(), 330)) && vistas.step(dt, eyes.now, m0, going), vista = stop ? vistas.here : undefined;
+    watched = watch.step(time, going, calm ? scene : undefined, !bridged(m0)), stop = calm && !watched && (!!vistas.here || !herds.stage.comes(walker(), 330)) && vistas.step(dt, eyes.now, m0, going), vista = stop ? vistas.here : undefined;
   if (watched) vistas.rested(m0);
   if (vista) { const [x, z] = pointAt(road1!.way, road1!.at, vista.m), [x1, z1] = pointAt(road1!.way, road1!.at, vista.m + 8), l = Math.hypot(x1 - x, z1 - z) || 1, k = vista.side * 300; party.look = { x: x + ((z1 - z) / l) * k + ((x1 - x) / l) * 170, z: z - ((x1 - x) / l) * k + ((z1 - z) / l) * 170 }; } else party.look = watched && scene ? { x: scene.x, z: scene.z } : watched ? party.look : undefined;
   resting = stop || watched;

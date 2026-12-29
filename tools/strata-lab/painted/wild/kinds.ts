@@ -47,6 +47,8 @@ export interface Planned {
   seen: [from: number, to: number];
   /** So far from the road it is at its best moment (m), if that has been tried (stage.ts); else as far as its middle. */
   off?: number;
+  /** From which metre of the road it is seen best, if it has been gone through beforehand. */
+  on?: number;
   /** Where that is then, if it has been tried: no bushes stand on the way there, nor before it. */
   spot?: [x: number, z: number];
   /** It runs toward us, not the way we go. */
