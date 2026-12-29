@@ -143,6 +143,8 @@ export class Cards {
     public pics: Pictures,
     fading: <M extends THREE.Material>(m: M) => M,
     leaving: { value: THREE.Vector4 },
+    /** Each point lies as deep as on the thing itself, and not all in one plane: for what stands in and through each other, as rocks do. (Flat, a boulder half inside a wider rock stood before it all at once, in its shadow: dark blue, `walk.mjs versions --lite`. It costs the look at the depths before a point is painted, so not for a wood.) */
+    solid = false,
   ) {
     const g = this.g,
       { slot: SLOT, sides: SIDES, across: ACROSS, kinds } = pics.size,
@@ -156,7 +158,7 @@ export class Cards {
       shadow: false,
       uniforms: { eyeAt: EYE, band: { value: this.band }, cardC: { value: pics.colour }, cardN: { value: pics.faces }, cardD: { value: pics.depths }, lines: LINES, crisp: CRISP, many: this.many, leaves4: leaving },
       // card: its pictures' place, half their width, its foot; how: its top, its own line (Wood's `turn.w`), and how the wind moves it (0: not), and twice the number of the clearing it goes with; turn: how it stands
-      decl: `attribute vec4 stand, card; attribute vec3 how, hue; attribute vec2 turn; uniform vec4 band; uniform vec3 eyeAt; uniform float lines; uniform vec4 leaves4; uniform vec2 crisp; varying vec2 vFade; varying vec3 vCard, vFace, vOut, vCast; varying vec2 vOn;`,
+      decl: `attribute vec4 stand, card; attribute vec3 how, hue; attribute vec2 turn; uniform vec4 band; uniform vec3 eyeAt; uniform float lines; uniform vec4 leaves4; uniform vec2 crisp; varying vec2 vFade; varying vec3 vCard, vFace, vOut, vCast, vCast1; varying vec2 vOn;`,
       pose: `vec3 f = vec3(eyeAt.x - stand.x, 0.0, eyeAt.z - stand.z); float d = length(f); f /= max(d, 0.01); vec3 r = vec3(f.z, 0.0, -f.x); float y = mix(card.w, how.x, position.y), h = clamp(y, 0.0, 1.25);
         // (which of its sides we see: the fragments choose)
         vFace = vec3(f.x, f.z, atan(turn.x * f.x - turn.y * f.z, turn.y * f.x + turn.x * f.z) * ${(SIDES / 2 / Math.PI).toFixed(6)}); vOn = vec2(position.x, position.y);
@@ -176,19 +178,22 @@ export class Cards {
           was.call(m, sh, r);
           // Shadows fall on it where its points were when the picture was taken, not on the flat thing that shows it: there half of it would be behind its own middle
           if (!sh.vertexShader.includes("#include <shadowmap_vertex>")) throw new Error("three's shader puts shadows on it another way now");
-          sh.vertexShader = sh.vertexShader.replace("#include <shadowmap_vertex>", "#include <shadowmap_vertex>\n#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0\n vCast = ( directionalShadowMatrix[ 0 ] * vec4( vOut, 0.0 ) ).xyz;\n#else\n vCast = vec3( 0.0 );\n#endif");
+          sh.vertexShader = sh.vertexShader.replace("#include <shadowmap_vertex>", "#include <shadowmap_vertex>\n#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0\n vCast = ( directionalShadowMatrix[ 0 ] * vec4( vOut, 0.0 ) ).xyz; vCast1 = ( directionalShadowMatrix[ 0 ] * vec4( vOut.z, 0.0, -vOut.x, 0.0 ) ).xyz;\n#else\n vCast = vCast1 = vec3( 0.0 );\n#endif");
           const swap = (a: string, b: string) => {
             if (!sh.fragmentShader.includes(a)) throw new Error(`the stage's leaves are lit another way now: no ${a}`);
             sh.fragmentShader = sh.fragmentShader.replace(a, b);
           };
-          swap("varying float vOpen;", "float vOpen = 1.0; uniform sampler2D cardC, cardN, cardD; uniform float many; uniform vec2 crisp; varying vec3 vCard, vFace, vOut, vCast; varying vec2 vOn; float deep = 0.0;");
-          swap("vDirectionalShadowCoord[ i ]", "( vDirectionalShadowCoord[ i ] + vec4( vCast * deep, 0.0 ) )");
-          swap("* vViewPosition, (", "* vViewPosition + vOut * deep, (");
+          swap("varying float vOpen;", (solid ? "uniform highp mat4 projectionMatrix; " : "") + "float vOpen = 1.0; uniform sampler2D cardC, cardN, cardD; uniform float many; uniform vec2 crisp; varying vec3 vCard, vFace, vOut, vCast, vCast1; varying vec2 vOn; vec2 deep = vec2(0.0); vec3 there = vec3(0.0);");
+          swap("vDirectionalShadowCoord[ i ]", "( vDirectionalShadowCoord[ i ] + vec4( vCast * deep.x + vCast1 * deep.y, 0.0 ) )");
+          swap("* vViewPosition, (", "* vViewPosition + there, (");
           // (what is dissolving is left out first; then where there is nothing of it: with but one sample by a grain, or thin crowns would be gone when they are drawn small)
           swap("|| grain < vFade.y) discard;", `|| grain < vFade.y) discard;
  // (it goes over from one of its sides to the next by the grain too, over a tenth of the way: else it would turn in one frame as we go past it)
- float side = floor(vFace.z + 0.5 + 0.1 * (grain - 0.5)); if (side < 0.0) side += ${SIDES.toFixed(1)};
- vec2 at4 = vCard.xy + vec2(side * ${(1 / ACROSS).toFixed(6)}, 0.0) + vec2(0.5 + 0.5 * vOn.x, vOn.y) * ${SIZE}; vec4 c4 = textureLod(cardC, at4, vCard.z); if (c4.a < mix(0.3 + 0.35 * grain, 0.1, many)) discard; vec4 n4 = textureLod(cardN, at4, vCard.z); vec3 leaf = c4.rgb / c4.a, own = n4.rgb / c4.a * 2.0 - 1.0; leaf *= leaf; vOpen = n4.a / c4.a; deep = textureLod(cardD, at4, vCard.z).r / c4.a * 2.0 - 0.96; c4.a = clamp((c4.a - 0.5) * crisp.y + 0.5, 0.0, 1.0); own = vec3(vFace.y * own.x + vFace.x * own.z, own.y, -vFace.x * own.x + vFace.y * own.z);`);
+ // (off: by how much we look past the side it was taken from, cos and sin. Light and shadow fall on it as on that side: turned toward us with the picture, faces in the sun came to lie in their own shadow. deep: how far a point
+ // is from where the flat picture has it, toward us and to the right, in half widths; there: in metres)
+ float side = floor(vFace.z + 0.5 + 0.1 * (grain - 0.5)); vec2 off = (vFace.z - side) * ${((2 * Math.PI) / SIDES).toFixed(6)} + vec2(1.570796, 0.0); off = sin(off); if (side < 0.0) side += ${SIDES.toFixed(1)};
+ vec2 at4 = vCard.xy + vec2(side * ${(1 / ACROSS).toFixed(6)}, 0.0) + vec2(0.5 + 0.5 * vOn.x, vOn.y) * ${SIZE}; vec4 c4 = textureLod(cardC, at4, vCard.z); if (c4.a < mix(0.3 + 0.35 * grain, 0.1, many)) discard; vec4 n4 = textureLod(cardN, at4, vCard.z); vec3 leaf = c4.rgb / c4.a, own = n4.rgb / c4.a * 2.0 - 1.0; leaf *= leaf; vOpen = n4.a / c4.a; float z4 = textureLod(cardD, at4, vCard.z).r / c4.a * 2.0 - 0.96; deep = vec2(z4 * off.x + vOn.x * off.y, vOn.x * (off.x - 1.0) - z4 * off.y); there = vOut * deep.x + vec3(vOut.z, 0.0, -vOut.x) * deep.y; c4.a = clamp((c4.a - 0.5) * crisp.y + 0.5, 0.0, 1.0); own.xz = vec2(own.x * off.x - own.z * off.y, own.x * off.y + own.z * off.x); own = vec3(vFace.y * own.x + vFace.x * own.z, own.y, -vFace.x * own.x + vFace.y * own.z);${solid ? `
+ vec4 at5 = projectionMatrix * vec4( ( viewMatrix * vec4( there, 0.0 ) ).xyz - vViewPosition, 1.0 ); gl_FragDepth = 0.5 + 0.5 * at5.z / at5.w;` : ""}`);
           swap("normalize( vNormal )", "normalize( ( viewMatrix * vec4( own, 0.0 ) ).xyz )");
           swap("#include <color_fragment>", "#include <color_fragment>\n diffuseColor.rgb *= leaf; diffuseColor.a = c4.a;");
         };

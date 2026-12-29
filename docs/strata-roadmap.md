@@ -5,7 +5,7 @@ as the work. Detail lives elsewhere: open defects in
 [`BUGS.md`](../tools/strata-lab/vista/BUGS.md), the sprite artist's log in
 [`art/STYLE.md`](../tools/strata-lab/vista/art/STYLE.md), proposals in their own docs (below).
 
-_Updated 2026-12-25._ The owner reads the short form of this on their board (tab "Roadmap", collections `plan` and `backlog`): change both together.
+_Updated 2026-12-27._ The owner reads the short form of this on their board (tab "Roadmap", collections `plan` and `backlog`): change both together.
 
 ## The idea
 
@@ -17,31 +17,16 @@ design must fit the mini PC (Radeon 780M), painted at a steady 30 fps (the owner
 
 ## The order of work now
 
-The owner, 2026-12-25, 10:11 UTC, with their yes to `main` (pull request 50, public since 10:26): "I'd like the next integration version to have the fix for rice terraces with the water, but apart from that I'd recommend focusing on
-the new biomes, verticality and the camera angles (i.e. new features) over fixing what we have now, as I think we're in a decent spot." So:
+The owner, 2026-12-27, 07:50 UTC: "I want what's on integration to go into main, as the aesthetics are mostly in a good place. The optimizations and bugfixes will be the next batch on integration." So:
 
-1. **In `main` since 26 December, 02:06 UTC, on the owner's word** (pull request 51, 78a49b4; the public page follows by itself): the thunderstorm (`painted/squall.ts`), the rice terraces anew with a dry bank for the road, the road without dead ends and clear of
-   boughs, a camera that looks aside, the fallen trunk, the halfway birds, shadows that stay at one's feet. The owner's speed test: "seems a bit slower now"; being measured, old against new, on their laptop.
-   **On the integration page since 26 December, 08:43 UTC, on the owner's word "Bring it in" (7dac1d6; `items/four-new-countries` asks for `main`): the new countries.** ("Let's add them to integration", then "hold off ... merge that into main then we can bring this".) Every day has three of the
-   seven among nine of the twelve (`mixed` in `regions.ts`; `LANDS=twelve`: as before; `LANDS=new`: the trial day). Mended first, all from the owner's note of 01:56 UTC: ways in and out of the flooded forest and the caves, the heights at the pass and the
-   islands (one goes up and down again), the walk ends where the bar ends, the view stays under a roof of rock, no road like a wall. Beside the road each country has just the stretch the day gives it (`sums/own.ts`), and no day folds back along its own way.
-   Checked on the owner's laptop, which is the first choice for whatever draws (their word, 26 December). As fast as `main`. `main` waits until the camera is on the integration page too (the owner, 26 December, 11:37 UTC).
-   **On the integration page since 26 December, 22:04 UTC, on the owner's word "Looks good let's bring to integration page" (3f62bc9; `items/camera-batch` asks for `main`): the three travelers and their camera on every day** ("probably good enough to include in the integration page, but we should keep improving the animations", 12:46 UTC), with the owner's four points of that
-   note, feet on the rock as it is drawn (`painted/leapstones.ts`, `sums/solid.ts`), cloaks drawn to the hem, and no steep road any more (`painted/eased.ts`). They cost 1 to 3 ms a picture on the laptop; the speed pass, in the same version, gives 1 to 6 back.
-   **The flooded forest's ways in and out as "the meadow that drowns":** chosen by the owner from three sketches, seen on the trial page, "Yes" (26 December, 23:04 UTC). On every day from the next version on.
-   **The camera, after the owner had walked with it on the integration page (26 December, 23:06 UTC; "Not yet" to `main`):** no shots from the front, mostly behind the three and ahead, small turns now and then, a full look to the side only for something worth it, "definitely do that at viewpoints (pan and hold to view)". Built so (`painted/shots.ts`: `Vistas`, `Aside`, `Apart`; the page's own land says where the viewpoints are, 8 to 21 a day). The shots from the front were a fault: after 30x the three were put down before a page that still went at 40 m/s, fell behind it, and it looked back at them at a crawl for most of a minute. Also mended: buffalo with their heads under water (the owner's mark), and a picture that stayed at half its size for three days after the card had once been busy with something else (`sizer.ts`). It goes to the trial page first, then into the next version for the integration page. On the trial page since 27 December, 00:09 UTC, and gathered in `vista-staging`; it comes to the integration page when the owner says so. (Part of the list of checks of 26 December, for the version now on the integration page, had looked at a standing picture: `painted/whole.mjs` rules that out, and the list was repeated.)
-   **What comes first now** (the owner, 26 December, 00:37 UTC): how the three move ("fluid and realistic, no choppy transitions, they need to have some weight too", cloaks that flutter) "and good camera angles next, before looking too closely at the new
-   biomes, so this is becoming a blocker". Movement: the concept session. The camera in the page: the lead, in `painted/shots.ts` (class `Shots`, in place of `Escort`): it looks at the land ahead and takes six shots by itself, after the films: out over a ledge, up where the land falls away, low
-   under a wall, along beside them, close, high; one at a time, with a rest behind them between. `walk.mjs party` holds it against the whole road (trial day: no jolt at 1x, 3x and 6x) and prints where it takes which; `acts/shots.look.js` draws one of each. The owner
-   sees it as a film together with the new movement.
-2. **New things go first:** the islands with their party, the pass, the tunnel, camera angles tied to places (from above at long crossings; the party small under a mountain; from below on the canyon's ledge; low beside them on the ridge).
+0. **In `main` since 27 December, 07:52 UTC** (pull request 52, b57640a): the seven new countries, three a day; the three travellers; the camera behind them with its viewpoints; the flooded forest's meadow that drowns. Before that, since 26 December: the thunderstorm, the rice terraces anew.
+1. **On the integration page since the night of 27 December: speed and repairs only, no new features** (board: `items/speed-and-testing`; the owner, 27 December: "once bugfixes and optimizations are done you can bring the batch of changes onto integration"). `main` takes it when the owner says so. In it:
+   - *Faster:* the ground's paint (18 to 47% less a picture on the owner's phone, and a fifth less again since it is painted once per point there), what is built (fewer triangles from far off, not drawn while out of view), the three's cloaks beside the picture, a day's land in half the time. For every country, not for one place.
+   - *Mended:* other travellers wait at a bridge until the three are over, and caravans and beasts go round them; the camera keeps clear of whoever comes toward it, and its height neither jumps nor falls at once at ledges; small bridges over streams are walked on their planks; the three get round every sharp bend; each day goes to the end of its last country; rocks and bushes do not jump on a phone; the torn mountain at the floating islands anew (the owner's mark and yes).
+   - *Next in line:* less work a picture on the phone, some 10 pictures a second there where 30 are wanted (speed programmer).
+2. **After it, new things again:** the canyon town refined, the sand streams (waiting for the owner's answer), then what is in talks below.
 3. **Small faults in what we have go into `BUGS.md` and wait,** unless the owner points at one.
 
-4. **The speed programmer and the tester were woken for one pass each** (the owner, 2026-12-26, asked for optimization and testing "especially on the new biomes now"), and pause again after it: waking an idle session rereads its whole memory. The lead runs the fixed checks
-   (`painted/gate.txt`) before anything goes to integration, and says there what each of them does and does not look at. (On 26 December a version was offered before that list had run on it; the tester found that one crawled in it after every click on the bar.)
-   Speed: the same picture, value for value, 3 to 6 ms faster in the giant forest (43 to 37, 61 to 55 on their laptop) and 0.6 to 3.4 in the others (how: `painted/README.md`, "Only what is in the picture is drawn"). The forest is still the slowest.
-   Left: the three travelers' cloaks and steps, 3 to 4 ms of the processor. It is in the version with the travelers.
-5. **The party becomes three adults** (the owner, 10:32 UTC). Films of the camera work first (concept session), then a test page.
 
 ## How we work
 
@@ -201,7 +186,7 @@ and most of the engine items below go away with the sprites; the ones about the 
    until reloaded; nothing recovers a lost GPU context; never run for a whole day.
 6. **Speed on the mini PC**: never measured (not bought yet). The concept street is timed on a cloud graphics card,
    with what to optimize ([numbers](strata-concept-art.md)): ink and painted both run at 45 to 67 frames a second on four screens there.
-   On a phone the painted page must show what a wall shows (the owner's rule), so there only what cannot be seen at its size is left out: about half its triangles, so far; to be timed on the owner's phone.
+   On a phone the painted page must show what a wall shows (the owner's rule), so there only what cannot be seen at its size is left out: about half its triangles, so far. Timed there on 27 December in ten countries: 55 ms a picture at first, 160 to 380 once the phone has slowed itself down (after any hard work, the loading too, and for good); so each picture and the loading are being made to ask less of it. The ground painted once for each point takes a fifth off there (218 to 168 ms on average in ten countries); walking, it draws some 10 pictures a second, where 30 is the aim.
 7. **Smaller**: the last frame held 2 to 3 s after a seek.
 
 ## From the original vision, not decided
