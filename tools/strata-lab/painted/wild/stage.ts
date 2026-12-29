@@ -162,12 +162,15 @@ export class Stage {
     for (const o of this.on) if (!o.awake) {
       const d = Math.hypot(o.p.x - w.x, o.p.z - w.z);
       // (at 1x they would stand like that for minutes, and be seen to)
-      if (o.p.off !== undefined && v > 3 && v < FASTEST && d > 60) { if ((this.view(o.p, w).on - w.along) / v < o.scene.best + WAIT) (o.awake = true), (o.as = WAIT); }
+      if (o.p.off !== undefined && v > 3 && v < FASTEST && d > 60) { if ((this.view(o.p, w).on - w.along) / Math.max(1, this.pace) < o.scene.best + WAIT) (o.awake = true), (o.as = WAIT); }
       else o.awake = d < WAKE + o.scene.room;
       if (o.begun !== undefined) o.awake = true;
       // (only so many round places are kept short at once, the nearest: said again when we are near)
       if (o.awake && this.mown.length) this.changed?.();
     }
+    // (how fast we really get on: uphill and in bends it is less than was asked for, and a hunt began five seconds too early)
+    const want = w.want ?? w.going; if (want !== this.asked || w.going < 0.6 * want) (this.asked = want), (this.pace = 0.87 * Math.max(want, w.going)); else this.pace += (w.going - this.pace) * Math.min(1, dt / 6);
+    const g = Math.max(0.2, this.pace);
     // -- whether it is time
     for (const o of this.on) if (o.begun === undefined && !o.over && !quick && w.now - o.since > 1.2) {
       const { s, off, on } = this.view(o.p, w), far = Math.hypot(o.p.x - w.x, o.p.z - w.z), aside = Math.abs(turned(Math.atan2(o.p.x - w.x, o.p.z - w.z) - w.yaw)), best = o.scene.best;
@@ -175,9 +178,9 @@ export class Stage {
         o.stood = 0;
         // (what is left to go till its best moment, and till it lies too far to the side to be looked at)
         const left = on - w.along, last = s + 0.1 * off - w.along;
-        if (o.as !== undefined ? clockOf(o.play) < o.as || left > 1.6 * v * best : left > v * best) continue;
+        if (o.as !== undefined ? clockOf(o.play) < o.as || left > 1.1 * g * best : left > g * best) continue;
         // (we came to it late, by a jump or because we went too fast till now: if enough of it is seen, still; else they graze on)
-        if (last < 0.75 * v * best) { o.missed = true; continue; }
+        if (last < 0.75 * g * best) { o.missed = true; continue; }
       } else {
         // (we stand: after a while, if we look that way and are near enough)
         o.stood = far < 45 + 5 * o.scene.room && aside < w.half + 0.1 ? o.stood + dt : 0;
@@ -263,6 +266,8 @@ export class Stage {
   private left(p: Planned, w: Goer) { return this.metre(p.s, w) - this.along; }
   private along = 0;
   private now = 0;
+  private asked = -1;
+  private pace = 1;
   /** Goes through a scene without anybody to see it, till its best moment: where that is then, and how well it is seen from the way (0 to 1). `by`: so far it would better lie to the `right` of the way. */
   private *rehearsed(p: Planned, scene: Scene, w: Goer): Generator<undefined, { p: Planned; worth: number; by: number; right: [number, number] } | undefined> {
     const { sees, open } = this.house, place: Place = { ...this.house.place, ours: undefined }, m = w.mark ?? ((q: number) => q), s0 = this.metre(p.s, w); let play: Played;
