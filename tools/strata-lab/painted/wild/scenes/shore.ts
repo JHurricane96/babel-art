@@ -9,6 +9,8 @@ const HUNTS = /^(lion|lioness|lion-cub|tiger|leopard|jaguar|puma|cheetah|hyena|w
 /** Those who go about together, whatever each of them is called. */
 const family = (k: string) => (/^horse|donkey/.test(k) ? "horse" : /^lion/.test(k) ? "lion" : /^(stag|hind)/.test(k) ? "deer" : /^moose/.test(k) ? "moose" : /boar|piglet/.test(k) ? "boar" : /^buffalo/.test(k) ? "buffalo" : /^cow/.test(k) ? "cow" : k.replace(/-(calf|cub|ewe|brown|tawny)$/, ""));
 const sized = (k: string) => (SIZE[k] ?? 1.35) * (BUILDS[k]?.hind.at[1] ?? 0);
+/** By weight, not by height: a giraffe makes way for an elephant. */
+const weighs = (k: string) => { const b = BUILDS[k]; return b ? ((SIZE[k] ?? 1.35) * Math.max(...b.trunk.map((q) => q[2]))) ** 2 * (SIZE[k] ?? 1.35) * Math.abs(b.fore.at[0] - b.hind.at[0]) : 0; };
 /** The water's edge as the scene has it: `u` along it (to the right of who looks at the water), `v` into it. */
 abstract class Shore extends Scene0 {
   s: { x: number; z: number; in: number; wide: number }; S: number; C: number;
@@ -28,11 +30,11 @@ interface One { b: Body; u: number; at: P2; i: number }
 class Waterhole extends Shore {
   long: number; big: One[] = []; small: One[] = []; private hunts: boolean; private how: "shared" | "waits" | "leaves"; private charge = -1; private back = -1; private second: boolean; private gone1 = 0;
   constructor(p: Planned, g: Place) {
-    super(p, g); const R = this.R, by = new Map<string, string[]>(); for (const [k, n] of p.cast) if (BUILDS[k]) for (let i = 0; i < n; i++) by.set(family(k), [...(by.get(family(k)) ?? []), k]); const l = [...by.values()].sort((a, b) => Math.max(...b.map(sized)) - Math.max(...a.map(sized))), first = l[0], other = (l[1] ?? []).slice(0, 9); first.sort((a, b) => sized(b) - sized(a));
+    super(p, g); const R = this.R, by = new Map<string, string[]>(); for (const [k, n] of p.cast) if (BUILDS[k]) for (let i = 0; i < n; i++) by.set(family(k), [...(by.get(family(k)) ?? []), k]); const l = [...by.values()].sort((a, b) => Math.max(...b.map(weighs)) - Math.max(...a.map(weighs))), first = l[0], other = (l[1] ?? []).slice(0, 9); first.sort((a, b) => weighs(b) - weighs(a));
     this.hunts = other.length > 0 && HUNTS.test(other[0]); this.how = this.hunts ? "leaves" : p.ends === "shared" ? "shared" : p.ends === "first waited" ? "waits" : "leaves"; this.second = this.hunts || R() < 0.4; this.long = this.how === "shared" ? 30 : this.second ? 44 : 38;
     const wide = (k: string) => Math.max(1.9, 2.5 * (SIZE[k] ?? 1.35) * Math.max(...BUILDS[k].trunk.map((q) => q[2])) + 0.5), row = (ks: string[], from: number, way: number) => { let u = from; return ks.map((k) => { const w = wide(k), at = u + (way * w) / 2; u += way * w; return at; }); }, us = row(first, 0.8, 1), ut = row(other, -0.8, -1);
     // (the large ones come down to it from the land; the others are there already, or, where they have to wait, the other way about)
-    first.forEach((k, i) => { const there = this.how === "waits", v = there ? this.lip(k, us[i]) : -19 - 3 * (i % 3) - 2 * R(), b = this.make(k, there ? us[i] : us[i] * 0.8 + 5, v, this.s.in + (there ? 0 : (R() - 0.5) * 0.5)); this.big.push({ b, u: us[i], at: this.P(us[i], this.lip(k, us[i])), i }); });
+    first.forEach((k, i) => { const there = this.how === "waits", v = there ? this.lip(k, us[i]) : -18 - 2.4 * sized(k) * (i % 2) - 1.5 * R(), b = this.make(k, there ? us[i] : us[i] * 1.05 + 4, v, this.s.in + (there ? 0 : (R() - 0.5) * 0.5)); this.big.push({ b, u: us[i], at: this.P(us[i], this.lip(k, us[i])), i }); });
     other.forEach((k, i) => { const wait = this.how === "waits", u = this.hunts ? ut[i] * 1.25 : ut[i], v = wait ? -19 - 2.6 * (i % 3) : this.hunts ? this.edge(u) - 3 - 1.6 * (i % 2) : this.lip(k, u), b = this.make(k, wait ? u - 5 : u, v, this.s.in + (this.hunts ? (R() - 0.5) * 2 : 0)); this.small.push({ b, u, at: this.P(u, wait ? this.lip(k, u) : v), i }); if (this.hunts) b.rest(true); });
     if (this.hunts) for (let i = 0; i < 180; i++) for (const o of this.small) o.b.step(); for (const o of this.small) o.b.start();
   }
