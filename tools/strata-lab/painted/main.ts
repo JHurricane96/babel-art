@@ -18,7 +18,7 @@ import { CAN } from "./lands/canyon";
 import { EYE } from "../concept/stage/flow";
 import { BRUSH, FINE, Styler } from "../concept/stage/looks";
 import { AIR, rough } from "../concept/stage/wind";
-import { type Box, Develop, Light, lit, skyMesh, SKY, SKYAT } from "./air";
+import { BACKLIT, BY_DAY, type Box, Develop, Light, lit, skyMesh, SKY, SKYAT } from "./air";
 import { Air } from "./climes";
 import { type Moment, clock, daylight } from "./day";
 import { Edges } from "./edges";
@@ -2748,7 +2748,8 @@ function tune(o: { once?: boolean; poses?: boolean; byPoint?: boolean; tufts?: b
   sea,
   walker,
   about,
-  parts: { light, land, drift, grass, grids, sky, cam, herds, posed, shower, dev: () => dev },
+  /** (`byDay[2] = 0`: a side turned from the sun as dark as it was, to compare; what stands still is drawn anew only after a jump.) */
+  parts: { light, backlit: BACKLIT.backlit, byDay: BY_DAY, land, drift, grass, grids, sky, cam, herds, posed, shower, dev: () => dev },
   /** To try: how blades are shaded (plants.ts). */
   blade: BLADE.value,
   blade2: LEAN.value,
