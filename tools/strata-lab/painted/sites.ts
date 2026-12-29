@@ -306,7 +306,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
       const [x, z] = o.at(q.u, q.v), size = q.size ?? 1, r = q.r * size, g = under(x, z, r), [fx, fz] = turned(q.turn ?? 0);
       if (q.deep && !(deep(x, z) > q.deep[0] && deep(x, z) < q.deep[1])) continue;
       const level = q.level === undefined ? undefined : (([a, b]) => ground(a, b) + deep(a, b))(o.at(q.u + q.level, q.v));
-      if (i && ((!g.dry && !q.wet) || g.hi - g.lo > (q.up ?? 0.5 * r + 0.4) || !clearOfWay(lane, x, z, r + 2) || !free(x, z, 0.8 * r))) continue;
+      if (i && ((!g.dry && !q.wet) || g.hi - g.lo > (q.up ?? 0.5 * r + 0.4) || !clearOfWay(lane, x, z, Math.max(r, q.long ?? 0) + 2) || !free(x, z, 0.8 * r))) continue;
       parts.push({ model: q.model, seed: q.seed, params: q.params ?? {}, x, y: (level ?? (q.mid ? ground(x, z) : g.lo * 0.7 + g.hi * 0.3)) - (q.sink ?? 0), z, fx, fz, fine: q.fine ?? (i ? 1 : 2), size });
       taken.push([x, z, r]);
     }
