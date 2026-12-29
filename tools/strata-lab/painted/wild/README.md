@@ -9,7 +9,7 @@ The plan and who does what: [`docs/strata-animals.md`](../../../../docs/strata-a
 | `body.ts` | One animal of a scene: `go(speed, way)`; what it is at (`is`: grazes, looks, stalks, charges, butts, drinks, sits, howls, ...); deeds by name (`leap`, `rears`, `fall`, `rolls`, `rest`). Remembers 1.4 s, for `at(t)`. |
 | `pack.ts` | What scenes share (`Scene0`): their clock, a herd that goes together, nobody runs into anybody, trees and water and we are avoided, snow and dust thrown up. |
 | `builds.ts` | Everybody there is, by name, and how large they are drawn. |
-| `scenes/` | The scenes, by the names the scout uses (`index.ts`): `hunt`, `ring`, `rivals` (and `wrestle`), `herd` (roll, shake, play, howl, in file, gallop, ...), `water` (drinking, bathing, dust, crossing), `birds` (the peacock, flamingos; these go by clips). |
+| `scenes/` | The scenes, by the names the scout uses (`index.ts`): `hunt`, `ring`, `rivals` (and `wrestle`), `herd` (roll, shake, play, howl, in file, gallop, ...), `water` (drinking, bathing, dust, crossing), `birds` (the peacock, flamingos, cranes, herons; these go by clips). |
 | `page/` | The plain stage where the owner looks at all of it: `node wild/page/build.mjs OUT.html`, put up as the private page "Animals in motion". `plays.ts` is its list. |
 
 **A new animal** as `Build` can do everything at once: add its size to `builds.ts`, its name to the `cast` of the scenes it belongs in, and a row to `HUNTERS` (hunt.ts) or `HOW` (rivals.ts) if it hunts or fights.
@@ -22,6 +22,8 @@ The plan and who does what: [`docs/strata-animals.md`](../../../../docs/strata-a
 | --- | --- |
 | `npx tsx sums/rig.ts [KIND ...]` | How far the skeleton is off the artists' own poses (mean / most, cm). |
 | `npx tsx sums/four.ts [KIND ...]` | Steered at random and through all acts: do feet stand, does nothing jump. |
+| `npx tsx sums/planned.ts DAY.bin [--most=150 --only=NAME]` | The scenes a real day plans, each played where it is planned, on that day's land (`worlds.mjs` makes the file, with `LANDS=new`): which are missing, which do not fit, who ends up on a wall. |
+| `npx tsx wild/plays.mjs` | Not a check: tells the scout which scenes there are and who can play them. After every new scene or kind. |
 | `npx tsx sums/scenes.ts NAME [--n=6 --from=1 --ends=caught --say]` | A scene played through day after day: how it goes and ends, bodies in each other, who leaves the room, what it costs. |
 | `node motion/view.mjs OUT --of=../wild/view.ts --js=FILE.js --part=...` | Strips and films of the plain stage, in this container. |
 
@@ -30,4 +32,4 @@ The plan and who does what: [`docs/strata-animals.md`](../../../../docs/strata-a
 - In a chase two bodies can still be in each other for a moment (`sums/scenes.ts` says when; most are under 40 cm).
 - A foot that stands can be off by up to a tenth of a leg while somebody speeds up hard (`sums/four.ts`).
 - The shoulder blades of a stalking cat do not rise yet (`fore.blade`).
-- Fox, hare, boar and the crane are not on the skeleton: their bodies are not made that way yet.
+- Nobody climbs a tree or a rock yet (`lie on a branch`, `from tree to tree`), and the birds of the air have no scenes here.
