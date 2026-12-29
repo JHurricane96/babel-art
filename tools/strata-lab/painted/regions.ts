@@ -1297,9 +1297,12 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
     let c = known.get(key);
     if (c === undefined) {
       if (known.size > 40000) known.clear();
+      // (who asks may be in the middle of a point of its own: what it had in WANDER is put back. Without that `biomeAt` told the land of a place kilometres off, the first time a point by the dunes' border was asked for and never again)
+      const [wx, wz] = WANDER;
       wander(x, z);
       const a = cell(x, z),
         b = cell(WANDER[0], WANDER[1]);
+      (WANDER[0] = wx), (WANDER[1] = wz);
       known.set(key, (c = region[a] === region[b] ? region[a] * 8 + Math.min(depth[a], depth[b]) : 0));
     }
     return c >> 3 === mine && (c & 7) >= cells;
