@@ -5,6 +5,7 @@ import { hash2, smooth } from "../vista/common";
 import { G, biomeAt, ground } from "../vista/land";
 import { pointAt } from "../vista/journey";
 import { REGIONS, regionOf } from "./regions";
+import { MODELS } from "../concept/models";
 import { LANDS } from "../concept/models/painted-lands";
 import { planters, saltcrew } from "../concept/models/painted-crews";
 import type { Params } from "../concept/models/types";
@@ -79,7 +80,7 @@ export const WONDERS: Record<string, Wonder[]> = {
   } }],
   "Golden plains": [{ name: "boulderpile", up: 5, off: [26, 150], lie: "level", make(R) {
     const seed = any(R, 1), foot = pileFoot(seed), r = foot.r;
-    return { r, tall: foot.h, pieces: [{ model: "boulderpile", seed, u: 0, v: 0, r }, ...round(R, 100, some(R, 3, 2, 5), r + 6, r + 42, (k) => ({ model: "boulder-granite", seed: any(R, k), r: 2.4, up: 1.6, turn: 6.283 * R(k + 1), size: 0.8 + 1.1 * R(k + 2) }))] };
+    return { r, tall: foot.h, pieces: [{ model: "boulderpile", seed, u: 0, v: 0, r }, ...round(R, 100, some(R, 3, 2, 5), r + 6, r + 42, (k) => ({ model: "boulderpile", seed: any(R, k), params: { n: 3, size: 1.6 }, fine: 0, r: 4, up: 2, turn: 6.283 * R(k + 1), size: 0.3 + 0.12 * R(k + 2) }))] };
   } }],
   // (a stream that comes down steps into the lake: its foot at the water's edge. A house of beavers in the shallows near by, and what they have gnawed)
   "Red maple lakes": [{ name: "fallsteps", up: 14, off: [6, 110], lie: "shore", bank: 0.45, glade: true, make(R) {
@@ -119,7 +120,7 @@ function lies(x: number, z: number, r: number) { let lo = 1e9, hi = -1e9, dry = 
 const wet = (x: number, z: number) => { const h = ground(x, z); return !G.lava && G.level - h > 0.3; };
 export interface Found { s: number; as: string; x: number; z: number; r: number; /** What it was found worth. */ worth: number; name: string }
 /** Where the day's stand. `free(x, z, r)`: nobody walks there and nothing else is there. `only`: these kinds alone, whether or not their models are there (to try the search by itself). */
-export function wondersOn(R: { way: [number, number][]; at: number[] }, seed: number, free: (s: number, x: number, z: number, r: number) => boolean, all = WONDERS, have = (w: Wonder) => w.make(of(1)).pieces.every((p) => p.model in LANDS)): Found[] {
+export function wondersOn(R: { way: [number, number][]; at: number[] }, seed: number, free: (s: number, x: number, z: number, r: number) => boolean, all = WONDERS, have = (w: Wonder) => w.make(of(1)).pieces.every((p) => p.model in LANDS || p.model in MODELS)): Found[] {
   const end = R.at[R.at.length - 1], out: Found[] = [], runs: { name: string; from: number; to: number }[] = [], times: Record<string, number> = {};
   for (let s = 0; s < end; s += 60) { const [x, z] = pointAt(R.way, R.at, s), name = REGIONS[regionOf(biomeAt(x, z))]?.name ?? "", was = [...runs].reverse().find((q) => q.name === name && s - q.to < 260); if (was) was.to = s; else runs.push({ name, from: s, to: s }); }
   for (const q of runs) {
@@ -152,7 +153,7 @@ function place(R: { way: [number, number][]; at: number[] }, w: Wonder, from: nu
       for (const start of [-w.off[1], -0.5 * w.off[1], 0]) {
         // (along a line that crosses the road's neighbourhood: from dry to wet)
         const side = [-fz, fx], j = Math.round(s) * 7 + a + start, across = (rnd(j) - 0.5) * 2 * w.off[1], ox = px + side[0] * across + fx * start, oz = pz + side[1] * across + fz * start; if (wet(ox, oz)) continue;
-        let q = 0; while (q < 70 && !wet(ox + fx * q, oz + fz * q)) q += 2; if (q >= 70) continue; while (q > 0 && wet(ox + fx * (q - 0.5), oz + fz * (q - 0.5))) q -= 0.5;
+        let q = 0; while (q < 70 && !wet(ox + fx * q, oz + fz * q)) q += 5; if (q >= 70) continue; while (q > 0 && wet(ox + fx * (q - 0.5), oz + fz * (q - 0.5))) q -= 0.5;
         const ex = ox + fx * q, ez = oz + fz * q; if (![8, 16, 26].every((m2) => wet(ex + fx * m2, ez + fz * m2))) continue;
         const x = ex - fx * (m.front ?? r), z = ez - fz * (m.front ?? r); if (!free(s, x, z, r)) continue; ground(ex + fx * 8, ez + fz * 8); const level = G.level, g = lies(x, z, r * 0.7); if (g.hi - g.lo > w.up) continue;
         const rise = ground(x - fx * r, z - fz * r) - level, D = Math.hypot(x - bx, z - bz), toUs = ((bx - x) * fx + (bz - z) * fz) / D, ey = ground(bx, bz) + 3.2; if (rise < (w.bank ?? 0) * tall || toUs < (w.bank ? 0.3 : -0.1)) continue;
@@ -174,13 +175,14 @@ function place(R: { way: [number, number][]; at: number[] }, w: Wonder, from: nu
       if (w.lie === "level") suits = (1.3 - (g.hi - g.lo) / w.up) * (/* (best with its foot in the shallow water that doubles it) */ w.wet && !g.dry ? 1.7 : 1);
       else if (w.lie === "slope") { const rise = (ground(x - fx * r, z - fz * r) - ground(x + fx * r, z + fz * r)) / (2 * r); if (rise < 0.03) continue; suits = smooth(0.03, 0.16, rise) + 0.15; }
       else if (w.lie === "crest") { let mean = 0; for (let a = 0; a < 8; a++) mean += ground(x + 90 * Math.cos(a * 0.785), z + 90 * Math.sin(a * 0.785)) / 8; suits = 0.06 + smooth(-3, 24, h - mean); }
-      // how long it is before us as we come, and how large
-      let seen = 0; const top = h + 0.62 * tall;
+      // how long it is before us as we come, and how large. (First as if nothing stood between: what could not be better than the best so far even then is not looked at closer)
+      const eyes: [x: number, z: number, D: number, w: number][] = []; let most = 0; const top = h + 0.62 * tall;
       for (let b = 30; b <= 420; b += 30) {
-        if (s - b < 0) break; const [ex, ez] = pointAt(R.way, R.at, s - b), [nx, nz] = pointAt(R.way, R.at, s - b + 25), D = Math.hypot(x - ex, z - ez), ey = ground(ex, ez) + 3.2, turn = Math.abs(Math.atan2(Math.sin(Math.atan2(x - ex, z - ez) - Math.atan2(nx - ex, nz - ez)), Math.cos(Math.atan2(x - ex, z - ez) - Math.atan2(nx - ex, nz - ez)))); if (turn > 0.75) continue;
-        let clear = true; for (let q = 0.12; q < 0.93 && clear; q += 0.09) if (ground(ex + (x - ex) * q, ez + (z - ez) * q) > ey + (top - ey) * q) clear = false;
-        if (clear) seen += Math.min(1, (2.2 * tall) / D) * (turn < 0.42 ? 1 : 0.55);
+        if (s - b < 0) break; const [ex, ez] = pointAt(R.way, R.at, s - b), [nx, nz] = pointAt(R.way, R.at, s - b + 25), D = Math.hypot(x - ex, z - ez), a = Math.atan2(x - ex, z - ez) - Math.atan2(nx - ex, nz - ez), turn = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); if (turn > 0.75) continue;
+        const v = Math.min(1, (2.2 * tall) / D) * (turn < 0.42 ? 1 : 0.55); eyes.push([ex, ez, D, v]), (most += v);
       }
+      if (most <= 0.5 || (best && suits * (0.15 + most) * 1.12 <= best.worth)) continue;
+      let seen = 0; for (const [ex, ez, , v] of eyes) { const ey = ground(ex, ez) + 3.2; let clear = true; for (let q = 0.12; q < 0.93 && clear; q += 0.09) if (ground(ex + (x - ex) * q, ez + (z - ez) * q) > ey + (top - ey) * q) clear = false; if (clear) seen += v; }
       const worth = suits * (0.15 + seen) * (0.88 + 0.24 * rnd(j + 7777));
       if (seen > 0.5 && (!best || worth > best.worth)) best = { s: Math.round(s * 4) / 4, as: `mark:wonder:${w.name}:${seed}:${face.toFixed(3)}:${x.toFixed(2)}:${z.toFixed(2)}`, x, z, r, worth, name: w.name };
     }

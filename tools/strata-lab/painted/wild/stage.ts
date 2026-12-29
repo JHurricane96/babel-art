@@ -61,6 +61,8 @@ const turned = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** The scenes call them by the names they had before the artist made them anew (builds.ts knows both). */
 export const PLAYED: Record<string, string> = { "red-fox": "fox", "brown-hare": "hare", "wild-boar": "boar", "wild-piglet": "piglet" }, played = (k: string) => PLAYED[k] ?? k;
+/** Who is lost in high grass, and a speck from thirty metres: they play nearer to us, where it is kept short (`mown`). */
+const LOW = /^(heron|egret|hare|fox|marmot|meerkat|prairie-dog|otter|beaver|peacock|peahen|owl|lynx|caracal|jackal|coyote|piglet|monkey|panda)$/;
 /** Bodies somebody changes into while a scene plays. */
 const WEARS: Record<string, string[]> = { peacock: ["peacock-dance"] };
 export class Stage {
@@ -95,7 +97,7 @@ export class Stage {
   private placed = new WeakSet<Planned>();
   get all(): readonly Planned[] { return this.planned; }
   /** We are somewhere else: whoever stood there is gone, and may stand there again. */
-  clear() { (this.on = []), this.had.clear(), (this.search = undefined); }
+  clear() { (this.on = []), (this.mown = []), this.had.clear(), (this.search = undefined); }
   /** Whether a scene has that place for itself: no herd is put there, and none runs there. */
   holds(x: number, z: number, r: number, but?: Planned) {
     if (this.off) return false;
@@ -136,6 +138,7 @@ export class Stage {
       try { play = scene.make(of, this.house.place, w.now); } catch (e) { console.warn(`${p.scene} at ${Math.round(p.s)} m:`, e); continue; }
       const o: Show = { p: of, scene, play, id: `scene:${p.scene}:${Math.round(p.s)}`, since: w.now, stood: 0 };
       this.on.push(o), this.house.bring(o, Math.hypot(p.x - w.x, p.z - w.z) > 40);
+      if (LOW.test(p.cast[0]?.[0] ?? "")) this.mow();
       break; // (one a step)
     }
     // (where to look, `about`: it leaps from the whole herd to the one that is run down; the eye goes over)
@@ -161,7 +164,15 @@ export class Stage {
       }
       (o.missed = false), (o.begun = w.now), o.play.begin(w.now);
     }
-    this.on = this.on.filter((o) => !o.over);
+    if (this.on.some((o) => o.over)) (this.on = this.on.filter((o) => !o.over)), this.mown.length && this.mow();
+  }
+  /** Where the grass is short for the small ones: round places, as the ground birds have them (life.ts). It is so from before one sees it till they are gone. */
+  mown: [number, number, number, number][] = [];
+  /** Told when that changes. */
+  changed?: () => void;
+  private mow() {
+    this.mown = this.on.filter((o) => LOW.test(o.p.cast[0]?.[0] ?? "")).flatMap(({ p, scene }): [number, number, number, number][] => { const r = Math.min(13, 6 + 0.6 * scene.room), a = p.face + 0.7; return [[p.x, p.z, r, 0.84], [p.x + 0.6 * r * Math.sin(a), p.z + 0.6 * r * Math.cos(a), 0.7 * r, 0.8]]; });
+    this.changed?.();
   }
   /** Not more of them than there may be: of each kind so many fewer, but one. */
   private fitted(p: Planned, scene: Scene): Planned {
@@ -185,10 +196,10 @@ export class Stage {
   /** Looks for the place where a scene stands best about a metre of the way: open, seen, with room, and near enough to be large in the picture. A try at a time (`next`), as many as there is time for; `best` when it is `done`. (The scout knows the land, but no
    * tree, rock or house, and puts the great ones up to 330 m off, where a stag is three points high.) */
   private *seek(scene: Scene, s0: number, w: Goer, seed: number, was?: Planned): Generator<undefined, Planned | undefined> {
-    const { place, sees } = this.house, great = scene.size === "great", m = w.mark ?? ((q: number) => q), least = Math.max(12, scene.near ?? 0), R = (i: number) => { const v = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
+    const { place, sees } = this.house, great = scene.size === "great", low = LOW.test(was?.cast[0]?.[0] ?? scene.cast[0][0][0]) && !scene.cast.some((c) => c.length > 1 && great), m = w.mark ?? ((q: number) => q), least = Math.max(12, scene.near ?? 0), R = (i: number) => { const v = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
     let best: Planned | undefined, most = 0;
     for (let k = 0; k < 90; k++, yield) {
-      const s = clamp(s0 + (R(k) - 0.5) * (was ? 160 : 120), w.along + 30, w.long - 30), side = was && R(k + 100) < 0.8 ? was.side : R(k + 100) < 0.5 ? -1 : 1, off = least + 26 * R(k + 200) ** 1.5 + (great ? 9 : 0), goes = scene.goes ?? 0, [x0, z0] = w.at(s - 2 - goes), [x1, z1] = w.at(s + 2), l = Math.hypot(x1 - x0, z1 - z0) || 1, [xm, zm] = goes ? [x0, z0] : [(x0 + x1) / 2, (z0 + z1) / 2], x = xm + ((z1 - z0) / l) * off * side, z = zm - ((x1 - x0) / l) * off * side,
+      const s = clamp(s0 + (R(k) - 0.5) * (was ? 160 : 120), w.along + 30, w.long - 30), side = was && R(k + 100) < 0.8 ? was.side : R(k + 100) < 0.5 ? -1 : 1, off = low ? 10 + 9 * R(k + 200) : least + 26 * R(k + 200) ** 1.5 + (great ? 9 : 0), goes = scene.goes ?? 0, [x0, z0] = w.at(s - 2 - goes), [x1, z1] = w.at(s + 2), l = Math.hypot(x1 - x0, z1 - z0) || 1, [xm, zm] = goes ? [x0, z0] : [(x0 + x1) / 2, (z0 + z1) / 2], x = xm + ((z1 - z0) / l) * off * side, z = zm - ((x1 - x0) / l) * off * side,
         [vx, vz] = w.at(Math.max(0, s - clamp(this.back(scene) * off, 16, 90))),
         // (turned so that it is seen from the side it asks to be seen from)
         face = goes ? Math.atan2(x1 - x0, z1 - z0) + 0.3 * (R(k + 400) - 0.5) : Math.atan2(vx - x, vz - z) - (scene.from ?? 6.283 * R(k + 300)) + 0.4 * (R(k + 400) - 0.5),

@@ -16,6 +16,7 @@ const HUNTERS: Record<string, { v: number; tires: number; long: number; near: nu
   lynx: { v: 1.5, tires: 0.04, long: 7, near: 8, from: 20, picks: 0.6, splits: 0.2, tries: [1, 2], cat: true }, caracal: { v: 1.55, tires: 0.04, long: 7, near: 8, from: 20, picks: 0.6, splits: 0.2, tries: [1, 2], cat: true }, fox: { v: 1.35, tires: 0.02, long: 9, near: 9, from: 20, picks: 0.5, splits: 0.1, tries: [1, 3] },
   bear: { v: 1.15, tires: 0.02, long: 9, near: 18, from: 34, picks: 1.5, splits: 0.6, tries: [1, 1.9] }, "bear-white": { v: 1.1, tires: 0.02, long: 8, near: 16, from: 32, picks: 1.5, splits: 0.6, tries: [1, 1.9] },
 };
+HUNTERS["red-fox"] = HUNTERS.fox;
 const HERD_FIRST = /^(caribou|stag|hind)$/;
 type Mood = "grazes" | "looks" | "flees" | "settles";
 class Hunt extends Scene0 {

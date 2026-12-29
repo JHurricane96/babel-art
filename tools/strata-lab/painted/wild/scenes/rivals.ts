@@ -17,6 +17,7 @@ const HOW: Record<string, { way: Way; from: number; often: [number, number]; gap
   panda: { way: "strike", from: 1, often: [2, 4], gap: 0.95, hold: 2, up: 0.32 }, hare: { way: "strike", from: 0.4, often: [3, 6], gap: 0.36, hold: 1.1, up: 0.13 }, fox: { way: "strike", from: 0.5, often: [2, 3], gap: 0.6, hold: 0.8, up: 0.2 }, boar: { way: "run", from: 4, often: [2, 4], gap: 1.3 }, marmot: { way: "strike", from: 0.5, often: [3, 6], gap: 0.42, hold: 1.4, up: 0.12 }, "prairie-dog": { way: "strike", from: 0.4, often: [3, 5], gap: 0.32, hold: 1.2, up: 0.1 },
   giraffe: { way: "necks", from: 2.2, often: [4, 7], gap: 1.2 },
 };
+(HOW["brown-hare"] = HOW.hare), (HOW["red-fox"] = HOW.fox), (HOW["wild-boar"] = HOW.boar);
 const FEMALE = /hind|ewe|calf|cow|hen/;
 type Part = "wait" | "meet" | "beside" | "face" | "apart" | "come" | "push" | "rest" | "chase" | "after";
 class Rivals extends Scene0 {

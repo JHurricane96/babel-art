@@ -327,6 +327,8 @@ export const canyon = ({ x, z, base, s, d }: { x: number; z: number; base: numbe
   const T = C.town; if (T && u > -80 && u < 60 && Math.abs(s - T.at) < T.half + 22) { const ds = (s - T.at) * T.k, t = smooth(T.half + 22, T.half - 2, Math.abs(ds));
     /* (a point every 2 m: the land keeps so far behind the walls that are built before it, or its corners come through) */ const back = townBack(ds, C) - 1.7, step = townStep(ds, C) - 1.7, floor = W + (u < step ? T.step * smooth(step, step - 1.6, u) : 0) + 0.15 * (vnoise(x / 4, z / 4, 679) - 0.5), wall = Math.min(plain, W + 34 + 1.5 * (vnoise(x / 9, z / 9, 680) - 0.5));
     h = lerp(h, u < back ? Math.max(h, lerp(floor, wall, smooth(back, back - 2.6, u))) : u <= T.edge ? floor : Math.min(h, W + line([[0, 0], [2.5, -9], [6, -34], [16, -50]], u - T.edge)), t); }
+  // (and at both its ends the wall itself comes forward and takes in the ends of the rock over it: they hung there as thin blades, with the sky between them and the wall, 29 December 2026)
+  if (T && u < -13 && u > -90) { const o = Math.abs(s - T.at) - T.half, k = smooth(-13, -3, o) * smooth(58, 16, o); if (k > 0) h = Math.max(h, Math.min(plain, lerp(h, W + line([[-66, 78], [-57, 50], [-32, 33], [-24, 22], [-14, 0]], u + 3 * (vnoise(s / 7, h / 9, 556) - 0.5)), k))); }
   // the bay with the spring; under the planks the water has its bed
   const bay = C.spring && springBay(C, C.spring, s, u, x, z, h), dry = void1 || (bay && bay.level > -1e8 && u > -14) ? 0 : 1; if (bay) h = bay.h;
   h = lerp(h, W - 0.5 * bedAt(C, s, 0) + 0.15 * (vnoise(x / 5, z / 5, 539) - 0.5), smooth(lerp(s < C.down[0] || s > C.up[1] ? 14 : 34, 11, smooth(3, 9, Math.abs(h - W))), 6, off) * dry);
