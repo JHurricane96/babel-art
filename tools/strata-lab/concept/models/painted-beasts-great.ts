@@ -89,9 +89,11 @@ const WHITE: Build = sized(
 );
 
 // ---- The wolf, 0.8 m at the shoulder: long legged and narrow, dark over the back, pale below and on its legs and cheeks.
-const WF = { coat: hex("#66696f"), dark: hex("#35383e"), pale: hex("#93959a"), nose: hex("#222223"), warm: hex("#716b65") };
+// (pale with a dark line along the back: whatever ground it is seen on, one of the two stands out from it. It was dark grey, and lost before bushes and in the shade; tried in the page side by side, 2026-12-29)
+const WF = { coat: hex("#a39c8f"), dark: hex("#26262a"), pale: hex("#d0c9bb"), nose: hex("#222223"), warm: hex("#a59c8e") };
 /** `edge`: from where to where round it the dark of its back comes in (0 level, 1 on top). */
 export const wolf = (WF: Record<"coat" | "dark" | "pale" | "nose" | "warm", V3>, edge: [number, number] = [0.12, 0.66], low: [number, number] = [-0.25, -0.65]): Build => ({
+  melt: 0.08,
   coat: WF.coat,
   under: WF.pale,
   pale: low,
@@ -153,7 +155,7 @@ export const wolf = (WF: Record<"coat" | "dark" | "pale" | "nose" | "warm", V3>,
     });
   },
 });
-export const WOLF: Build = wolf(WF);
+export const WOLF: Build = wolf(WF, [0.2, 0.78], [-0.05, -0.45]);
 
 // ---- The elephant, 3.1 m at the shoulder: a wall of grey with a dip in its back, great ears, a trunk that hangs, feeds and curls, tusks.
 const EL = { coat: hex("#696665"), dark: hex("#4f4b4b"), dust: hex("#81766b"), tusk: hex("#cfc4ad"), nail: hex("#8d8378") };
