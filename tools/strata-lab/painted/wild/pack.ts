@@ -63,7 +63,7 @@ export abstract class Scene0 implements Played {
   /** Who comes near our road bends along it and away from it, the more the nearer it is: the same pace, another way. */
   protected along(x: number, z: number, vx: number, vz: number): [number, number] {
     const s = Math.hypot(vx, vz), g = this.g, far = this.shy + 7; if (s < 0.3) return [vx, vz]; let d = 99, at = 0; for (const t of [0, 0.6, 1.2]) { const q = g.road(x + vx * t, z + vz * t); if (q < d) (d = q), (at = t); } if (d >= far) return [vx, vz];
-    const t = g.road(x, z) < 16 ? 0 : at * 0.5, a = toRoad(g, x + vx * t, z + vz * t), S = Math.sin(a), C = Math.cos(a), k = clamp((1.25 * (far - d)) / 7), to = vx * S + vz * C; if (to > 0) (vx -= S * to * k), (vz -= C * to * k); (vx -= S * s * 0.45 * k), (vz -= C * s * 0.45 * k); const n = Math.hypot(vx, vz) || 1; return [(vx * s) / n, (vz * s) / n];
+    const t = g.road(x, z) < 16 ? 0 : at * 0.5, a = toRoad(g, x + vx * t, z + vz * t), S = Math.sin(a), C = Math.cos(a), k = clamp((1.25 * (far - d)) / 7), to = vx * S + vz * C; if (to > 0) (vx -= S * to * k), (vz -= C * to * k); /* (outward only who is really too near: a whole herd that was pushed out from fifteen metres on ran off across the land) */ const o = 0.5 * k * clamp((this.shy + 2.5 - d) / 3); (vx -= S * s * o), (vz -= C * s * o); const n = Math.hypot(vx, vz) || 1; return [(vx * s) / n, (vz * s) / n];
   }
   protected flock(H: Body[], mind: (b: Body, i: number) => Mind, room: number) {
     const V = H.map((b) => { const m = b.mid; return { x: m.x, z: m.z, vx: Math.sin(b.yaw) * b.v, vz: Math.cos(b.yaw) * b.v }; });

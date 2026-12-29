@@ -802,7 +802,7 @@ function sweep() {
   if (swept === frames) return; // (nothing drawn since: a check is walking on)
   swept = frames;
   if (sweeping < 0) {
-    if (striping || laying[0] || laying[1] || light.marched.angleTo(light.dir) < 0.0035) return;
+    if (striping || laying[0] || laying[1] || light.turning || light.marched.angleTo(light.dir) < 0.0035) return;
     light.marched.copy(light.dir);
     sweeping = 0;
   }
@@ -842,6 +842,8 @@ async function lay(gi: 0 | 1, x: number, z: number) {
     await Promise.all([shape(wood, wood.wanted(T, at, half(), ahead, true)), shape(low, low.wanted(U, at, half(), ahead, true))]);
   } else if (!gi) await Promise.all([grow(wood, T, make), grow(low, U, make)]);
   await shaded(gi, () => grids.back(gi).tex, s, () => my !== trip);
+  // (what still comes in of the sun's own round is let come in; not for ever, as no time goes by while the walk stands still)
+  for (let k = 0; k < 500 && light.turning && my === trip; k++) await chore(() => {});
   if (my !== trip) return;
   const stand = gi ? undefined : [await sorted(wood, T), await sorted(low, U)];
   await chore(() => {
@@ -948,7 +950,8 @@ async function shaded(gi: 0 | 1, tex: () => THREE.Texture[], s: GridSpec, over: 
   striping++;
   for (let k = 0, sun = resets; k < STRIPS && !over(); k++) {
     if (sun !== resets) (sun = resets), (k = 0);
-    await chore(() => light.hillsOf(gi, { tex: tex(), at: grids.at(s) }, k, STRIPS));
+    // (for where the sun stood when those now shown were worked out, and not for where it is: they change over at once, and whole slopes in a grazing light went from shadow to sun with it: the tester, 2026-12-29. To where it is by then the sun's own round takes them, which comes in slowly)
+    await chore(() => light.hillsOf(gi, { tex: tex(), at: grids.at(s) }, k, STRIPS, light.marched));
   }
   if (over()) return;
   striping--;
@@ -1897,7 +1900,7 @@ function walk(dt: number) {
   // (at a viewpoint all stop and look out; not in a storm, and not at the very end)
   // (what is played beside the way comes before all else: wild/stage.ts; for the great of it they stop, too)
   const calm = !!(them && road1 && lean.on && !squall.shown), look1 = lean.on && !vistas.here ? herds.stage.look(walker(), yaw) : undefined, scene = look1 && !watch.over(look1.id) ? look1 : undefined, m0 = marked(party.mid()),
-    watched = watch.step(time, going, calm ? scene : undefined, !road1?.decks?.some((q) => m0 > q.from - 12 && m0 < q.to + 6)), stop = calm && !watched && vistas.step(dt, eyes.now, m0, going), vista = stop ? vistas.here : undefined;
+    watched = watch.step(time, going, calm ? scene : undefined, !road1?.decks?.some((q) => m0 > q.from - 12 && m0 < q.to + 6)), stop = calm && !watched && (!!vistas.here || !herds.stage.comes(walker(), 330)) && vistas.step(dt, eyes.now, m0, going), vista = stop ? vistas.here : undefined;
   if (watched) vistas.rested(m0);
   if (vista) { const [x, z] = pointAt(road1!.way, road1!.at, vista.m), [x1, z1] = pointAt(road1!.way, road1!.at, vista.m + 8), l = Math.hypot(x1 - x, z1 - z) || 1, k = vista.side * 300; party.look = { x: x + ((z1 - z) / l) * k + ((x1 - x) / l) * 170, z: z - ((x1 - x) / l) * k + ((z1 - z) / l) * 170 }; } else party.look = watched && scene ? { x: scene.x, z: scene.z } : watched ? party.look : undefined;
   resting = stop || watched;

@@ -3,6 +3,7 @@
 // at: [[km, pace, seconds], ...]: from there, so long (`road`: km of the road, as the day's file has them, not of the day's walk). `scene`: a name, put by hand 170 m on from each place, if the day has none there (the stage does it by itself without `&scenes=`).
 // Told of each: at which second of the page's clock and where it began, how far off it was at its best, how far to the side of the picture's middle (1: at its edge), how high the largest of those who take part stands in it (% of its height), how many of them are in it (within its edges, and no land before them), and for which part of its length
 // the middle of it was in the picture. BAD: not in the picture at its best, or smaller than `least` (4%), or hidden: less than `much` (0.15%) of the picture is they, then or three seconds later. NOT: it lay there and never began (at 30x none does). POP: one of them came or went in view, nearer than 250 m.
+// why: 1 has the stage tell of each place it looked for how it went (`Stage.why`).
 // shots: pictures at its best moment and `more` seconds after it began.
 const o = { at: [], least: 4, much: 0.15, wait: 110, shots: 1, more: [], w: 640, h: 360, name: "caught", ...O }, out = [], pics = [], c = document.getElementById("view"), st = P.herds.stage, cam = P.parts.cam;
 const ch = new MessageChannel(), calls = []; ch.port1.onmessage = () => calls.shift()?.(); const rest = async (n = 0) => { const t = performance.now(); do await new Promise((f) => { calls.push(f); ch.port2.postMessage(0); }); while (performance.now() - t < n); };
@@ -21,9 +22,9 @@ for (const [from, pace = 1, secs = 90] of o.at) {
   // (whoever stands there is made and put there before we set out: the page's clock goes faster here than its workers)
   for (let k = 0; k < 400 && (P.busy() || k < 40); k++) (P.step(1e-3), await rest(10));
   if (o.scene) { const w = P.walker(), p = st.find(o.scene, w.along + 170, w); if (p) st.plan([p], true); }
-  P.walk(true, pace); const all = new Map(), t1 = P.time(), pops = []; let was = new Set();
+  P.walk(true, pace); const all = new Map(), t1 = P.time(), pops = [], whys = [st.why]; let why = st.why; const tells = st.tells; st.tells = (s) => { whys.push(`${(P.mark() / 1000).toFixed(3)} km: ${s}`); tells?.(s); }; let was = new Set();
   for (let k = 0; k < 30 * secs; k++) {
-    P.step(1 / 30); P.set({ time: P.time() + 1 / 30 }); if (k % 5 === 0) await rest(); if (k % 6) continue; P.pose(0.2); const t = P.time(), now = new Set();
+    P.step(1 / 30); P.set({ time: P.time() + 1 / 30 }); if (k % 5 === 0) await rest(); if (k % 6) continue; P.pose(0.2); const t = P.time(), now = new Set(); if (st.why !== why && !st.search) (why = st.why), whys.push(why);
     for (const s of st.on) {
       const q = all.get(s.id) ?? { s, n: 0, in: 0, at: undefined }; all.set(s.id, q); now.add(s);
       if (k > 60 && !was.has(s)) { const e = seen(s.p.x, g.height(s.p.x, s.p.z) + 1, s.p.z); if (e.in && e.d < 250) pops.push(`${s.id} came ${e.d.toFixed(0)} m off in view${P.herds.all.find((h) => h.show === s)?.soft ? ", softly" : ""}`); }
@@ -37,8 +38,8 @@ for (const [from, pace = 1, secs = 90] of o.at) {
     for (const s of was) if (!now.has(s)) { const h = s.play.home, e = seen(h.x, g.height(h.x, h.z) + 1, h.z); if (e.in && e.d < 250) pops.push(`${s.id} went ${e.d.toFixed(0)} m off in view`); }
     was = now;
   }
-  P.walk(false);
-  out.push(`${km} km, ${pace}x, ${secs} s, to ${(P.where().day / 1000).toFixed(3)} km: ${all.size} on${pops.map((p) => "\n    POP " + p).join("")}`);
+  P.walk(false); st.tells = tells; for (const s of all.keys()) { const n = all.get(s).s.note; if (n) whys.push(`${s}: ${n}`); }
+  out.push(`${km} km, ${pace}x, ${secs} s, to ${(P.where().day / 1000).toFixed(3)} km: ${all.size} on${pops.map((p) => "\n    POP " + p).join("")}${o.why ? whys.map((p) => "\n    why: " + p).join("") : ""}`);
   for (const [id, q] of all) out.push(q.n ? (q.at ? `    ${q.at.mid.in && q.at.tall >= o.least && Math.min(q.at.much, q.at.then ?? 9) >= o.much ? "ok " : "BAD"} ${id} begun at ${(q.day / 1000).toFixed(3)} km; at its best (${(q.at.km / 1000).toFixed(3)} km) ${q.at.mid.d.toFixed(0)} m off (${q.at.road.toFixed(0)} m from the road${q.s.p.off === undefined ? "" : `, ${q.s.p.off.toFixed(0)} when it was gone through`}), ${q.at.mid.in ? "in the picture" : "NOT in the picture"} at ${q.at.mid.u.toFixed(2)}, ${q.at.many} of ${q.at.of} in it, the largest ${q.at.tall.toFixed(1)}% high, ${q.at.much.toFixed(2)}% of the picture is them${q.at.then === undefined ? "" : `, ${q.at.then.toFixed(2)}% three seconds later`}; its middle in the picture for ${((100 * q.in) / q.n).toFixed(0)}% of it` : `    ... ${id} begun, and not yet at its best`) : `    NOT ${id} ${q.s.missed ? "(too late for it)" : `(${(Math.hypot(q.s.p.x - P.where().x, q.s.p.z - P.where().z)).toFixed(0)} m off at the end)`}`);
 }
 // how much of the picture (% of it) is different without them: what stands before them, or is as dark as they are, hides them, however large they are

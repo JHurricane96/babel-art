@@ -105,6 +105,17 @@ export const moor = ({ x, z, base, s, d }: { x: number; z: number; base: number;
   h = lerp(h, W + 0.4 * fine, smooth(lerp(16, 4.6, wet) + 2.6 * (vnoise(x / 3.4, z / 3.4, 564) - 0.5), 1.6, off));
   return { h: base + h, level: base + MOORWATER };
 };
+/** One thing beside the way (the pass has them too: marks.ts). */
+export function loom(p: Moor["looms"][number], day: number): Piece[] {
+  const toWay = (d: number) => (d < 0 ? 0 : Math.PI);
+  const pine = (p: Moor["looms"][number], i: number, s: number, d: number, h: number): Piece => ({ model: "onetree", seed: (p.seed + i) % 6, params: { kind: "cliff-pine", h }, s, d, to: "out", round: toWay(d) + Math.PI + 0.5 * (hash2(i, p.seed, 595) - 0.5), reach: 0.42 * h });
+  return p.kind === "grove" ? Array.from({ length: 5 + (p.seed % 3) }, (_, i): Piece => { const k = Math.sign(p.d); return pine(p, i, p.s + 9 * (i - 2.5) + 5 * hash2(i, p.seed, 588), p.d + k * 13 * hash2(i, p.seed, 589), 7.5 + 4.5 * hash2(i, p.seed, 590)); })
+    // (in pieces, some of them gone: the heath goes through between)
+    : p.kind === "oldwall" ? Array.from({ length: 11 }, (_, i): Piece => ({ model: "fieldwall", seed: (p.seed + i) % 6, to: "out", s: p.s + 6.1 * (i - 5), d: p.d + Math.sign(p.d) * 2.2 * Math.sin(i / 2.6 + p.seed), round: 0.12 * Math.cos(i / 2.6 + p.seed) })).filter((_, i) => hash2(i, p.seed + day, 591) > 0.24)
+    : p.kind === "blocks" ? Array.from({ length: 7 }, (_, i): Piece => { const size = (i < 2 ? 1.2 : 0.8) + 0.7 * hash2(i, p.seed, 594); return { model: `painted-${["outcrop", "erratic", "boulder"][i % 3]}-granite`, seed: (p.seed + i) % 6, s: p.s + 34 * (hash2(i, p.seed, 592) - 0.5), d: p.d + Math.sign(p.d) * 16 * hash2(i, p.seed, 593), round: 2 * i, size, reach: [4.8, 2.7, 1.4][i % 3] * size }; })
+    : p.kind === "stone" ? [{ model: "menhir", seed: p.seed, params: { h: 3.8 + 0.5 * p.seed }, s: p.s, d: p.d, round: p.s }] : p.kind === "three" ? [0, 1, 2].map((i): Piece => ({ model: "menhir", seed: (p.seed + i) % 6, params: { h: 2.8 + 1.1 * ((i + p.seed) % 3) }, s: p.s + 3.4 * Math.cos(2.1 * i + p.s), d: p.d + 3.4 * Math.sin(2.1 * i + p.s), round: 2.1 * i }))
+    : p.kind === "pine" ? [pine(p, 0, p.s, p.d, 6 + 0.9 * p.seed)] : p.kind === "cairn" ? [{ model: "cairn", seed: p.seed, s: p.s, d: p.d, size: 1.5 }] : [{ model: "ruin", seed: p.seed, s: p.s, d: p.d, to: "out", round: toWay(p.d), size: 0.95 }];
+}
 /** What stands there (marks.ts). A thing's front looks at the way: `out` is to the right, so it is turned round on that side. */
 export function moorMarks(): Piece[][] {
   const M = MOOR, toWay = (d: number) => (d < 0 ? 0 : Math.PI), out: Piece[][] = [], G = M.ring, K = M.castle, T = M.tarn, R = M.rows;
@@ -119,13 +130,7 @@ export function moorMarks(): Piece[][] {
   for (const p of M.stones) out.push([{ model: "painted-waystone", seed: p.seed % 3, s: p.s, d: p.d, to: "out", round: toWay(p.d) }]);
   for (const p of M.lone) out.push([{ model: "menhir", seed: Math.round(p.s) % 6, params: { h: p.tall }, s: p.s, d: p.d, round: p.s }]);
   // (the wind has bent them all to one side, 7 to 21 m out: away from the way, always. Turned by chance some leaned over it, and the camera went through one; `party`, 30 December 2026)
-  const pine = (p: Moor["looms"][number], i: number, s: number, d: number, h: number): Piece => ({ model: "onetree", seed: (p.seed + i) % 6, params: { kind: "cliff-pine", h }, s, d, to: "out", round: toWay(d) + Math.PI + 0.5 * (hash2(i, p.seed, 595) - 0.5), reach: 0.42 * h });
-  for (const p of M.looms) out.push(p.kind === "grove" ? Array.from({ length: 5 + (p.seed % 3) }, (_, i): Piece => { const k = Math.sign(p.d); return pine(p, i, p.s + 9 * (i - 2.5) + 5 * hash2(i, p.seed, 588), p.d + k * 13 * hash2(i, p.seed, 589), 7.5 + 4.5 * hash2(i, p.seed, 590)); })
-    // (in pieces, some of them gone: the heath goes through between)
-    : p.kind === "oldwall" ? Array.from({ length: 11 }, (_, i): Piece => ({ model: "fieldwall", seed: (p.seed + i) % 6, to: "out", s: p.s + 6.1 * (i - 5), d: p.d + Math.sign(p.d) * 2.2 * Math.sin(i / 2.6 + p.seed), round: 0.12 * Math.cos(i / 2.6 + p.seed) })).filter((_, i) => hash2(i, p.seed + M.seed, 591) > 0.24)
-    : p.kind === "blocks" ? Array.from({ length: 7 }, (_, i): Piece => { const size = (i < 2 ? 1.2 : 0.8) + 0.7 * hash2(i, p.seed, 594); return { model: `painted-${["outcrop", "erratic", "boulder"][i % 3]}-granite`, seed: (p.seed + i) % 6, s: p.s + 34 * (hash2(i, p.seed, 592) - 0.5), d: p.d + Math.sign(p.d) * 16 * hash2(i, p.seed, 593), round: 2 * i, size, reach: [4.8, 2.7, 1.4][i % 3] * size }; })
-    : p.kind === "stone" ? [{ model: "menhir", seed: p.seed, params: { h: 3.8 + 0.5 * p.seed }, s: p.s, d: p.d, round: p.s }] : p.kind === "three" ? [0, 1, 2].map((i): Piece => ({ model: "menhir", seed: (p.seed + i) % 6, params: { h: 2.8 + 1.1 * ((i + p.seed) % 3) }, s: p.s + 3.4 * Math.cos(2.1 * i + p.s), d: p.d + 3.4 * Math.sin(2.1 * i + p.s), round: 2.1 * i }))
-    : p.kind === "pine" ? [pine(p, 0, p.s, p.d, 6 + 0.9 * p.seed)] : p.kind === "cairn" ? [{ model: "cairn", seed: p.seed, s: p.s, d: p.d, size: 1.5 }] : [{ model: "ruin", seed: p.seed, s: p.s, d: p.d, to: "out", round: toWay(p.d), size: 0.95 }]);
+  for (const p of M.looms) out.push(loom(p, M.seed));
   return out;
 }
 

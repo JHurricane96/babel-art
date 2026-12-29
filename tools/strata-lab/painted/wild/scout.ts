@@ -166,10 +166,12 @@ export function scout(R: Range, H: Hours, life: Lived, seed: number, more: { bus
     }
   }
   // -- what it is worth, as the camera and the three go by it; and where the three stop
-  let stopped = -1e9;
+  // (first for what one waits a day for, a hunt above all: on 30 December 2026 they would have stood for a quarrel of musk oxen, and not two kilometres on for a whole herd crossing a river; then for the rest, where there is time between)
+  const stops: number[] = [], stands = (which: (p: Planned) => boolean) => { for (const p of planned) if (!p.stop && which(p) && stops.every((s) => Math.abs(p.s - s) > 2600)) (p.stop = true), stops.push(p.s); };
+  stands((p) => /^(hunt|ring|crossing)$/.test(p.scene) && !p.cast.some(([k]) => /hare/.test(k)));
+  stands((p) => p.size === "great" || (p.size === "middle" && p.worth > 0.62));
   for (const p of planned) {
     p.worth = Math.round(Math.min(1, p.worth) * 100) / 100;
-    if ((p.size === "great" || (p.size === "middle" && p.worth > 0.62)) && p.s - stopped > 2600) (p.stop = true), (stopped = p.s);
     p.cast = p.cast.map(([k, n]) => [k, Math.min(n, 24)]);
   }
   return { planned, near: near.length, tried, put: set };
