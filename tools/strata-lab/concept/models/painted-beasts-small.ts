@@ -132,11 +132,11 @@ function small(o: Small): Build {
 }
 /** A tail that lies along behind it, round or flat, over the ground. */
 const trail = (long: number, r: (t: number) => number, x: number, y: number, c: (t: number) => V3, flat = 0) => (k: Kit) => {
-  const n = [4, 7, 12][k.detail],
+  const n = [6, 11, 20][k.detail],
     side = k.pose.tail < 0.5 ? k.pose.tail : 0,
     up = smooth(0.3, 0.7, k.pose.tail),
     root = k.B(x, y),
-    at = (t: number): V3 => [root[0] - long * t * lerp(0.94, 1, up), Math.max(flat ? 0.02 : r(t) + 0.005, lerp(root[1] - long * 0.9 * t * (1 - 0.35 * t) - (up ? -long * 0.7 * t * up : 0), root[1], 0)), root[2] + 1.6 * side * long * t * t];
+    at = (t: number): V3 => [root[0] - long * t * lerp(0.94, 1, up), (() => { const low = flat ? 0.02 : r(t) + 0.005, down = low + Math.max(0, root[1] - low) * Math.exp(-(((2.1 * long * t) / Math.max(0.05, root[1])) ** 1.35)); return lerp(down, Math.max(low, root[1] - 0.12 * long * t), up); })(), root[2] + 1.6 * side * long * t * t];
   if (!flat) return k.rod(Array.from({ length: n + 1 }, (_, i) => at(i / n)), Array.from({ length: n + 1 }, (_, i) => r(i / n)), (i) => c(i / n), 0.06);
   const J = [2, 4, 6][k.detail];
   k.sheet(Array.from({ length: J + 1 }, (_, j) => Array.from({ length: n + 1 }, (_, i): V3 => { const t = i / n, q = at(t), w = r(t) * flat * Math.sqrt(Math.max(0.02, 1 - Math.max(0, (t - 0.72) / 0.28) ** 2)); return [q[0], q[1] + 0.02, q[2] + (2 * j / J - 1) * w]; })), 0.03, (o) => c(o));

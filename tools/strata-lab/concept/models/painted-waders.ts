@@ -48,7 +48,7 @@ export interface Wader {
   more: (k: Bird) => void;
 }
 /** How a bird is held in the air: its body and neck, its feet (m along and up from under the hip), its wings (degrees up from level, inner and outer half; how far they are folded, 0 to 1), its tail (0 to 1). */
-export interface Air { hold: Hold; rise: number; foot: [number, number]; inner: number; outer: number; fold: number; fan: number }
+export interface Air { hold: Hold; rise: number; foot: [number, number]; inner: number; outer: number; fold: number; fan: number; /** Its feet go as the clip has them: it is on the ground, only its wings are open. */ steps?: boolean }
 interface Bird {
   B: (x: number, y: number, z?: number) => V3;
   N: (s: number, up: number, z?: number) => V3;
@@ -92,7 +92,8 @@ export function wade(b: Wader, clip: ClipName, u: number, detail: number, air?: 
     if (b.hold.strike) hold = between(hold, b.hold.strike, hit);
     if (clip === "graze") (turn = b.sweep * Math.sin(w)), (hold = { ...hold, bill: hold.bill + (b.sweep > 10 ? 5 * Math.sin(w * 3) : 0) });
   }
-  if (air) (hold = air.hold), (rise = air.rise), (turn = 0), (feet = [0, 1].map((i) => ({ x: air.foot[0] + 0.03 * b.hip * (i ? 1 : -1), y: air.foot[1], lean: 40 })));
+  if (air?.steps) (rise = air.rise);
+  else if (air) (hold = air.hold), (rise = air.rise), (turn = 0), (feet = [0, 1].map((i) => ({ x: air.foot[0] + 0.03 * b.hip * (i ? 1 : -1), y: air.foot[1], lean: 40 })));
   const tl = hold.tilt * DEG,
     hipY = b.hip + rise,
     B = (x: number, y: number, z = 0): V3 => [x * Math.cos(tl) - y * Math.sin(tl), hipY + x * Math.sin(tl) + y * Math.cos(tl), z],
@@ -253,7 +254,7 @@ export function flying(b: Wader, o: { beat: number; speed: number; neck: Hold; u
       return {
         hold: h,
         rise: lerp(0, 0.1 * b.hip, Math.sin(Math.PI * clamp(u * 1.6))),
-        foot: [lerp(lerp(tuck[0], 0.35 * b.hip, down), 0.02 * b.hip, smooth(0.5, 0.8, u)), lerp(tuck[1], 0, down)],
+        foot: [lerp(lerp(tuck[0], 0.2 * b.hip, down), 0.02 * b.hip, smooth(0.5, 0.8, u)), lerp(tuck[1], 0, down)],
         inner: lerp(lerp(o.up, 38, rear) + 24 * beat * (1 - still), 30, still),
         outer: lerp(lerp(o.up, 26, rear) + 34 * beat * (1 - still), 10, still),
         fold: smooth(0.66, 1, u),
@@ -261,6 +262,39 @@ export function flying(b: Wader, o: { beat: number; speed: number; neck: Hold; u
       };
     };
   return { under: 0.2, ...beast(b, (clip, u, detail) => wade(b, clip, u, detail, air(clip, u)), { walk: { stride: o.speed * o.beat, seconds: o.beat }, run: { stride: o.speed * 3, seconds: 3 } }) };
+}
+
+/** A bird that dances on the spot, its wings half open. `graze` is the round, some 5 s: a bow, a leap with both feet off the ground and its head thrown back, down again softly;
+ * `walk` goes by with its wings out; `run` is as on the ground, wings half open; `raise` folds them and stands (its end is that of the bird itself), so played backwards it begins to dance. */
+export function dancing(b: Wader): Beast4 {
+  const calm: Hold = { neck: [50, 88, 96, 82, 24], bill: -6, tilt: 10 },
+    bow: Hold = { neck: [-8, -40, -56, -40, -6], bill: -30, tilt: -20 },
+    back: Hold = { neck: [78, 104, 118, 108, 88], bill: 72, tilt: 34 },
+    held = (t: number, a: Hold, z: Hold): Hold => between(a, z, t),
+    air = (clip: ClipName, u: number): Air | undefined => {
+      const w = u * TAU,
+        open: Air = { hold: calm, rise: -0.015 * b.hip, foot: [0.02 * b.hip, 0], inner: 24, outer: 6, fold: 0.42, fan: 0.5 };
+      if (clip === "walk" || clip === "run") return undefined;
+      if (clip === "raise") { const t = smooth(0, 1, u); return { ...open, hold: held(t, calm, b.hold.look), rise: open.rise * (1 - t), foot: [0.02 * b.hip, 0], inner: lerp(24, 30, t), outer: lerp(6, 10, t), fold: lerp(0.42, 1, t), fan: lerp(0.5, 0, t) }; }
+      const down = smooth(0.02, 0.2, u) * smooth(0.42, 0.28, u),
+        s = clamp((u - 0.42) / 0.28),
+        up = 4 * s * (1 - s),
+        thrown = smooth(0.38, 0.52, u) * smooth(0.86, 0.68, u),
+        // it gathers itself before the leap, and gives at the knee after it
+        dip = Math.max(smooth(0.28, 0.38, u) * smooth(0.46, 0.41, u), smooth(0.66, 0.73, u) * smooth(0.92, 0.76, u));
+      return {
+        hold: held(thrown, held(down, calm, bow), back),
+        rise: open.rise - 0.13 * b.hip * dip + 0.62 * b.hip * up,
+        foot: [0.02 * b.hip - 0.12 * b.hip * up, up > 0.001 ? 0.52 * b.hip * up : 0],
+        inner: 24 - 18 * down + 34 * thrown + 8 * Math.sin(w * 2) * (1 - thrown),
+        outer: 6 - 26 * down + 40 * thrown,
+        fold: 0.42 + 0.12 * down - 0.34 * thrown,
+        fan: 0.5 + 0.4 * thrown,
+      };
+    };
+  // (on its way it is the bird that walks, with these wings)
+  const step2 = (clip: ClipName, u: number, detail: number) => wade(b, clip, u, detail, air(clip, u) ?? { hold: { ...b.hold[clip === "run" ? "run" : "walk"] }, rise: (clip === "walk" ? 0.012 : 0.03) * b.hip * (Math.cos(2 * u * TAU - 0.4) - 1), foot: [0, 0], inner: 26 + 6 * Math.sin(u * TAU * 2), outer: 8 + 9 * Math.sin(u * TAU * 2 - 0.8), fold: 0.34, fan: 0.5, steps: true });
+  return beast(b, step2, b);
 }
 
 // ---- The flamingo, 1.35 m with its neck up: pale rose, deeper on the wing, black along the wing's lower edge and the bill's tip.
@@ -416,5 +450,7 @@ export const WADING: Record<string, Beast4> = {
   ...Object.fromEntries(Object.entries({ ...WADERS, ...GREAT_BIRDS }).map(([name, b]) => [name, beast(b, (clip, u, detail) => wade(b, clip, u, detail))])),
   "vulture-flying": flying(GREAT_BIRDS.vulture, { beat: 0.5, speed: 11, neck: { neck: [-6, 4, 2, -8, -16], bill: -22, tilt: 0 }, up: 9 }),
   "eagle-flying": flying(GREAT_BIRDS.eagle, { beat: 0.42, speed: 12, neck: soar(0), up: 13 }),
+  "crane-dancing": dancing(GREAT_BIRDS.crane),
+  "crane-flying": flying(GREAT_BIRDS.crane, { beat: 0.55, speed: 12, neck: { neck: [6, 6, 4, 2, 0], bill: -4, tilt: 0 }, up: 5 }),
   "pelican-flying": flying(GREAT_BIRDS.pelican, { beat: 0.6, speed: 11, neck: { neck: [60, 128, 120, 40, 0], bill: -10, tilt: 0 }, up: 4 }),
 };
