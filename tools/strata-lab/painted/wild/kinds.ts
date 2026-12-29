@@ -84,6 +84,8 @@ export interface Played {
   done(now: number): number;
   /** We are gone, or it is no longer wanted: they go off as they would, and are out of the way by the moment that comes back. Never at once. */
   leave(now: number): number;
+  /** Where to look just now, and how much room that takes (m): those it is about. */
+  about?(): { x: number; z: number; r: number };
   /** Dust, water, snow thrown up; what lies there afterwards: where, what, how much (0 to 1). */
   marks?(now: number): { is: "dust" | "splash" | "snow" | "carcass" | "tracks"; x: number; z: number; r: number; much: number; /** So high over the ground (m), if not on it: water or dust thrown over a back, that comes down from there. */ up?: number }[];
 }
@@ -99,6 +101,8 @@ export interface Scene {
   as?: string;
   /** Its animals go by the clips of beasts.ts; else they hang on the skeleton (rig.ts), and the card has them as `wolf+`. */
   clips?: boolean;
+  /** How far along its `face` it has gone by its best moment (m): it is put so much before the place, and goes the way we go. */
+  goes?: number;
   /** Its middle lies no nearer to the road than that (m). */
   near?: number;
   /** From `begin` to its end (s): the shortest and longest; and when its best moment comes. */

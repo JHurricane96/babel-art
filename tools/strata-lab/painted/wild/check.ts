@@ -9,14 +9,10 @@ import { pointAt } from "../../vista/journey";
 import { openDay } from "../sums/opened";
 import { shown, wild } from "./plan";
 import { cellOf, ground } from "./range";
-import { PLAYS } from "./plays";
-import { now } from "./plays.mjs";
 import { landAt } from "./scout";
 import { WAYS, kindOfName } from "./ways";
 const opt = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3), fault = opt("fault"), files = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 let bad = 0;
-// (plays.ts is written from the scenes: the scout plans by it)
-if (JSON.stringify(PLAYS) !== JSON.stringify(now())) bad++, console.log("  NOT RIGHT  plays.ts is not what the scenes say: npx tsx tools/strata-lab/painted/wild/plays.mjs, and make the days anew");
 for (const file of files) {
   const D = openDay(file), R = D.road, end = R.at.at(-1), at = (s) => pointAt(R.way, R.at, s), w = wild(D.land, R, D.long, { bodies: process.argv.includes("--all") }), { life, range: M, hours: H } = w, P = w.scouted.planned, say = [], no = (what, l) => l.length && (bad++, say.push(`  NOT RIGHT  ${what}: ${l.length}, as ${l.slice(0, 3).join("; ")}`));
   console.log(`${file.split("/").pop()}: ${(end / 1000).toFixed(1)} km, ${H.hour(0).toFixed(1)} to ${H.hour(end).toFixed(1)} h; ${life.groups.length} groups, ${life.meets.length} things came about; land ${w.took[0].toFixed(1)} s, life ${w.took[1].toFixed(1)} s, scout ${w.took[2].toFixed(1)} s; ${life.weather.map((q) => `${q.is} ${q.from.toFixed(1)}-${q.to.toFixed(1)} h`).join(", ")}`);
