@@ -329,7 +329,7 @@ export class Stage {
         p: Planned = { ends: "", worth: 0.7, seed: seed % 100003, ...was, scene: scene.name, size: scene.size, s: m(s), x, z, face, side: side as 1 | -1, cast, toward, on: undefined, again: undefined, lived: undefined, runs: undefined, ...(goes ? { spot: [tx, tz] as [number, number] } : {}), seen: [m(Math.max(0, s - (see > 0.9 ? 130 : 70))), m(Math.min(w.long, s + 20))] },
         // (and where the way bends off just then, it would lie beside the picture)
         [ax, az] = w.at(Math.max(0, s - this.before(scene, off, few, toward) + 7)), /* (where it is at its best, not where it begins: a hunt begins behind us) */ aside = Math.abs(turned(Math.atan2(tx - vx, tz - vz) - Math.atan2(ax - vx, az - vz))),
-        fit = scene.needs(p, place), fine = fit * see * Math.max(0.3, 1.25 - (off - least) / 45) * clamp(1 - (aside - 0.5) / 0.5, 0.05, 1);
+        fit = scene.needs(p, place), /* (horses grazed through somebody who sat there; 20261229, 33.8 km) */ alone = this.house.others?.(x, z, Math.max(4, 0.7 * scene.room)) ? 0.4 : 1, fine = fit * alone * see * Math.max(0.3, 1.25 - (off - least) / 45) * clamp(1 - (aside - 0.5) / 0.5, 0.05, 1);
       // (trees between us and it, on the last of the way there: they hide more than the land does)
       const v = fine > 0.5 * most ? fine * [eyes[1], eyes[2], eyes[3]].reduce((a, [q, r]) => a + this.house.open(q, r, tx, tz) ** 3 / 3, 0) : 0;
       if (fit <= 0) no.unfit++; else if (v < FAIR) no.hidden++;
@@ -419,7 +419,7 @@ export class Stage {
     try { play = run.play = scene.make(this.fitted(p, scene), run.place, 0); } catch { return undefined; }
     const runs = new Set<number>(), seen = (n: number) => { if (n % 12 === 0) for (const o of play.animals) { const m = o.at(t); runs.add(square(m.x, m.z)); } };
     while (play.readies && !play.readies(0.3)) yield;
-    dueAt(play, wait, 0); for (; clockOf(play) < wait && t < 3 * wait; t += 1 / 60, yield) (run.now = t), play.live(t);
+    dueAt(play, wait, 0); for (; clockOf(play) < wait && t < 3 * wait; t += 1 / 60, yield) (run.now = t), play.live(t), seen(6 + Math.round(t * 60));
     till = t + scene.best; if (clockOf(play) > 1e8) play.begin(t);
     let n = 0; for (const t0 = t; t < t0 + scene.best; t += 1 / 30, yield) (run.now = t), play.live(t), seen(n++);
     const a = { ...(play.about?.() ?? play.home) }, who: [number, number][][] = [t, t - 2].map((t1) => play.animals.map((o) => { const m = o.at(t1); return [m.x, m.z]; }));
