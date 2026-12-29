@@ -134,7 +134,7 @@ export class Stage {
   private before(scene: Scene | undefined, off: number, cast?: readonly (readonly [string, ...unknown[]])[]) { const little = tiny(scene, cast), back = little ? 1.1 : this.back(scene);
     // (a phone held upright sees half as much to the sides, and the camera turns only so far: there from farther off, where it lies less aside)
     // (and at a walk a great one from further off: we stand and look at it, and it does not always go where it went when it was gone through)
-    return clamp((off / Math.tan(Math.min(Math.atan(1 / back), 0.95 * this.half + 0.17))) * (scene?.size === "great" && this.gets() < 3 ? 1.4 : 1), little ? 8 : 13, 90); }
+    return clamp((off / Math.tan(Math.min(Math.atan(1 / back), 0.95 * this.half + 0.17))) * (scene?.size === "great" && (this.gets() < 3 || /* (and what comes toward us is beside us soon after) */ (typeof scene.goes === "function" ? scene.goes((cast ?? []) as [string, number][]) : (scene.goes ?? 0)) < 0) ? 1.4 : 1), little ? 8 : 13, 90); }
   private half = 0.63;
   private metre(m: number, w: Goer) { return w.of ? w.of(m) : m; }
   step(w: Goer, dt: number) {
