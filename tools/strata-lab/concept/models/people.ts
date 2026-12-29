@@ -336,7 +336,8 @@ function person(seed: number, P: Params, W?: Worker): { out: MeshData[]; hands: 
         hem = v < 0.04 ? 0.82 : 1;
       return worn(tone(dye(y), (1 - 2.7 * f * (0.62 - pleat(a, y))) * hem * (0.94 + 0.08 * smooth(-0.5, 0.4, y))), u * 3, y);
     },
-    (u) => [Math.cos(u * 6.283), 0.25, Math.sin(u * 6.283)],
+    // (bent double, a back faces the sky and not backward: out is away from the spine)
+    (u, v) => { if ((S?.bend ?? 0) < 0.9) return [Math.cos(u * 6.283), 0.25, Math.sin(u * 6.283)]; const [y, x] = body(v); return norm(sub(skin3(u * 6.283, v), sp(y, x, 0))); },
   );
   // the dark inside, seen under the hem
   {
@@ -401,7 +402,7 @@ function person(seed: number, P: Params, W?: Worker): { out: MeshData[]; hands: 
             rr = 0.076 + 0.045 * v + 0.01 * Math.sin(3 * a);
           return sp(0.535 + 0.095 * v * (0.8 + 0.2 * -Math.cos(a)), (rr + 0.006 + o) * Math.cos(a) - 0.004, (rr + 0.012 + o) * Math.sin(a));
         };
-        for (const o of [0, -0.012]) sheet(m, fine ? 26 : 9, fine ? 5 : 2, (u, v) => cu(u, v, o), (u, v) => worn(tone(coat, o ? 0.6 : 0.95 + 0.2 * v), u, v), (u) => mul([Math.cos(lerp(0.42, 5.863, u)), 0, Math.sin(lerp(0.42, 5.863, u))], o ? -1 : 1), false);
+        for (const o of [0, -0.012]) sheet(m, fine ? 26 : 9, fine ? 5 : 2, (u, v) => cu(u, v, o), (u, v) => worn(tone(coat, o ? 0.6 : 0.95 + 0.2 * v), u, v), (u) => { const a = lerp(0.42, 5.863, u); return mul((S?.bend ?? 0) < 0.9 ? [Math.cos(a), 0, Math.sin(a)] : norm(sub(cu(u, 0.5, 0), sp(0.58, 0, 0))), o ? -1 : 1); }, false);
         if (fine) strap(Array.from({ length: 17 }, (_, i) => cu(i / 16, 1, -0.006)), 0.008, tone(coat, 1.15));
       }
     }
@@ -528,8 +529,14 @@ function person(seed: number, P: Params, W?: Worker): { out: MeshData[]; hands: 
   if (headKind === "hat") {
     const slope = look * 0.35,
       by = (x: number) => 0.822 + slope * x,
-      band = tone(hat, 0.5);
-    if (detail === 0) loft(m, [ring(sp(0.812, hx), 0.235, 0.235), ring(sp(0.832, hx), 0.112, 0.118), ring(sp(0.925, hx - 0.01), 0.05, 0.05)], sides, [1, 0, 0], plain(hat), hat);
+      band = tone(hat, 0.5),
+      // (a planter's: one wide cone from the rim to the top, laid in rings of leaf over a frame)
+      cone = (a: number, q: number): V3 => sp(by(0) + lerp(0.2, -0.015, q) - 0.012 * Math.sin(Math.PI * q) + 0.5 * slope * q * Math.cos(a), hx + 0.265 * q * Math.cos(a), 0.265 * q * Math.sin(a));
+    if (P.cone) {
+      const n = [8, 14, 30][detail], k = [2, 4, 14][detail], mid = mix(cone(0, 1), cone(Math.PI, 1), 0.5), top = norm(sub(cone(0, 0), mid)), out = (u: number): V3 => norm(add(top, norm(sub(cone(u * 6.283, 1), mid))));
+      sheet(m, n, k, (u, v) => cone(u * 6.283, 0.01 + 0.99 * v), (u, v) => tone(worn(hat, u * 2, v), (v > 0.94 ? 0.78 : 1) * (0.94 + 0.1 * Math.abs(Math.sin(v * 21))) * (1 + 0.05 * Math.sin(u * 6.283 * 13))), out);
+      sheet(m, n, [2, 3, 5][detail], (u, v) => along(cone(u * 6.283, 0.03 + 0.965 * v), top, -0.009), () => tone(hat, 0.45), () => [-top[0], -top[1], -top[2]]);
+    } else if (detail === 0) loft(m, [ring(sp(0.812, hx), 0.235, 0.235), ring(sp(0.832, hx), 0.112, 0.118), ring(sp(0.925, hx - 0.01), 0.05, 0.05)], sides, [1, 0, 0], plain(hat), hat);
     else {
       const n = fine ? (S ? 24 : 40) : 14,
         // the brim dips and lifts, the crown is pinched in front

@@ -6,6 +6,7 @@ import { G, biomeAt, ground } from "../vista/land";
 import { pointAt } from "../vista/journey";
 import { REGIONS, regionOf } from "./regions";
 import { LANDS } from "../concept/models/painted-lands";
+import { planters, saltcrew } from "../concept/models/painted-crews";
 import type { Params } from "../concept/models/types";
 import { springFoot, springSteam } from "../concept/models/painted-fire";
 import { stairFoot } from "../concept/models/painted-rice";
@@ -66,7 +67,7 @@ export const WONDERS: Record<string, Wonder[]> = {
     return { r: r + 4, tall: foot.h, pieces: [{ model: "salttower", seed, params: { lit: 1 }, u: 0, v: 0, r, wet: true },
       ...round(R, 100, busy ? some(R, 3, 4, 9) : 2, 0, 16, (k) => ({ model: "saltheaps", seed: any(R, k), r: 5, up: 1.2, wet: true, turn: 6.283 * R(k + 1), size: 0.6 + 0.5 * R(k + 2) })).map((q) => ({ ...q, u: q.u + hu, v: q.v + hv })),
       ...(busy ? round(R, 200, some(R, 5, 1, 3), 14, 24, (k) => ({ model: R(k + 3) < 0.5 ? "saltblocks" : "saltcart", seed: any(R, k), r: 3, up: 0.8, wet: true, turn: 6.283 * R(k + 1) })).map((q) => ({ ...q, u: q.u + hu, v: q.v + hv })) : [])],
-      folk: busy ? [{ kind: "folk-cutter", u: hu + 11, v: hv + 3, turn: 1 }, { kind: "folk-hauler", u: hu + 8, v: hv - 9, turn: 2.5 }] : [] };
+      folk: busy ? saltcrew(any(R, 7), { n: 4 }, [{ u: hu, v: hv, r: 5 }, { u: hu + 9, v: hv + 4, r: 4 }]).map((h) => ({ kind: h.kind, u: h.u, v: h.v, turn: -h.turn })) : [] };
   } }],
   "High peaks": [{ name: "highhouse", up: 11, off: [22, 300], lie: "crest", make(R) {
     const seed = any(R, 1), foot = highFoot(seed), r = foot.r;
@@ -186,3 +187,27 @@ function place(R: { way: [number, number][]; at: number[] }, w: Wonder, from: nu
   }
   return best;
 }
+
+/** People at work in a row, where the land itself gives them their place: the planters in the flooded terraces of the rice, two or three rows of them in a stretch, on a terrace that is level and under a hand of water as far as they reach, near the road and to be
+ * seen as one comes. Told as `mark:crew:planters:SEED:AZIMUTH:X:Z`. */
+export function crewsOn(R: { way: [number, number][]; at: number[] }, seed: number, free: (s: number, x: number, z: number, r: number) => boolean): Found[] {
+  const end = R.at[R.at.length - 1], out: Found[] = []; let next = 0, best: Found | undefined, from = -1;
+  const ankle = (x: number, z: number) => { const h = ground(x, z), w = G.level - h; /* (it is a film of two centimetres, as the terraces are told) */ return w > 0.005 && w < 0.5 ? h : undefined; };
+  for (let s = 40; s < end; s += 14) {
+    const [px, pz] = pointAt(R.way, R.at, s); if (REGIONS[regionOf(biomeAt(px, pz))]?.name !== "Rice terraces") { if (best) out.push(best), (best = undefined), (from = -1); continue; }
+    if (s < next) continue; if (from < 0) from = s;
+    const [qx, qz] = pointAt(R.way, R.at, s + 8), l = Math.hypot(qx - px, qz - pz) || 1, dx = (qx - px) / l, dz = (qz - pz) / l;
+    for (const side of [1, -1]) for (const off of [11, 16, 23, 32, 44]) {
+      const x = px + dz * side * off, z = pz - dx * side * off, mid = ankle(x, z); if (mid === undefined || !free(s, x, z, 9)) continue;
+      // (which way the terrace runs: the row stands along it, looking to us)
+      for (let a = 0; a < 6; a++) {
+        const az = a * 0.5236, fx = Math.sin(az), fz = Math.cos(az), toUs = (px - x) * fx + (pz - z) * fz, k = toUs < 0 ? -1 : 1; if (![-8, -5, -2.5, 2.5, 5, 8].every((v) => { const h = ankle(x + v * fz, z - v * fx); return h !== undefined && Math.abs(h - mid) < 0.12; }) || ![-3, 2].every((u) => ankle(x + k * u * fx, z + k * u * fz) !== undefined)) continue;
+        const worth = (1.3 - off / 60) * (0.7 + 0.3 * Math.abs(toUs) / off) * (0.85 + 0.3 * hash2(Math.round(s), a + 7 * off, 884)); if (!best || worth > best.worth) best = { s: Math.round(s * 4) / 4 + 0.1, as: `mark:crew:planters:${1 + Math.floor(9000 * hash2(seed, Math.round(s), 885))}:${(k > 0 ? az : az + Math.PI).toFixed(3)}:${x.toFixed(2)}:${z.toFixed(2)}`, x, z, r: 10, worth, name: "planters" };
+      }
+    }
+    if (s - from > 520) { if (best) out.push(best); (best = undefined), (from = -1), (next = s + 260); }
+  }
+  if (best) out.push(best); return out;
+}
+/** Who stands there, as their place was told. */
+export function crewAt(told: string) { const [, a, b, c, d] = told.split(":"), az = Number(b), x = Number(c), z = Number(d), fx = Math.sin(az), fz = Math.cos(az); return planters(Number(a), { n: 4 + (Number(a) % 3) }).map((h) => ({ kind: h.kind, x: x + h.u * fx + h.v * fz, z: z + h.u * fz - h.v * fx, fx: Math.sin(az - h.turn), fz: Math.cos(az - h.turn) })); }

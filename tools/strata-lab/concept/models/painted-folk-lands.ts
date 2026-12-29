@@ -1,7 +1,7 @@
 // People of the newer countries: in the flooded forest somebody who stands in the stern of a flat boat and poles it along (the boat is part
 // of them, y 0 the water), on the turf of the sea cliffs somebody who minds sheep. Made and posed as the others are (painted-folk.ts), with no faces.
-import { type Doing, type Folk, beats, known, plain, rod, walking } from "./painted-folk";
-import { foot } from "./painted-folk-far";
+import { type Doing, type Folk, beats, hoeing, known, plain, rod, walking } from "./painted-folk";
+import { cutting, foot } from "./painted-folk-far";
 import { flatHull } from "./painted-flood";
 import { timber, turned, yard } from "./painted-homes";
 import { h1, mottle } from "./painted-kit";
@@ -129,7 +129,59 @@ const herding = (o: Own): Folk => {
   };
 };
 
+/** Setting out rice: bent double, feet apart in the mud, a bunch of seedlings in the left hand; the right takes one, presses it in, and again a hand's breadth on; after three
+ * or four of them a hand on the back, half upright, a look along the row. `habit` turns the order round, so that no two in a row do the same. */
+const planting = (o: Own, habit: number): Folk => {
+  const turned = <T,>(v: T[]) => v.map((_, i) => v[(i + habit * 5) % v.length]),
+    UP = turned([0, 0, 0, 0, 0, 0, 0, 0.35, 0.9, 1, 0.45, 0]), DOWN = turned([0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0]), SIDE = turned([0.3, 0.32, 0.12, 0.08, 0, -0.14, 0, 0, 0, 0, 0.1, 0.2]), LOOK = turned([0, 0, 0, 0, 0, 0, 0, 0.1, 0.7, 0.75, 0.2, 0]),
+    at = (u: number): Doing => {
+      const up = beats(u, UP), dn = beats(u, DOWN), z = beats(u, SIDE), hip: V3 = [lerp(-0.27, -0.05, up), lerp(0.745, 0.86, up) - 0.025 * dn, 0.02 * Math.sign(z || 1) * dn], bend = lerp(1.86 + 0.14 * dn, 0.62, up);
+      return {
+        hip, bend, head: lerp(1.7, 0.35, up), turn: lerp(-0.12 + 0.3 * dn, 0.05, up), face: (habit % 2 ? -1 : 1) * beats(u, LOOK),
+        feet: [[0.06, 0.08, 0.22], [-0.12, 0.08, -0.2]], toes: [0, 0], curl: [0.9, 1.5],
+        hands: [mix(mix([0.33, 0.44, -0.02], [0.39, 0.215, z], dn), [-0.16, 0.98, 0.17], up), mix([0.3, 0.46, -0.17], [0.34, 0.84, -0.2], up)],
+      };
+    };
+  return {
+    ...o,
+    walk: [0.7, 1.4],
+    run: [0.86, 1.1],
+    look: { ...at((9 - habit * 5 + 24) / 12), hip: [-0.02, 0.88, 0], bend: 0.08, head: -0.1, turn: 0.1, face: 0.35, hands: [[0.02, 0.8, 0.3], [0.24, 0.92, -0.2]] },
+    at(clip, u) {
+      if (clip === "graze") return at(u);
+      const w = walking(u, (clip === "walk" ? this.walk : this.run)[0]);
+      return { ...w, bend: 0.2, hands: [w.hands[0], [0.26, 0.92, -0.2]] };
+    },
+    more(m, k, d, clip, u) {
+      // the bunch in the left hand, one or two in the right, and (while they plant) those that stand already
+      const s = k.size, blade = (a: V3, b: V3, w: number, c: V3) => { const g = norm(sub(b, a)), q = norm([g[2] + 0.3, 0.05, -g[0] + 0.2]); for (const e of [1, -1]) { const n: V3 = [-q[2] * e, 0.5, q[0] * e]; m.tri(m.v(along(a, q, -w), tone(c, 0.7), n), m.v(along(a, q, w), tone(c, 0.7), n), m.v(b, tone(c, e > 0 ? 1 : 0.88), n)); } },
+        tuft = (c: V3, n: number, h: number, out: number, id: number, lean: V3) => { for (let i = 0; i < n; i++) { const a = i * 2.4 + id, r = out * Math.sqrt((i + 0.5) / n); blade(add(c, [0.012 * Math.cos(a), 0, 0.012 * Math.sin(a)]), add(c, [(r * Math.cos(a) + lean[0] * h) * s, h * s * (0.8 + 0.35 * h1(i * 3.1 + id)) * lean[1], (r * Math.sin(a) + lean[2] * h) * s]), 0.007 * s * (k.detail ? 1 : 2), mix(YOUNG[0], YOUNG[1], h1(i * 7.7 + id))); } };
+      tuft(add(k.hands[1], [0, -0.05 * s, 0]), [7, 14, 34][k.detail], 0.3, 0.13, habit, [0.25, 1, -0.1]), tuft(add(k.hands[0], [0, -0.03 * s, 0]), [1, 2, 4][k.detail], 0.22, 0.04, 2 + habit, [0.05, 1, 0]);
+      const down = clip === "graze" || clip === "raise" ? 1 : 0; void d, u; for (let i = 0; i < 3; i++) tuft(down ? k.at(0.62 + 0.05 * h1(i + habit), 0.02, [0.32, 0.08, -0.16][i]) : k.at(0, 0.03, 0), [1, 3, 5][k.detail], 0.24 * down + 0.001, 0.06, i * 3 + habit, [0, 1, 0]);
+    },
+  };
+};
+/** Salt drawn together with a broad board on a long handle: a hoe's stroke, slower. */
+const raking = (o: Own): Folk => ({
+  ...hoeing(o),
+  more(m, k, d) {
+    const s = k.size, [a, b] = [k.at(...d.tool!.from), k.at(...d.tool!.to)], way = norm(sub(b, a)), side: V3 = [-way[1], way[0], 0], dn: V3 = side[1] > 0 ? [-side[0], -side[1], 0] : side, W = 0.34 * s;
+    rod(m, k, [along(a, way, -0.05 * s), mix(a, b, 0.5), b], 0.018, ASH);
+    // the board across its end, and two stays to it
+    const c = along(b, dn, 0.04 * s), box = (p: V3, q: V3, h: number, t: number, col: V3) => { const at = (x: V3, u: number, v: number) => along(along(x, dn, u * h), way, v * t), f = (g: V3[], n: V3, e: number) => { const i = g.map((v) => m.v(v, tone(col, e), n)); m.tri(i[0], i[1], i[2]), m.tri(i[0], i[2], i[3]); }; f([at(p, -1, 1), at(q, -1, 1), at(q, 1, 1), at(p, 1, 1)], way, 1), f([at(p, -1, -1), at(q, -1, -1), at(q, 1, -1), at(p, 1, -1)], mulN(way), 0.85), f([at(p, -1, -1), at(q, -1, -1), at(q, -1, 1), at(p, -1, 1)], mulN(dn), 1.05), f([at(p, 1, -1), at(q, 1, -1), at(q, 1, 1), at(p, 1, 1)], dn, 0.6); };
+    box(add(c, [0, 0, -W]), add(c, [0, 0, W]), 0.085 * s, 0.013 * s, hex("#a99a80")); if (k.detail) for (const z of [-1, 1]) rod(m, k, [along(b, way, -0.26 * s), add(c, [0, 0, z * 0.6 * W])], 0.009, ASH);
+  },
+});
+const mulN = (v: V3): V3 => [-v[0], -v[1], -v[2]], YOUNG = [hex("#7da32f"), hex("#b7d04c")];
+
 const PEOPLE: Record<string, Folk> = {
+  "folk-planter": planting({ seed: 31, tall: 1.62, wears: { ...plain, coat: "#46608a", trousers: "#3d4350", head: "hat", brim: "#cdb478", cone: 1 } }, 0),
+  "folk-planter-2": planting({ seed: 37, tall: 1.55, wears: { ...plain, coat: "#a8584a", trousers: "#4c4a45", head: "hat", brim: "#bfa468", cone: 1 } }, 1),
+  "folk-planter-3": planting({ seed: 42, tall: 1.7, wears: { ...plain, coat: "#8c8a6c", trousers: "#544a3e", head: "hat", brim: "#d8c48e", cone: 1 } }, 2),
+  "folk-salt-rake": raking({ seed: 45, tall: 1.72, wears: { ...plain, coat: "#8d4a3c", trousers: "#5a5048", head: "hat", brim: "#c9b68c" } }),
+  "folk-salt-rake-2": raking({ seed: 52, tall: 1.6, wears: { ...plain, coat: "#4c6a78", skirt: "#73433d", head: "bare", kerchief: "#d9a441", apron: 1 } }),
+  "folk-salt-rake-3": raking({ seed: 63, tall: 1.67, wears: { ...plain, coat: "#8f9a7c", trousers: "#6a5a48", head: "bare", kerchief: "#b8503a", scarf: 1 } }),
+  "folk-salt-cut": cutting({ seed: 58, tall: 1.74, wears: { ...plain, coat: "#6b5a7a", trousers: "#4e463f", head: "hat", brim: "#8a6f4c", scarf: 1 } }),
   "folk-poler": poling({ seed: 11, tall: 1.74, wears: { ...plain, coat: "#8f3026", skirt: "#8f3026", head: "hat", brim: "#b39a62" } }, 0, ["#7a8f45", "#c2a13c"]),
   "folk-poler-2": poling({ seed: 15, tall: 1.66, wears: { ...plain, coat: "#41607a", trousers: "#5b5142", head: "bare", kerchief: "#d8c9a4" } }, 2, ["#b5582c", "#8d8f86", "#7a8f45"]),
   "folk-shepherd": herding({ seed: 17, tall: 1.74, wears: { ...plain, coat: "#6b5b48", trousers: "#4a4238", head: "hat", brim: "#5a4c3a", cloak: 1, scarf: 1 } }),

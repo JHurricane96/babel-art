@@ -40,6 +40,7 @@ const CC = { coat: hex("#7a604b"), pale: hex("#b09f89"), dark: hex("#4d3f36") },
     hind: { ...calf0.hind, low: tone(CC.coat, 0.8) },
     fore: { ...calf0.fore, low: tone(CC.coat, 0.8) },
     carry: { walk: [30, -30], run: [26, -22], look: [54, -16], graze: -66, stoop: 5 },
+    melt: 0.07,
     more(k) {
       ears(k, -0.02, 0.028, 0.034, 0.1, 0.022, CC.coat, 0.04);
       tail(k, calf0.trunk[1][0], calf0.trunk[1][1] + 0.04, 0.08, 0.016, CC.coat, CC.pale, 0.2, 0.04);

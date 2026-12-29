@@ -112,7 +112,7 @@ export const WAYS: Record<string, Way> = {
   monkey: w(0.8, 8, 30, 250, 2.5, 6, 33, "day", 1, 0, 1.2),
 };
 /** The kind behind a name of herds.ts: "horse-bay" and "horse-dun" are horses, stag and hind are deer. */
-const SAME: Record<string, string> = { stag: "deer", hind: "deer", piglet: "boar", "seal-pale": "seal", "cow-pied": "cow", "goat-tawny": "goat", "bear-white-cub": "bear-white", "buffalo-egret": "buffalo", "buffalo-lying": "buffalo", lioness: "lion", "lion-cub": "lion", "lion-lying": "lion", "lioness-lying": "lion", "caribou-calf": "caribou", "muskox-calf": "muskox", peahen: "peacock", "monkey-sitting": "monkey", "moose-cow": "moose", "ostrich-hen": "ostrich", "horse-bay": "horse", "horse-dun": "horse", "horse-grey": "horse", "horse-black": "horse" };
+const SAME: Record<string, string> = { stag: "deer", hind: "deer", piglet: "boar", "red-fox": "fox", "brown-hare": "hare", "wild-boar": "boar", "wild-piglet": "boar", "seal-pale": "seal", "cow-pied": "cow", "goat-tawny": "goat", "bear-white-cub": "bear-white", "buffalo-egret": "buffalo", "buffalo-lying": "buffalo", lioness: "lion", "lion-cub": "lion", "lion-lying": "lion", "lioness-lying": "lion", "caribou-calf": "caribou", "muskox-calf": "muskox", peahen: "peacock", "monkey-sitting": "monkey", "moose-cow": "moose", "ostrich-hen": "ostrich", "horse-bay": "horse", "horse-dun": "horse", "horse-grey": "horse", "horse-black": "horse" };
 export const kindOfName = (name: string) => SAME[name] ?? name;
 export const wayOf = (name: string): Way | undefined => WAYS[kindOfName(name)];
 
@@ -123,18 +123,18 @@ export const ALSO: Record<string, [of: [string, number, number][], often: number
   jungle: [[[["peacock", 1, 2], ["peahen", 1, 4]], 0.3], [[["monkey", 5, 12]], 0.3], [[["jaguar", 1, 1]], 0.2], [[["tapir", 1, 2]], 0.25]],
   paddy: [[[["peacock", 1, 1], ["peahen", 1, 3]], 0.25], [[["buffalo", 2, 4], ["buffalo-egret", 1, 1]], 0.4], [[["monkey", 5, 10]], 0.12]],
   flood: [[[["buffalo", 2, 4], ["buffalo-egret", 1, 1]], 0.6], [[["egret", 2, 6]], 0.5], [[["crocodile", 1, 3]], 0.25], [[["hippo", 3, 8]], 0.2], [[["jaguar", 1, 1]], 0.15], [[["tapir", 1, 2]], 0.2], [[["monkey", 5, 12]], 0.2], [[["otter", 2, 5]], 0.2], [[["pelican", 4, 10]], 0.2]],
-  moor: [[[["crane", 2, 9]], 0.4], [[["wolf", 3, 5]], 0.08], [[["fox", 1, 1]], 0.2], [[["owl", 1, 1]], 0.06]],
+  moor: [[[["crane", 2, 9]], 0.4], [[["wolf", 3, 5]], 0.08], [[["red-fox", 1, 1]], 0.2], [[["owl", 1, 1]], 0.06]],
   alpine: [[[["eagle", 1, 2]], 0.12], [[["wolf", 3, 5]], 0.08], [[["snow-leopard", 1, 1]], 0.16], [[["yak", 4, 10]], 0.2], [[["marmot", 3, 7]], 0.2]],
-  canyon: [[[["eagle", 1, 2]], 0.12], [[["hare", 2, 4]], 0.2], [[["puma", 1, 1]], 0.14], [[["coyote", 1, 2]], 0.12]],
-  mustangs: [[[["eagle", 1, 2]], 0.08], [[["hare", 2, 4]], 0.2], [[["wolf", 3, 5]], 0.06], [[["puma", 1, 1]], 0.12], [[["coyote", 1, 2]], 0.12], [[["prairie-dog", 4, 9]], 0.12]],
+  canyon: [[[["eagle", 1, 2]], 0.12], [[["brown-hare", 2, 4]], 0.2], [[["puma", 1, 1]], 0.14], [[["coyote", 1, 2]], 0.12]],
+  mustangs: [[[["eagle", 1, 2]], 0.08], [[["brown-hare", 2, 4]], 0.2], [[["wolf", 3, 5]], 0.06], [[["puma", 1, 1]], 0.12], [[["coyote", 1, 2]], 0.12], [[["prairie-dog", 4, 9]], 0.12]],
   prairie: [[[["coyote", 1, 2]], 0.12], [[["prairie-dog", 4, 9]], 0.2], [[["wolf", 3, 6]], 0.08]],
   sage: [[[["coyote", 1, 2]], 0.15], [[["puma", 1, 1]], 0.08], [[["prairie-dog", 4, 9]], 0.15]],
-  coast: [[[["horse-bay", 1, 3], ["horse-dun", 1, 3]], 0.25], [[["goat", 2, 6], ["goat-tawny", 1, 3]], 0.25], [[["stag", 1, 1], ["hind", 2, 6]], 0.2], [[["eagle", 1, 2]], 0.12], [[["fox", 1, 1]], 0.25], [[["otter", 1, 3]], 0.1]],
+  coast: [[[["horse-bay", 1, 3], ["horse-dun", 1, 3]], 0.25], [[["goat", 2, 6], ["goat-tawny", 1, 3]], 0.25], [[["stag", 1, 1], ["hind", 2, 6]], 0.2], [[["eagle", 1, 2]], 0.12], [[["red-fox", 1, 1]], 0.25], [[["otter", 1, 3]], 0.1]],
   fjord: [[[["eagle", 1, 2]], 0.15], [[["seal", 3, 6], ["seal-pale", 2, 4]], 0.3], [[["otter", 1, 3]], 0.15]],
   deer: [[[["wolf", 3, 6]], 0.12], [[["crane", 2, 7]], 0.15], [[["lynx", 1, 1]], 0.08], [[["moose", 1, 2]], 0.15], [[["beaver", 2, 4]], 0.12]],
   boreal: [[[["moose", 1, 2]], 0.2], [[["lynx", 1, 1]], 0.1], [[["owl", 1, 1]], 0.06], [[["beaver", 2, 4]], 0.08]],
   meadow: [[[["wolf", 3, 5]], 0.07], [[["crane", 2, 7]], 0.12]],
-  dunes: [[[["fox", 1, 2]], 0.2], [[["gazelle", 5, 12]], 0.3], [[["caracal", 1, 1]], 0.12], [[["jackal", 1, 2]], 0.1], [[["meerkat", 5, 11]], 0.2], [[["ostrich", 3, 7]], 0.15]],
+  dunes: [[[["red-fox", 1, 2]], 0.2], [[["gazelle", 5, 12]], 0.3], [[["caracal", 1, 1]], 0.12], [[["jackal", 1, 2]], 0.1], [[["meerkat", 5, 11]], 0.2], [[["ostrich", 3, 7]], 0.15]],
   dry: [[[["caracal", 1, 1]], 0.12], [[["jackal", 1, 2]], 0.12], [[["meerkat", 5, 11]], 0.2], [[["cheetah", 1, 2]], 0.08]],
   white: [[[["flamingo", 9, 26]], 0.5], [[["jackal", 1, 2]], 0.12], [[["pelican", 4, 10]], 0.1]],
   tide: [[[["pelican", 4, 10]], 0.2], [[["turtle", 1, 3]], 0.2]],
@@ -159,6 +159,8 @@ export interface Does {
   hours?: [number, number];
   /** So warm at least. */
   warm?: number;
+  /** From so many on it is a great one, to stop for. */
+  grand?: number;
   /** Who else comes into it. */
   with?: [string, number][];
 }
@@ -202,17 +204,17 @@ export const DOES: Does[] = [
   { what: "leap at a bird", of: ["caracal", "lynx"], size: "small", doing: ["hunt", "watch", "graze"], per: 3, ends: pounce, at: "open" },
   // middle ones
   { what: "rivals", of: ["deer", "ibex", "goat", "caribou", "gazelle", "oryx", "pronghorn", "muskox", "bison", "horse", "zebra", "giraffe", "camel", "wildebeest", "elephant", "moose", "yak", "rhino", "hippo", "ostrich"], size: "middle", doing: ["court", "fight"], per: 7, ends: duel, least: 2 },
-  { what: "bathing", of: ["elephant", "buffalo"], size: "middle", doing: ["bathe", "drink"], per: 8, ends: one, least: 2, at: "water" },
+  { what: "bathing", of: ["elephant", "buffalo", "hippo", "rhino"], size: "middle", grand: 7, doing: ["bathe", "drink"], per: 8, ends: one, least: 2, at: "water" },
   { what: "dust bath", of: ["elephant"], size: "middle", doing: ["graze", "rest"], per: 3, ends: one, rain: false, at: "open", warm: 24 },
   { what: "howl", of: ["wolf"], size: "middle", doing: ["rest", "watch", "trek"], per: 4, ends: one, least: 3 },
   { what: "in file", of: ["ibex", "goat"], size: "middle", doing: ["trek", "graze"], per: 2, ends: one, least: 4, at: "steep" },
-  { what: "in file", of: ["caribou", "elephant", "wolf", "bison", "wildebeest"], size: "middle", doing: ["trek"], per: 9, ends: one, least: 4 },
+  { what: "in file", of: ["caribou", "elephant", "wolf", "bison", "wildebeest", "muskox", "yak", "warthog", "hyena"], size: "middle", grand: 14, doing: ["trek"], per: 9, ends: one, least: 4 },
   { what: "dance", of: ["crane"], size: "middle", doing: ["graze", "court", "rest"], per: 3, ends: one, least: 2 },
-  { what: "in step", of: ["flamingo"], size: "middle", doing: ["graze", "court", "rest"], per: 4, ends: one, least: 9, at: "water" },
+  { what: "in step", of: ["flamingo"], size: "middle", grand: 14, doing: ["graze", "court", "rest"], per: 4, ends: one, least: 9, at: "water" },
   { what: "dance in the rain", of: ["peacock"], size: "middle", doing: ["court", "graze", "rest", "watch", "drink"], per: 12, ends: one, rain: true },
   { what: "dance", of: ["peacock"], size: "middle", doing: ["court"], per: 1, ends: one, rain: false },
   { what: "shake", of: ["muskox", "bison", "wolf", "bear", "horse"], size: "small", doing: ["graze", "rest", "watch", "drink", "bathe"], per: 6, ends: one, rain: true },
-  { what: "a long drink", of: ["camel", "oryx", "wildebeest", "zebra", "horse", "elephant", "bison"], size: "middle", doing: ["drink"], per: 9, ends: one, least: 4, at: "water" },
+  { what: "a long drink", of: ["camel", "oryx", "wildebeest", "zebra", "horse", "elephant", "bison", "deer", "gazelle", "yak"], size: "middle", grand: 12, doing: ["drink"], per: 9, ends: one, least: 4, at: "water" },
   { what: "fishing", of: ["bear"], size: "middle", doing: ["drink", "bathe", "graze"], per: 4, ends: [["caught", 2], ["missed", 1]], at: "water", with: [["salmon", 6]] },
-  { what: "gallop", of: ["horse", "pronghorn"], size: "middle", doing: ["graze", "trek", "watch"], per: 1.4, ends: one, least: 5, at: "open" },
+  { what: "gallop", of: ["horse", "pronghorn", "zebra", "wildebeest", "gazelle"], size: "middle", grand: 9, doing: ["graze", "trek", "watch"], per: 1.4, ends: one, least: 5, at: "open" },
 ];

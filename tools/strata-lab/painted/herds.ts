@@ -22,7 +22,7 @@ import { BATHING, BEAVERS, BOAT, BOAT2, BUFFALO, CARAVAN, CROCODILES, DOGTEAM, E
 export type { Group };
 
 /** How much larger than life each is drawn (the owner: small animals must be seen; trees here are smaller than life, too). */
-const LARGE: Record<string, number> = { ...SIZE, hyena: 1.4, jackal: 1.6, coyote: 1.6, warthog: 1.45, rhino: 1.1, hippo: 1.15, moose: 1.25, "moose-cow": 1.25, vulture: 1.5, "vulture-flying": 1.5, eagle: 1.6, "eagle-flying": 1.6, ostrich: 1.2, "ostrich-hen": 1.2, crocodile: 1.35, monkey: 1.7, "monkey-sitting": 1.7, owl: 1.8, pelican: 1.45, "pelican-flying": 1.45, yak: 1.3, tapir: 1.45, panda: 1.5, otter: 2, beaver: 2, meerkat: 2, marmot: 2, "prairie-dog": 2, peacock: 1.5, "peacock-dance": 1.5, peahen: 1.5, buffalo: 1.3, "buffalo-egret": 1.3, egret: 1.5, bison: 1.2, pronghorn: 1.55, gazelle: 1.6, wildebeest: 1.35, zebra: 1.35, stag: 1.45, hind: 1.4, caribou: 1.4, ibex: 1.6, camel: 1.2, "camel-rider": 1.2, "camel-rider-2": 1.2, "camel-pack": 1.2, "camel-pack-pale": 1.2, "camel-pack-dark": 1.2, "folk-leader": 1.2, dogteam: 1.15, "folk-hauler": 1.2, oryx: 1.4, muskox: 1.3, fox: 1.8, hare: 2.1, boar: 1.35, piglet: 1.6, heron: 1.6, seal: 1.3, "seal-pale": 1.3, flamingo: 1.6, sheep: 1.35, "sheep-brown": 1.35, goat: 1.35, "goat-tawny": 1.35, cow: 1.15, "cow-pied": 1.15, donkey: 1.2, "donkey-pack": 1.2, hen: 1.9, "hen-pale": 1.9, cock: 1.9, elephant: 1.1, giraffe: 1.05, bear: 1.45, "bear-white": 1.45, "bear-white-cub": 1.45, wolf: 1.7, "horse-bay": 1.35, "horse-dun": 1.35, "horse-grey": 1.35, "horse-black": 1.35, walker: 1.12 };
+const LARGE: Record<string, number> = { ...SIZE, hyena: 1.4, jackal: 1.6, coyote: 1.6, warthog: 1.45, rhino: 1.1, hippo: 1.15, moose: 1.25, "moose-cow": 1.25, vulture: 1.5, "vulture-flying": 1.5, eagle: 1.6, "eagle-flying": 1.6, ostrich: 1.2, "ostrich-hen": 1.2, crocodile: 1.35, monkey: 1.7, "monkey-sitting": 1.7, owl: 1.8, pelican: 1.45, "pelican-flying": 1.45, yak: 1.3, tapir: 1.45, panda: 1.5, otter: 2, beaver: 2, meerkat: 2, marmot: 2, "prairie-dog": 2, peacock: 1.5, "peacock-dance": 1.5, peahen: 1.5, buffalo: 1.3, "buffalo-egret": 1.3, egret: 1.5, bison: 1.2, pronghorn: 1.55, gazelle: 1.6, wildebeest: 1.35, zebra: 1.35, stag: 1.45, hind: 1.4, caribou: 1.4, ibex: 1.6, camel: 1.2, "camel-rider": 1.2, "camel-rider-2": 1.2, "camel-pack": 1.2, "camel-pack-pale": 1.2, "camel-pack-dark": 1.2, "folk-leader": 1.2, dogteam: 1.15, "folk-hauler": 1.2, oryx: 1.4, muskox: 1.3, fox: 1.8, hare: 2.1, boar: 1.35, piglet: 1.6, "red-fox": 1.8, "brown-hare": 2.1, "wild-boar": 1.35, "wild-piglet": 1.6, heron: 1.6, seal: 1.3, "seal-pale": 1.3, flamingo: 1.6, sheep: 1.35, "sheep-brown": 1.35, goat: 1.35, "goat-tawny": 1.35, cow: 1.15, "cow-pied": 1.15, donkey: 1.2, "donkey-pack": 1.2, hen: 1.9, "hen-pale": 1.9, cock: 1.9, elephant: 1.1, giraffe: 1.05, bear: 1.45, "bear-white": 1.45, "bear-white-cub": 1.45, wolf: 1.7, "horse-bay": 1.35, "horse-dun": 1.35, "horse-grey": 1.35, "horse-black": 1.35, walker: 1.12 };
 const large = (kind0: string, kind = kind0.replace("-lying", "")) => LARGE[kind] ?? LARGE[kind.replace(/\d+$/, "")] ?? 1.3;
 /** A herd: kinds and how many of each, and how close they keep (m, for the first). */
 /** Where the waders by the water are flamingos as often as herons. */
@@ -219,7 +219,8 @@ interface Stand {
 const smooth = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const EVERY = 115,
   AHEAD = 330,
-  BANDS = 40;
+  /** (Each kind beside the way takes one, and each person at work: scenes and people first, herds far off only while enough are left.) */
+  BANDS = 56;
 export class Herds {
   bands = Array.from({ length: BANDS }, () => new Band());
   all: Stand[] = [];
@@ -247,7 +248,7 @@ export class Herds {
       gaits: (kind) => { const c = this.casts.get(kind); if (!(c instanceof Cast)) throw new Error(`${kind} is not made yet`); return { ...c.of.gaits, size: large(kind), front: c.of.form[0] }; },
     },
     ready: (kinds) => kinds.map((k) => this.want(k)).every(Boolean),
-    room: (n) => this.bands.filter((b) => !this.all.some((q) => q.band === b)).length >= n + 3,
+    room: (n) => this.spare().length >= n + 1,
     sees: (a, b, x, z) => this.seen(a, b, x, z),
     open: (a, b, x, z) => { const n = Math.max(2, Math.round(Math.hypot(x - a, z - b) / 7)); let k = 0; for (let i = 1; i <= n; i++) if (!this.g.crowns(a + ((x - a) * i) / n, b + ((z - b) * i) / n, 1.6)) k++; return k / n; },
     lives: (kind, x, z) => groupsOf(this.g.film(x, z) ? this.g.here() : this.g.kind(x, z)).some((g) => g.some(([k]) => k === kind)),
@@ -407,7 +408,7 @@ export class Herds {
       const R = (i: number) => hash2(seed, i + 40 * k, 733),
         size = large(kind),
         n = least + Math.floor((most - least + 0.99) * R(1)),
-        apart = ({ lioness: 3, lion: 3.6, "lion-cub": 1.2, hyena: 2.4, warthog: 1.9, rhino: 5, hippo: 3.6, moose: 4.6, "moose-cow": 4.6, ostrich: 3, "ostrich-hen": 3, vulture: 1.7, monkey: 1.5, "monkey-sitting": 1.5, pelican: 1.5, yak: 3.2, meerkat: 0.7, marmot: 1.1, "prairie-dog": 0.8, peahen: 1.6, "caribou-calf": 2, "muskox-calf": 2, crocodile: 4.2, "lioness-lying": 2.6, "lion-lying": 2.8, buffalo: 4.4, "buffalo-egret": 4.4, "buffalo-lying": 4.2, egret: 3.4, bison: 3.3, camel: 4.2, oryx: 2.8, muskox: 2.6, ibex: 2.5, gazelle: 2.5, hare: 1.8, piglet: 0.75, fox: 3, heron: 4, flamingo: 0.85, elephant: 5.4, giraffe: 6.5, bear: 3.4, "bear-white": 3.4, "bear-white-cub": 1.4, wolf: 2.4, sheep: 1.25, "sheep-brown": 1.25, goat: 1.6, "goat-tawny": 1.6, cow: 2.8, "cow-pied": 2.8, hen: 0.55, "hen-pale": 0.55, cock: 0.55 }[kind.replace(/(-pale|-pack)*-lying$/, "")] ?? 3) * size,
+        apart = ({ lioness: 3, lion: 3.6, "lion-cub": 1.2, hyena: 2.4, warthog: 1.9, rhino: 5, hippo: 3.6, moose: 4.6, "moose-cow": 4.6, ostrich: 3, "ostrich-hen": 3, vulture: 1.7, monkey: 1.5, "monkey-sitting": 1.5, pelican: 1.5, yak: 3.2, meerkat: 0.7, marmot: 1.1, "prairie-dog": 0.8, peahen: 1.6, "caribou-calf": 2, "muskox-calf": 2, crocodile: 4.2, "lioness-lying": 2.6, "lion-lying": 2.8, buffalo: 4.4, "buffalo-egret": 4.4, "buffalo-lying": 4.2, egret: 3.4, bison: 3.3, camel: 4.2, oryx: 2.8, muskox: 2.6, ibex: 2.5, gazelle: 2.5, "brown-hare": 1.8, "wild-piglet": 0.75, "red-fox": 3, heron: 4, flamingo: 0.85, elephant: 5.4, giraffe: 6.5, bear: 3.4, "bear-white": 3.4, "bear-white-cub": 1.4, wolf: 2.4, sheep: 1.25, "sheep-brown": 1.25, goat: 1.6, "goat-tawny": 1.6, cow: 2.8, "cow-pied": 2.8, hen: 0.55, "hen-pale": 0.55, cock: 0.55 }[kind.replace(/(-pale|-pack)*-lying$/, "")] ?? 3) * size,
         // (nobody grazes on the way, or so near it that whoever goes there goes through their neck or tail)
         off1 = 3.2 + 1.1 * size,
         free = (x: number, z: number) => over(x, z) && this.lane.by(x, z, off1) === undefined,
@@ -423,7 +424,9 @@ export class Herds {
     }
     return k > 0;
   }
-  private free1 = () => this.bands.find((b) => !this.all.some((q) => q.band === b));
+  /** A band nobody has. (While the three are not there yet, as many as they need are kept for them: after a jump others had taken every one, and the walk went on without them. 30 December 2026, 15.9 km, and 31 December, 37.3 km.) */
+  private spare = (own = false) => this.bands.filter((b) => !this.all.some((q) => q.band === b)).slice(own || !this.party || this.all.some((h) => h.herd instanceof Member && h.until === undefined) ? 0 : this.party.length);
+  private free1 = (own = false): Band | undefined => this.spare(own)[0];
   /** A crest for a caravan, seen side on from where we come (`eyes`: there, and as we go on), `yaw` being the way we go: it follows what stands up from the land beside it, turns wide and is nowhere steep. */
   private crest(eyes: [number, number][], yaw: number, seed: number, near = 28, far = 78, /** Not a crest but the levellest way across, all but straight. */ level = false): Track | undefined {
     const { height } = this.g,
@@ -606,7 +609,7 @@ export class Herds {
       backs.push(back);
       (of.get(kind) ?? of.set(kind, []).get(kind)!).push({ nth: i, size: size * (kind === "folk-leader" ? 1 : 0.95 + 0.1 * R(40 + i)), phase: R(60 + i) });
     });
-    if (this.bands.filter((b) => !this.all.some((q) => q.band === b)).length < of.size) return false;
+    if (this.spare().length < of.size) return false;
     // (all of them before us, if they are there as we come: else on their way to where we look)
     const start = Math.min(soft ? back + 6 : Math.max(back + 6, track.mid + 0.4 * back), track.cum[track.cum.length - 1] * 0.7),
       file = this.file(track, now, v, start, backs, back + 3, 1.8 + 1.9 * size);
@@ -701,7 +704,7 @@ export class Herds {
           const mid = this.wanted && i < 60,
             a = w.yaw + (hash2(i, 5, 71) - 0.5) * (mid ? 0.8 : 1.5) * w.half,
             // (small ones from near by)
-            small = !!this.wanted && ["fox", "hare", "boar"].includes(this.wanted[0][0]),
+            small = !!this.wanted && ["red-fox", "brown-hare", "wild-boar"].includes(this.wanted[0][0]),
             d = by ? 9 + 34 * hash2(i, 6, 71) : small ? 11 + 16 * hash2(i, 6, 71) : (this.wanted ? 24 : 36) + (mid ? 46 : 80) * hash2(i, 6, 71),
             x = w.x + Math.sin(a) * d,
             z = w.z + Math.cos(a) * d,
@@ -807,7 +810,7 @@ export class Herds {
         if ((g && !ready(g)) || (bank && !ready(waders)) || (far && !ready(far))) break; // (its kinds are being made)
         this.done.add(i);
         if (bank) this.put(waders, bank[0], bank[1], bank[2], i, now, this.met1 || Math.hypot(bank[0] - w.x, bank[1] - w.z) > 90 || !this.inView(w, bank[0], bank[1]), i * 37 + 5, waders === FLAMINGOS || waders === PELICANS ? this.shoal : waders === BUFFALO || waders === BATHING ? this.ford : waders === EGRETS ? this.wades : this.shore);
-        if (far && this.bands.filter((b) => !this.all.some((q) => q.band === b)).length > 13) {
+        if (far && this.spare().length > 22) {
           let best: [number, number] | undefined, most = 0;
           for (let k = 0; k < 14; k++) {
             const [x0, z0] = w.at(s0 - 2), [x1, z1] = w.at(s0 + 2), l = Math.hypot(x1 - x0, z1 - z0) || 1, off = (R(250 + k) < 0.5 ? -1 : 1) * (75 + 115 * R(270 + k)), x = x0 + ((z1 - z0) / l) * off, z = z0 - ((x1 - x0) / l) * off;
@@ -877,7 +880,7 @@ export class Herds {
       }
     if (this.party && !this.all.some((h) => h.herd instanceof Member) && this.party.every((o) => this.want(o.kind)) && this.bands.filter((b) => !this.all.some((q) => q.band === b)).length >= this.party.length)
       for (const o of this.party) {
-        const band = this.free1()!;
+        const band = this.free1(true)!;
         band.take(this.want(o.kind)!);
         this.all.push({ site: -9, s: w.along, herd: new Member(o, o.size, now), band, kind: o.kind, who: [hash2(this.all.length, 5, 727)], since: now, next: Infinity, soft: this.met1 });
       }

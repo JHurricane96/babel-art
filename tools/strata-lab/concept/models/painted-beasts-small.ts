@@ -9,6 +9,7 @@ const h1 = (n: number) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; r
 // ---- The yak, 1.6 m at its hump: a dark curtain of hair to its hocks, a white muzzle, horns out and up.
 const YK = { coat: hex("#3b322d"), warm: hex("#5a4639"), pale: hex("#a89c8c"), horn: hex("#8b8375"), hoof: hex("#1f1b19") },
   YAK: Build = {
+    melt: 0.14,
     tucks: true,
     coat: YK.coat,
     under: YK.coat,
@@ -48,6 +49,7 @@ const YK = { coat: hex("#3b322d"), warm: hex("#5a4639"), pale: hex("#a89c8c"), h
 // ---- The tapir, 1 m: high behind, round eared, black before and behind with a white cloth over its back; its nose a short trunk.
 const TP = { black: hex("#2f2c2d"), white: hex("#b7b1a6") },
   TAPIR: Build = {
+    melt: 0.02,
     coat: TP.black,
     under: TP.black,
     fine: [2, 3, 5],
@@ -107,6 +109,7 @@ function small(o: Small): Build {
       return { at, z: W * 0.62, len: hind ? [h * 0.41, h * 0.39, h * 0.19, h * 0.2] : [h * 0.39, h * 0.43, h * 0.16, h * 0.18], r: (hind ? [[0.42, 0.62], [0.3, 0.4], [0.16, 0.2], [0.14, 0.16], [0.16, 0.18], [0.19, 0.3]] : [[0.36, 0.5], [0.25, 0.3], [0.16, 0.18], [0.14, 0.15], [0.16, 0.17], [0.19, 0.26]]).map(([a, b]): [number, number] => [a * W, b * W]), low: o.foot, hoof: o.foot, hock: -18, lean: 1.5 };
     };
   return {
+    melt: 0.13 * T,
     coat: o.coat,
     under: o.under,
     pale: [-0.2, -0.7],
@@ -132,11 +135,11 @@ function small(o: Small): Build {
 }
 /** A tail that lies along behind it, round or flat, over the ground. */
 const trail = (long: number, r: (t: number) => number, x: number, y: number, c: (t: number) => V3, flat = 0) => (k: Kit) => {
-  const n = [4, 7, 12][k.detail],
+  const n = [6, 11, 20][k.detail],
     side = k.pose.tail < 0.5 ? k.pose.tail : 0,
     up = smooth(0.3, 0.7, k.pose.tail),
     root = k.B(x, y),
-    at = (t: number): V3 => [root[0] - long * t * lerp(0.94, 1, up), Math.max(flat ? 0.02 : r(t) + 0.005, lerp(root[1] - long * 0.9 * t * (1 - 0.35 * t) - (up ? -long * 0.7 * t * up : 0), root[1], 0)), root[2] + 1.6 * side * long * t * t];
+    at = (t: number): V3 => [root[0] - long * t * lerp(0.94, 1, up), (() => { const low = flat ? 0.02 : r(t) + 0.005, down = low + Math.max(0, root[1] - low) * Math.exp(-(((2.1 * long * t) / Math.max(0.05, root[1])) ** 1.35)); return lerp(down, Math.max(low, root[1] - 0.12 * long * t), up); })(), root[2] + 1.6 * side * long * t * t];
   if (!flat) return k.rod(Array.from({ length: n + 1 }, (_, i) => at(i / n)), Array.from({ length: n + 1 }, (_, i) => r(i / n)), (i) => c(i / n), 0.06);
   const J = [2, 4, 6][k.detail];
   k.sheet(Array.from({ length: J + 1 }, (_, j) => Array.from({ length: n + 1 }, (_, i): V3 => { const t = i / n, q = at(t), w = r(t) * flat * Math.sqrt(Math.max(0.02, 1 - Math.max(0, (t - 0.72) / 0.28) ** 2)); return [q[0], q[1] + 0.02, q[2] + (2 * j / J - 1) * w]; })), 0.03, (o) => c(o));

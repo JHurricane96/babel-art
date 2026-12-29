@@ -39,6 +39,11 @@ export interface Leg {
  * far its middle is put aside (m); in so many pieces (2 a diamond of two triangles, each more two more). */
 export interface Dab { part: "trunk" | "neck" | "head" | "leg"; /** Near and far hind, near and far fore. */ leg?: number; t: number; a: number; along: number; round: number; wide: number; bend?: number; pieces: number; col: V3; /** Laid over another: 1, 2... */ over?: number }
 export interface Build {
+  /** How far out from a join (m) the skin of a leg, the neck or the head still has the light and the colour of what it grows out of: no edge is seen where one goes into the other. `maned`: only its legs, its neck has a coat of its own. */
+  melt?: number;
+  maned?: boolean;
+  /** Its middle version has the far one's few rings (and all its markings): for the small ones that stand about in numbers. */
+  light?: boolean;
   /** Its spots or stripes, far, middle and near: the same in every pose. */
   dabs?: [Dab[], Dab[], Dab[]];
   coat: V3;
@@ -67,7 +72,7 @@ export interface Build {
   /** Neck and nose, in degrees up from level: walking, running, looking up; and the nose when it grazes. */
   carry: { walk: [number, number]; run: [number, number]; look: [number, number]; graze: number; /** Degrees its fore end goes down to reach the grass. */ stoop: number; /** Where it holds neck and nose to feed, if not at the ground. */ feed?: [number, number]; /** How far it tugs (9 degrees). */ tug?: number };
   walk: { stride: number; lift: number; seconds: number; /** When each foot lands, and how folded each leg gets behind and in front. */ land?: number[]; fold?: [number, number] };
-  run: { stride: number; lift: number; seconds: number; /** It never gallops: this is its walk, faster. */ amble?: boolean; /** Degrees it rocks, metres it rises, degrees its back bows. */ rock: number; rise: number; bow: number };
+  run: { stride: number; lift: number; seconds: number; /** It never gallops: this is its walk, faster. */ amble?: boolean; /** Degrees it rocks, metres it rises, degrees its back bows. */ rock: number; rise: number; bow: number; /** Metres its body is higher than when it stands: one that sits low on folded legs. */ up?: number };
   /** Metres its body is higher when it stands than when it walks, and lower when it feeds at the ground. */
   tall?: number;
   crouch?: number;
@@ -246,7 +251,7 @@ export function poseAt(b: Build, clip: ClipName, u: number): Pose {
       };
     return {
       pitch: g.rock * Math.cos(w - 0.12 * TAU),
-      rise: g.rise * Math.cos(w - 0.9 * TAU) - 0.045 * leg,
+      rise: g.rise * Math.cos(w - 0.9 * TAU) - 0.045 * leg + (g.up ?? 0),
       bow: g.bow * (0.15 + Math.cos(w - 0.9 * TAU)),
       neck: b.carry.run[0] - 0.9 * g.rock * Math.cos(w - 0.2 * TAU),
       nose: b.carry.run[1] - 0.5 * g.rock * Math.cos(w - 0.26 * TAU),
@@ -478,8 +483,10 @@ export function skins(m: Mesh, flow: number[], R: () => number, detail: number) 
       const c = m.v(given[i].c, colour(e ? 1 : 0, 0, given[i].col), norm(sub(given[i].c, given[j].c)));
       for (let k = 0; k < sides; k++) m.tri(c, rows[e][k], rows[e][(k + 1) % sides]);
     }
+    /** Which points are its own, row by row. */
+    const own = { first: rows[0][0], sides, rows: rows.length, given };
     /** The four points about a place on it, and how much of each. */
-    return (t: number, a: number): { on: number[]; share: number[] } => {
+    return Object.assign((t: number, a: number): { on: number[]; share: number[] } => {
       const q = clamp(t) * n,
         k = Math.min(n - 1, Math.floor(q)),
         f = q - k,
@@ -494,7 +501,7 @@ export function skins(m: Mesh, flow: number[], R: () => number, detail: number) 
         return { on: [rows[k][j], rows[k][j1], rows[k + 1][j], rows[k + 1][j1]], share: [(1 - f) * (1 - g), (1 - f) * g, f * (1 - g), f * g] };
       }
       throw new Error("no such place on a skin");
-    };
+    }, own);
   };
   const tubes = (pts: V3[], rs: number[], c: (i: number) => V3, sides: number, along: (i: number) => number, stiff = false) => {
       const own = R(),
@@ -561,6 +568,45 @@ export function skins(m: Mesh, flow: number[], R: () => number, detail: number) 
   };
   return { hull, seen, SIDES, FINE, ...parts };
 }
+/** The skin of one part takes on the light and the colour of another where it comes out of it: wholly at the join, none of it `reach` (m) farther out, nor beyond `until` (0 to 1) along it. */
+function melt(mesh: MeshData, part: { first: number; sides: number; rows: number }, host: { given: Ring[] }, colour: (t: number, up: number) => V3, reach: number, until: number) {
+  const P = mesh.positions,
+    N = mesh.normals!,
+    C = mesh.colors,
+    G = host.given,
+    dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  for (let v = part.first; v < part.first + part.sides * part.rows; v++) {
+    const along = Math.floor((v - part.first) / part.sides) / (part.rows - 1);
+    if (along >= until) break;
+    const p: V3 = [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]];
+    let best = 1e9,
+      n: V3 = [0, 1, 0],
+      at = 0,
+      high = 0;
+    for (let i = 0; i < G.length - 1; i++) {
+      const [a, z] = [G[i], G[i + 1]],
+        way = sub(z.c, a.c),
+        q0 = dot(sub(p, a.c), way) / Math.max(1e-9, dot(way, way)),
+        q = clamp(q0),
+        d = sub(p, mix(a.c, z.c, q)),
+        u = norm(mix(a.u, z.u, q)),
+        s = norm(mix(a.s, z.s, q)),
+        du = dot(d, u),
+        w = Math.max(1e-3, lerp(a.w, z.w, q)),
+        h = Math.max(1e-3, du > 0 ? lerp(a.up, z.up, q) : lerp(a.down, z.down, q)),
+        [x, y] = [dot(d, s) / w, du / h],
+        r = Math.hypot(x, y),
+        // how far it is from that skin; past an end of it, from there on
+        far = Math.max(0, (1 - 1 / Math.max(1e-6, r)) * Math.hypot(dot(d, s), du)) + Math.abs(q0 - q) * Math.hypot(...way);
+      if (far < best - 1e-9 || (far === 0 && best === 0 && q0 === q)) (best = far), (n = norm(add(add(add([0, 0, 0], s, x / w), u, y / h), way, -((x * x * (z.w - a.w)) / w + (y * y * (du > 0 ? z.up - a.up : z.down - a.down)) / h) / Math.max(1e-9, dot(way, way))))), (at = (i + q) / (G.length - 1)), (high = y / Math.max(1e-6, r));
+    }
+    const k = smooth(reach, 0, best) * smooth(until, until * 0.6, along);
+    if (k <= 0) continue;
+    const c = colour(at, high),
+      m = norm(mix([N[v * 3], N[v * 3 + 1], N[v * 3 + 2]], n, k));
+    for (let e = 0; e < 3; e++) (N[v * 3 + e] = m[e]), (C[v * 3 + e] = lerp(C[v * 3 + e], c[e], k));
+  }
+}
 /** How long a part is, and how far its skin is from its middle at a place along it (m). */
 export const measured = (r: Slice[], long: number): [number, (t: number) => number] => [long, (t) => {
   const q = clamp(t) * (r.length - 1),
@@ -581,7 +627,9 @@ export function build(b: Build, p: Pose, detail: number): Posed {
     flow: number[] = [],
     R = rng(11),
     F = frame(b, p),
-    sk = skins(m, flow, R, detail),
+    // (how fine its skin is; `detail` stays what is painted on it)
+    fine = b.light && detail === 1 ? 0 : detail,
+    sk = skins(m, flow, R, fine),
     { hull, seen, SIDES, FINE } = sk;
   let short = 0;
   // darker along the back's shaded underside, and the belly's own colour under it
@@ -599,7 +647,7 @@ export function build(b: Build, p: Pose, detail: number): Posed {
         i = Math.min(b.trunk.length - 2, Math.floor(t * (b.trunk.length - 1)));
       return b.mark ? b.mark(lerp(b.trunk[i][0], b.trunk[i + 1][0], t * (b.trunk.length - 1) - i), up, c, detail) : c;
     },
-    (b.fine ?? [1, 2, 4])[detail],
+    (b.fine ?? [1, 2, 4])[fine],
     b.shag && detail ? (t) => b.shag!(lerp(b.trunk[0][0], b.trunk[b.trunk.length - 1][0], t)) * (detail > 1 ? 1 : 0.7) : undefined,
   );
   skinAt.neck = hull(
@@ -613,7 +661,7 @@ export function build(b: Build, p: Pose, detail: number): Posed {
         i = Math.min(b.neck.r.length - 2, Math.floor(t * (b.neck.r.length - 1)));
       return b.nape ? b.nape(lerp(b.neck.r[i][0], b.neck.r[i + 1][0], t * (b.neck.r.length - 1) - i), up, c, detail) : c;
     },
-    b.nape ? (b.fine ?? [1, 2, 4])[detail] : FINE,
+    b.nape ? (b.fine ?? [1, 2, 4])[fine] : FINE,
     b.shag && detail ? () => b.shag!(b.neck.at[0]) * (detail > 1 ? 1 : 0.7) : undefined,
   );
   skinAt.head = hull(
@@ -623,7 +671,7 @@ export function build(b: Build, p: Pose, detail: number): Posed {
       const i = Math.min(b.head.length - 2, Math.floor(t * (b.head.length - 1)));
       return b.face && detail ? b.face(lerp(b.head[i][0], b.head[i + 1][0], t * (b.head.length - 1) - i), up, own) : own;
     },
-    b.face ? [1, 3, 6][detail] : FINE,
+    b.face ? (fine < detail ? 2 : [1, 3, 6][detail]) : FINE,
   );
   // ---- The legs.
   for (let i = 0; i < 4; i++) {
@@ -652,7 +700,7 @@ export function build(b: Build, p: Pose, detail: number): Posed {
       half = (q: [number, number], z: [number, number], k = 0.94): [number, number] => [((q[0] + z[0]) / 2) * k, ((q[1] + z[1]) / 2) * k],
       knee = mix(b.coat, l.low, 0.55),
       // the sole is flat on the ground while the foot is
-      sole = (raw.lean - 40) * DEG * (l.lean === undefined ? (f.y > 0 ? 0.9 : 0.35) : (l.soft ? 1.05 : 0.6) * smooth(0, 0.07 * l.at[1], f.y));
+      sole = (raw.lean - 40) * DEG * (l.lean === undefined ? (f.y > 0 ? 0.9 : 0.35) : (l.soft ? Math.min(1.05, l.lean) : 0.6) * smooth(0, 0.07 * l.at[1], f.y));
     skinAt["leg" + i] = hull(
       [
         ring(upper, 0, [mus[0] * 0.5, mus[1] * 0.55], b.coat),
@@ -668,10 +716,10 @@ export function build(b: Build, p: Pose, detail: number): Posed {
         { ...ring(add(P(4), norm(sub(P(3), P(4))), r5[1] * 0.45), 4, r5, l.hoof), u: [Math.cos(sole * 0.8 + 0.08), Math.sin(sole * 0.8 + 0.08), 0] },
         { ...ring(P(4), 4, [r5[0] * 0.92, r5[1] * 0.92], l.hoof), u: [Math.cos(sole), Math.sin(sole), 0] },
       ],
-      [5, 7, 10][detail],
+      [5, 7, 10][fine],
       // (far off there are too few rings for bars on a leg: it has the colour they come to)
       (t, up, own) => (!b.limb ? own : detail ? b.limb(t, own, up, detail) : ([0, 1, 2].map((c) => [0, 1, 2, 3, 4, 5].reduce((v, i) => v + b.limb!(t + (i - 2.5) * 0.023, own, up, 0)[c] / 6, 0)) as V3)),
-      b.limb ? [1, 3, 4][detail] : detail ? 2 : 1,
+      b.limb ? [1, 3, 4][fine] : fine ? 2 : 1,
     );
   }
   let stuck: Posed["stuck"];
@@ -692,7 +740,7 @@ export function build(b: Build, p: Pose, detail: number): Posed {
         [long, girth] = size[d.part === "leg" ? (d.leg! < 2 ? "hind" : "fore") : d.part],
         r = girth(d.t),
         // (it goes straight from point to point, the skin round beneath it)
-        lift = thin * (1 + (d.over ?? 0)) + (d.part === "leg" ? 0.07 : 0.025) * r + (d.wide ** 2 + (d.round / d.pieces) ** 2) / (2 * r),
+        lift = thin * (1 + (d.over ?? 0)) + (d.part === "leg" ? 0.1 : 0.03) * r + (d.wide ** 2 + (d.round / d.pieces) ** 2) / (2 * r),
         l = Math.hypot(d.along, d.round) || 1,
         [ax, ay] = [d.along / l, d.round / l],
         point = (s: number, w: number) => {
@@ -737,6 +785,21 @@ export function build(b: Build, p: Pose, detail: number): Posed {
   seen(0, 0);
   const mesh = m.done(true),
     P = mesh.positions;
+  if (b.melt) {
+    const T = b.trunk,
+      trunkSkin = (t: number, up: number): V3 => {
+        const q = clamp(t) * (T.length - 1), i = Math.min(T.length - 2, Math.floor(q)), c = skin(up, mix(T[i][5] ?? b.coat, T[i + 1][5] ?? b.coat, smooth(0.25, 0.75, q - i)), 1);
+        return b.mark ? b.mark(lerp(T[i][0], T[i + 1][0], q - i), up, c, detail) : c;
+      },
+      R1 = b.neck.r,
+      neckSkin = (t: number, up: number): V3 => {
+        const q = clamp(t) * (R1.length - 1), i = Math.min(R1.length - 2, Math.floor(q)), c = skin(up, mix(R1[i][5] ?? b.coat, R1[i + 1][5] ?? b.coat, smooth(0.25, 0.75, q - i)), 0.6);
+        return b.nape ? b.nape(lerp(R1[i][0], R1[i + 1][0], q - i), up, c, detail) : c;
+      };
+    for (let i = 0; i < 4; i++) melt(mesh, skinAt["leg" + i], skinAt.trunk, trunkSkin, b.melt, 0.5);
+    if (!b.maned) melt(mesh, skinAt.neck, skinAt.trunk, trunkSkin, b.melt, 0.8);
+    if (!b.maned) melt(mesh, skinAt.head, skinAt.neck, neckSkin, 0.5 * b.melt, 0.45);
+  }
   // what hangs lower than the ground when it lies (a tail, an udder, a beard) is spread out on it
   if (b.rests) for (let i = 1; i < P.length; i += 3) if (P[i] < 0.03) P[i] = 0.03 * Math.exp((P[i] - 0.03) / 0.09);
   return { mesh, flow: Float32Array.from(flow), short, stuck };

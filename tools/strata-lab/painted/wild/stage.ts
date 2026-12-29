@@ -113,7 +113,7 @@ export class Stage {
     // -- who is put there
     if (w.long > 60) for (const p of this.planned) {
       const scene = this.of(p), s = this.metre(p.s, w);
-      if (!scene || (this.had.get(p) ?? -1e9) > w.now - 1.5 || s < w.along - 40) continue;
+      if (!scene || (this.had.get(p) ?? -1e9) > w.now - 1.5 || s < w.along + 25) continue;
       if (s > w.along + 1200) break;
       // (their bodies are made meanwhile)
       const made = s > w.along + 900 || this.house.ready(p.cast.flatMap(([k]) => [k, ...(scene.clips ? (WEARS[k] ?? []) : [])]).map((k) => drawn(scene, k)));
