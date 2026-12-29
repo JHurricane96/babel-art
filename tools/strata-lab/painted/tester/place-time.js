@@ -9,7 +9,7 @@ for (const round of [1, 2]) for (const km of KM) {
   if (!came) { out.push(`BAD ${round} ${km} km: did not open within a minute`); continue; }
   for (let k = 0; P.busy() && k < 4000; k++) P.step(0), await rest();
   P.settle?.();
-  const l = []; for (let k = 0; k < 130; k++) { await rest(1); end(); const t = performance.now(); P.step(1 / 60); P.draw(1 / 60); end(); if (k >= 50) l.push(performance.now() - t); }
+  const l = []; for (let k = 0; k < 130; k++) { await rest(1); end(); const t = performance.now(); P.onward(1 / 60); P.draw(1 / 60); end(); if (k >= 50) l.push(performance.now() - t); }
   l.sort((a, b) => a - b); const i = P.renderer.info.render; out.push(`${round} ${km} km ${document.getElementById("place").textContent}: middle ${l[40].toFixed(1)} ms, 95 of 100 under ${l[75].toFixed(1)}, ${(i.triangles / 1e6).toFixed(2)} M triangles in ${i.calls}`);
 }
 return out.join("\n");
