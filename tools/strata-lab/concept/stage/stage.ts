@@ -33,7 +33,7 @@ export interface Put {
 export interface Stage {
   name: string;
   /** `fov` is vertical, in degrees. */
-  camera: { at: V3; look: V3; fov: number };
+  camera: { at: V3; look: V3; fov: number; /** Nothing is nearer than this (m; 0.15). Larger, where far things have fine parts set close together (a window on its wall, 500 m off, flickers at 0.15). */ near?: number };
   /** `az`: where the sun stands, degrees, 0 toward -z, 90 toward +x. `reach`: shadows are cast over a
    * square of twice this round `centre` (smaller is sharper). */
   sun: { az: number; el: number; color: string; power: number; reach: number; centre?: V3; disc?: number;
@@ -57,10 +57,15 @@ export interface Stage {
   /** Water wherever the ground is below `level`. */
   water?: { level: number; shallow: string; deep: string; ripple?: number; size?: number; foam?: number; /** Whitecaps, 0 to 1. */ caps?: number; /** More than 1: a finer mesh near the camera, for a sea to the horizon (2 to 3). */ grade?: number; /** Its level by place, for water in steps (mirrors are true only at `level`). */ at?: (x: number, z: number) => number;
     /** It runs: metres a second along x and z, and how broken with foam it is at a place (0 to 1). */ river?: { v: [number, number]; white?: (x: number, z: number) => number };
-    /** A pool or a lake is never quite still: how much the wind ruffles it (1: it follows the gusts), and how many rings spread on it (0 to 1). */ breeze?: number; rings?: number };
-  ground: { /** How much grass far off lightens where a gust lays it over (0; about 0.5). */ sheen?: number; y: (x: number, z: number) => number; colour: (x: number, z: number, y: number, slope: number) => V3 | string; far?: number; grain?: number;
+    /** A pool or a lake is never quite still: how much the wind ruffles it (1: it follows the gusts), and how many rings spread on it (0 to 1). */ breeze?: number; rings?: number; /** Clear water that runs: how deep one sees into it (m; about where two thirds of the ground's light is lost), and how much of the net of light the sun throws on its ground shows (0 to 1). */ clear?: number; net?: number; /** Something heavy went into it: a swell runs out from there (up to 24; `hard`: 1 is a giant's foot). */ swells?: { at: [number, number]; t: number; hard: number }[] };
+  ground: { /** How much grass far off lightens where a gust lays it over (0; about 0.5). */ sheen?: number;
+    /** What is finer than the ground's mesh, in lines of shader: ripples in sand, cracks in ice. Each is given P (the place), D (metres from the camera), `vn` and `fbm`; `colour` changes c (linear), `bump` changes N (which way it
+     * faces, in the world), `glow` adds to e (light of its own). `decl`: functions of its own. */
+    paint?: { decl?: string; colour?: string; bump?: string; glow?: string; uniforms?: Record<string, { value: unknown }> }; y: (x: number, z: number) => number; colour: (x: number, z: number, y: number, slope: number) => V3 | string; far?: number; grain?: number;
     /** Where the land needs a finer mesh (cliffs far off): from, to, metres from the camera, and the step. */
     fine?: [number, number, number];
+    /** Made farther round on both sides than the camera sees at the start (radians), for one that turns. */
+    wide?: number;
     /** Rock in level beds wherever the ground is steep: their colours, and how thick each is (m). */
     beds?: { colours: string[]; thick: number; from?: number; /** How far off they still show (m). */ reach?: number; /** Rough rock: no even joints; beds that swell and pinch out, upright flutes, and dark streaks where water runs down. */ wild?: boolean } };
   /** `by`: where it is and how strong at `t` seconds (a fire flickers, a lantern is carried). */
@@ -316,17 +321,23 @@ function barkMaterial() {
   };
   return m;
 }
+const painted = (f: string, p?: Stage["ground"]["paint"]) => {
+  if (p?.bump) f = swap(f, "#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n{ vec3 P = vP, N = normalize(vN); float D = distance(vP, eyeW); ${p.bump} normal = normalize(mat3(viewMatrix) * N); }`);
+  if (p?.glow) f = swap(f, "#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n{ vec3 P = vP, N = normalize(vN), e = vec3(0.0); float D = distance(vP, eyeW); ${p.glow} totalEmissiveRadiance += e; }`);
+  return f;
+};
 /** The ground, with grain finer than its vertices. */
-function groundMaterial(grain: number, eye: V3, beds?: Stage["ground"]["beds"], sheen = 0) {
+function groundMaterial(grain: number, eye: V3, beds?: Stage["ground"]["beds"], sheen = 0, paint?: Stage["ground"]["paint"]) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.eyeW = { value: new THREE.Vector3(...eye) };
     sh.vertexShader = "varying vec3 vP, vN;\n" + swap(sh.vertexShader, "#include <begin_vertex>", "#include <begin_vertex>\nvP = position; vN = normal;");
+    if (paint?.uniforms) Object.assign(sh.uniforms, paint.uniforms);
     if (beds) sh.uniforms.bedC = { value: beds.colours.map((c) => lin(c)) };
     sh.fragmentShader =
-      `varying vec3 vP, vN; uniform vec3 eyeW; ${sheen ? GUST : ""} ${beds ? `uniform vec3 bedC[${beds.colours.length}];` : ""}\n${NOISE}` +
+      `varying vec3 vP, vN; uniform vec3 eyeW; ${sheen ? GUST : ""} ${beds ? `uniform vec3 bedC[${beds.colours.length}];` : ""}\n${NOISE}\n${paint?.decl ?? ""}\n` +
       swap(
-        sh.fragmentShader,
+        painted(sh.fragmentShader, paint),
         "#include <color_fragment>",
         `#include <color_fragment>
         float steep = 1.0 - normalize(vN).y;
@@ -352,7 +363,8 @@ function groundMaterial(grain: number, eye: V3, beds?: Stage["ground"]["beds"], 
           near *= 1.0 - smoothstep(0.2, 0.5, steep); fine *= 1.0 - smoothstep(0.2, 0.5, steep);
           float v = 1.0 + ${grain.toFixed(3)} * (near * ((vn(q * 1.3) - 0.5) * 0.5 + (vn(q * 4.7 + 9.0) - 0.5) * 0.4) + fine * ((vn(q * 13.0 + 3.0) - 0.5) * 0.45 + (vn(q * 37.0 + 17.0) - 0.5) * 0.45));
           diffuseColor.rgb *= max(v, 0.15);
-          ${sheen ? `diffuseColor.rgb *= 1.0 + ${sheen.toFixed(3)} * (gustAt(vP.xz, windT) - 0.45 * gust) * smoothstep(6.0, 45.0, d) * (1.0 - smoothstep(0.25, 0.5, steep));` : ""} }`,
+          ${sheen ? `diffuseColor.rgb *= 1.0 + ${sheen.toFixed(3)} * (gustAt(vP.xz, windT) - 0.45 * gust) * smoothstep(6.0, 45.0, d) * (1.0 - smoothstep(0.25, 0.5, steep));` : ""} }
+        ${paint?.colour ? `{ vec3 P = vP, N = normalize(vN), c = diffuseColor.rgb; float D = distance(vP, eyeW); ${paint.colour} diffuseColor.rgb = max(c, vec3(0.0)); }` : ""}`,
       );
   };
   return m;
@@ -361,7 +373,7 @@ function groundMaterial(grain: number, eye: V3, beds?: Stage["ground"]["beds"], 
 function groundMesh(s: Stage, w: number, h: number) {
   const { at, look, fov } = s.camera,
     yaw = Math.atan2(look[0] - at[0], look[2] - at[2]),
-    half = Math.min(Math.PI, Math.atan(Math.tan((fov * deg) / 2) * (w / h)) + 0.35),
+    half = Math.min(Math.PI, Math.atan(Math.tan((fov * deg) / 2) * (w / h)) + 0.35 + (s.ground.wide ?? 0)),
     far = s.ground.far ?? 900,
     cols = 760,
     r0 = 0.6,
@@ -516,7 +528,7 @@ function waterMesh(s: Stage, refl: THREE.Texture, reflM: THREE.Matrix4, sunDir: 
         if (caps > 0.0) { vec2 w = vec2(q.x * 0.55 + q.y * 0.83, q.x * 0.83 - q.y * 0.55); float k = smoothstep(0.8 - 0.12 * caps, 0.86, vn(w * vec2(0.5, 0.17)) * 0.6 + 0.4 * vn(w * vec2(1.3, 0.5) + 9.0)) * smoothstep(0.42, 0.62, vn(w * vec2(5.0, 2.2))); c = mix(c, fc, k * 0.85 * smoothstep(0.8, 2.5, vd) * smoothstep(22.0, 60.0, L)); }
         gl_FragColor = vec4(c, clamp(max(smoothstep(0.0, 0.5, vd) * 0.6 + 0.4, fr), 0.0, 1.0)); }`,
   });
-  const alive = !!(wa.river || wa.breeze || wa.rings);
+  const alive = !!(wa.river || wa.breeze || wa.rings || wa.swells);
   if (alive) running(m, s, wa.river?.v ?? [0, 0]);
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false;
@@ -529,19 +541,25 @@ function running(m: THREE.ShaderMaterial, s: Stage, v: [number, number]) {
   const sp = Math.hypot(...v) || 1,
     amb = lin(s.ambient.sky).multiplyScalar(s.ambient.power / Math.PI),
     sun = lin(s.sun.color).multiplyScalar((s.sun.power * Math.sin(s.sun.el * deg)) / Math.PI);
-  Object.assign(m.uniforms, AIR, GATES, { breeze: { value: s.water!.breeze ?? 0 }, rings: { value: s.water!.rings ?? 0 }, run: { value: new THREE.Vector4(v[0] / sp || 1, v[1] / sp, Math.hypot(...v), 0) }, amb: { value: amb }, sunL: { value: sun }, sh: { value: lin(s.water!.shallow) }, de: { value: lin(s.water!.deep) } });
+  Object.assign(m.uniforms, AIR, GATES, { breeze: { value: s.water!.breeze ?? 0 }, rings: { value: s.water!.rings ?? 0 }, clearly: { value: new THREE.Vector2(s.water!.clear ?? 0, s.water!.net ?? 0) }, run: { value: new THREE.Vector4(v[0] / sp || 1, v[1] / sp, Math.hypot(...v), 0) }, amb: { value: amb }, sunL: { value: sun }, sh: { value: lin(s.water!.shallow) }, de: { value: lin(s.water!.deep) } });
+  const SW = (s.water!.swells ?? []).slice(0, 24);
+  m.uniforms.swells = { value: Array.from({ length: Math.max(1, SW.length) }, (_, i) => (SW[i] ? new THREE.Vector4(...SW[i].at, SW[i].t, SW[i].hard) : new THREE.Vector4(0, 0, 1e6, 0))) };
   m.vertexShader = "attribute float dep, white; varying float vd, vw; varying vec3 vP; void main(){ vd = dep; vw = white; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
-  m.fragmentShader = `uniform sampler2D refl; uniform mat4 rm; uniform vec3 sh, de, eye, sd, sc, amb, sunL; uniform vec4 run; uniform float rip, foam, breeze, rings; varying float vd, vw; varying vec3 vP; ${GUST} ${NOISE} ${GATE}
+  m.fragmentShader = `uniform sampler2D refl; uniform mat4 rm; uniform vec3 sh, de, eye, sd, sc, amb, sunL; uniform vec4 run; uniform vec2 clearly; uniform float rip, foam, breeze, rings; varying float vd, vw; varying vec3 vP; ${GUST} ${NOISE} ${GATE}
     // wavelets the wind drives, long ones and short, each a little aslant, and none as straight as a line: their slope
     vec2 ruffled(vec2 p, float g){ vec2 s = vec2(0.0); float k = 1.5, a = 0.12; for (int i = 0; i < 6; i++) { float f = float(i), an = 1.1 * sin(f * 2.4 + 0.6); vec2 d = mat2(cos(an), sin(an), -sin(an), cos(an)) * blow; float ph = dot(d, p) * k - sqrt(9.8 * k) * 0.62 * windT + 5.0 * vn3(vec3(p * 0.42 * (1.0 + 0.4 * f), f * 3.0 + windT * 0.13)); s += d * cos(ph) * a * mix(0.35, 1.0, clamp(g * 1.4 - 0.12 * f, 0.0, 1.0)); k *= 1.72; a *= 0.86; } return s; }
     // rings, where something small touched it: one now and then in every square, wider and fainter
     vec2 ringed(vec2 p){ vec2 s = vec2(0.0), c0 = floor(p / 2.2); for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 c = c0 + vec2(float(i), float(j)); float id = h21(c + 3.7), u = windT / (4.2 + 2.0 * id) + id * 9.0, n = floor(u), f = u - n; if (h21(c + n * 1.37 + 11.0) > rings) continue; vec2 d = p - (c + 0.2 + 0.6 * vec2(h21(c + n * 2.1), h21(c + n * 3.3 + 5.0))) * 2.2; float r = length(d), w = r - 1.9 * f; s += d / max(r, 0.02) * sin(w * 17.0) * exp(-w * w * 22.0) * (1.0 - f) * (1.0 - f) * 0.5; } return s; }
+    ${SW.length ? `uniform vec4 swells[${SW.length}];
+    // the swell that runs out from where something heavy went in: a few long waves, lower the farther they are
+    vec2 swelled(vec2 p){ vec2 s = vec2(0.0); for (int i = 0; i < ${SW.length}; i++) { float age = windT - swells[i].z; if (age <= 0.0 || age > 9.0) continue; vec2 d = p - swells[i].xy; float r = length(d), w = r - 2.3 * age, wide = 1.1 + 0.55 * age; s += d / max(r, 0.3) * sin(2.1 * r - 4.6 * age) * exp(-w * w / (wide * wide)) * swells[i].w * exp(-0.22 * age) / (1.0 + 0.06 * r) * smoothstep(0.0, 0.25, age); } return s; }` : ""}
     // along the run and across it, carried by it
     vec2 on(vec2 p, float pace){ vec2 q = p - run.xy * run.z * pace * windT; return vec2(dot(q, run.xy), dot(q, vec2(-run.y, run.x))); }
     float wave(vec2 p){ vec2 a = on(p, 1.0), b = on(p, 0.45), c = on(p, 0.12); return 0.5 * vn(a * vec2(0.55, 1.5)) + 0.32 * vn(b * vec2(1.5, 2.9) + 7.0) + 0.3 * vw * vn(c * vec2(1.1, 0.8) + 19.0) + 0.16 * vn(a * vec2(3.2, 6.5) + 3.0); }
     void main(){ if (vd < 0.0) discard; vec3 v = vP - eye; float L = length(v); v /= L; float fade = 1.0 / (1.0 + L * 0.025), e = 0.05 + 0.004 * L;
       float w0 = wave(vP.xz); vec2 g = vec2(wave(vP.xz + vec2(e, 0.0)) - w0, wave(vP.xz + vec2(0.0, e)) - w0) / e * rip * (0.45 + 1.2 * vw);
       if (breeze > 0.0) { float gu = gustAt(vP.xz, windT); vec2 r = ruffled(vP.xz, gu) * breeze * (0.45 + 1.5 * gu) / (1.0 + 0.0009 * L * L); g += r * 2.2; w0 += 1.5 * dot(r, blow); } if (rings > 0.0) { vec2 r = ringed(vP.xz); g += r * 1.6; w0 += 0.5 * r.x; }
+      ${SW.length ? "{ vec2 r = swelled(vP.xz); g += 0.85 * r; w0 += 0.3 * (r.x + r.y); }" : ""}
       vec4 p = rm * vec4(vP, 1.0); vec2 uv = p.xy / p.w * 0.5 + 0.5 + clamp(g, -1.5, 1.5) * vec2(0.035, 0.09) * (0.35 + fade);
       vec3 R = vec3(0.0); for (int i = -2; i <= 2; i++) R += 0.2 * texture2D(refl, clamp(uv + vec2(0.0, 0.012 * float(i) * (0.4 + fade)) * (0.6 + 0.8 * w0), 0.001, 0.999)).rgb; vec3 n = normalize(vec3(-g.x * 0.6, 1.0, -g.y * 0.6)); float fr = 0.05 + 0.8 * pow(1.0 - clamp(dot(-v, n), 0.0, 1.0), 4.0);
       float lit = gateAt(vP); vec3 light = amb + sunL * lit;
@@ -550,6 +568,10 @@ function running(m: THREE.ShaderMaterial, s: Stage, v: [number, number]) {
       // foam: in long drifts, thick where the water breaks, and along the stones
       vec2 a = on(vP.xz, 0.9), b = on(vP.xz, 0.35); float f = 0.55 * vn(a * vec2(0.5, 1.3) + 0.8 * vn(b * 0.7)) + 0.3 * vn(a * vec2(1.4, 3.6) + 5.0) + 0.15 * vn(a * vec2(4.0, 9.0) + 2.0);
       float edge = smoothstep(0.16, 0.0, vd - 0.1 * (vn(b * 3.0) - 0.5)), lace = abs(vn(a * vec2(1.1, 2.0) + 1.3 * vn(b * 1.9) + 30.0) - 0.5) + 0.7 * abs(vn(a * vec2(2.6, 4.4) + 50.0) - 0.5), k = smoothstep(0.0, 0.16, f - mix(0.9, 0.36, clamp(vw + 0.45 * edge, 0.0, 1.0))) * smoothstep(0.34, 0.1, lace) * foam;
+      if (clearly.x > 0.0) { // what is seen through it, less the deeper it lies; and the light that its waves gather on its ground, in a net that shifts
+        float T = exp(-vd / clearly.x) * (1.0 - fr), kk = clamp(k, 0.0, 0.94); vec2 q = vP.xz * 1.5 + 0.35 * g; float n1 = vn3(vec3(q, windT * 0.42)), n2 = vn3(vec3(q * 1.7 + 9.0, windT * 0.5 + 4.0)), net = pow(1.0 - abs(2.0 * n1 - 1.0), 7.0) + 0.7 * pow(1.0 - abs(2.0 * n2 - 1.0), 8.0);
+        vec3 s = body * (1.0 - exp(-vd / clearly.x)) * (1.0 - fr) + R * fr + sc * lit * 2.2 * pow(max(dot(reflect(v, n), sd), 0.0), 60.0) + T * clearly.y * net * smoothstep(0.03, 0.25, vd) * sunL * lit * vec3(0.3, 0.29, 0.2);
+        float a1 = 1.0 - T * (1.0 - kk); s = mix(s, vec3(0.93, 0.97, 1.0) * light * (0.8 + 0.4 * w0), kk); gl_FragColor = vec4(s / max(a1, 0.02), a1); return; }
       c = mix(c, vec3(0.93, 0.97, 1.0) * light * (0.8 + 0.4 * w0), clamp(k, 0.0, 0.94));
       gl_FragColor = vec4(c, clamp(max(smoothstep(0.0, 0.22, vd) * 0.62 + 0.3, max(fr, k)), 0.0, 1.0)); }`;
 }
@@ -582,7 +604,7 @@ export function openStage(s: Stage, canvas: HTMLCanvasElement, w: number, h: num
   const az = s.sun.az * deg,
     el = s.sun.el * deg,
     sunDir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)),
-    cam = new THREE.PerspectiveCamera(s.camera.fov, w / h, 0.15, 6000);
+    cam = new THREE.PerspectiveCamera(s.camera.fov, w / h, s.camera.near ?? 0.15, 6000);
   cam.position.set(...s.camera.at);
   cam.lookAt(...s.camera.look);
   cam.updateMatrixWorld();
@@ -633,7 +655,7 @@ export function openStage(s: Stage, canvas: HTMLCanvasElement, w: number, h: num
     bolt.target.position.copy(centre);
     world.add(bolt, bolt.target);
   }
-  const land = new THREE.Mesh(groundMesh(s, w, h), lit(groundMaterial(s.ground.grain ?? 1, s.camera.at, s.ground.beds, s.ground.sheen)));
+  const land = new THREE.Mesh(groundMesh(s, w, h), lit(groundMaterial(s.ground.grain ?? 1, s.camera.at, s.ground.beds, s.ground.sheen, s.ground.paint)));
   land.receiveShadow = land.castShadow = true;
   land.frustumCulled = false;
   world.add(land);
@@ -917,7 +939,7 @@ export function renderStage(s0: Stage, w: number, h: number, ss0: number, look: 
     t1 = performance.now();
   const p = pipe(w, h);
   p.frame();
-  const style = look === "clean" ? null : new Styler(look, w, h),
+  const style = look === "clean" ? null : skyClear(new Styler(look, w, h)),
     png = style ? style.draw({ renderer, world, cam, mats, sky, img: p.out.texture, depth: p.depth, W: p.out.width, H: p.out.height }) : canvas.toDataURL("image/png"),
     t2 = performance.now(),
     shows: Record<string, number> = {},
@@ -944,7 +966,7 @@ export function openFilm(s0: Stage, w: number, h: number, ss: number, look: Look
   const canvas = document.getElementById("c") as HTMLCanvasElement,
     o = openStage(SETS[look](s0), canvas, w, h, ss, false),
     p = o.pipe(w, h),
-    style = new Styler(look, w, h, steady, smear),
+    style = skyClear(new Styler(look, w, h, steady, smear)),
     gl = o.renderer.getContext() as WebGL2RenderingContext,
     x = gl.getExtension("WEBGL_debug_renderer_info"),
     size = w * h * 4,
@@ -965,9 +987,13 @@ export function openFilm(s0: Stage, w: number, h: number, ss: number, look: Look
     secs: s0.film?.secs ?? 6,
     /** Draw frames `a` to `b` and send each one's pixels (RGBA, bottom row first) to `to` + its number. While
      * the card draws one frame, the next is set. `lead` frames before `a` are drawn and thrown away, for the
-     * steadying to settle. Gives the flicker, measured now and then: how much the picture changes by itself,
+     * steadying to settle; under 0: so many seconds of the scene's own time, for the wet paint. Gives the flicker, measured now and then: how much the picture changes by itself,
      * a frame against the last one moved to where the camera now is; as drawn, and steadied. */
     async run(a: number, b: number, lead: number, fps: number, from: number, to: string) {
+      if (lead < 0) { // (so many seconds of the scene's own time, and at least enough for the steadying)
+        const clock = s0.film?.clock ?? ((t: number) => t), end = clock(from + a / fps), need = -lead;
+        for (lead = steady > 0 ? Math.ceil(Math.log(0.04) / Math.log(steady)) : 1; lead < 5 * fps && end - clock(from + (a - lead) / fps) < need - 1e-6; ) lead++;
+      }
       const flicker: [number, number][] = [],
         going = new Set<Promise<unknown>>(),
         ms = { set: 0, draw: 0, wait: 0 },
@@ -1009,6 +1035,12 @@ export function openFilm(s0: Stage, w: number, h: number, ss: number, look: Look
   };
 }
 
+/** No pale line in the sky along ridges and crowns (looks.ts); films before 2026-12-23, 20:00 have it. */
+export function skyClear(s: Styler) {
+  s.clear = true;
+  return s;
+}
+
 /** A stage drawn live, to time it (live.mjs): the camera, the wind and all that flows (flow.ts) move; what a scene
  * makes anew for every frame (`moving`) stands. */
 export function openLive(s0: Stage, look: Look, steady = 0.75, smear = 0) {
@@ -1033,7 +1065,7 @@ export function openLive(s0: Stage, look: Look, steady = 0.75, smear = 0) {
     time(w: number, h: number, spend: number) {
       o.renderer.setSize(w, h, false);
       const p = o.pipe(w, h),
-        style = new Styler(look, w, h, steady, smear),
+        style = skyClear(new Styler(look, w, h, steady, smear)),
         done = () => o.renderer.readRenderTargetPixels(p.out, 0, 0, 1, 1, px),
         one = (t: number, way: string) => {
           move(t);
