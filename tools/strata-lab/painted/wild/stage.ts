@@ -44,6 +44,8 @@ export interface House {
   /** Whether such an animal lives there. */
   lives: (kind: string, x: number, z: number) => boolean;
   bring: (o: Show, soft: boolean) => void;
+  /** Where else the grass is kept short: about low ones that belong to no scene (x, z, how far round, by how much). */
+  lawns?: () => [number, number, number, number][];
   /** Whether somebody stands there who belongs to no scene. */
   others?: (x: number, z: number, r: number) => boolean;
 }
@@ -90,7 +92,10 @@ const LOW = /^(heron|egret|hare|fox|marmot|meerkat|prairie-dog|otter|beaver|peac
 const HUNTER = /^(bear-white|wolf|lion|lioness|cheetah|leopard|snow-leopard|puma|jaguar|tiger|hyena|coyote|jackal|bear|lynx|caracal|red-fox|fox)$/;
 const ANYWHERE = /^(hind|stag|horse-bay|ibex|sheep|boar|piglet)$/;
 const nearest = (s: Scene, cast?: readonly (readonly [string, ...unknown[]])[]) => (typeof s.near === "function" ? s.near((cast ?? []) as [string, number][]) : s.near);
-const tiny = (s?: Scene, cast?: readonly (readonly [string, ...unknown[]])[]) => !!s && s.size !== "great" && !s.near && (LOW.test(cast?.[0]?.[0] ?? "") || (cast?.length === 1 && CAT.test(cast[0][0]))), mows = (p: Planned) => p.size !== "great" && (LOW.test(p.cast[0]?.[0] ?? "") || SHORT.test(p.cast[0]?.[0] ?? ""));
+const tiny = (s?: Scene, cast?: readonly (readonly [string, ...unknown[]])[]) => !!s && s.size !== "great" && !s.near && (LOW.test(cast?.[0]?.[0] ?? "") || (cast?.length === 1 && CAT.test(cast[0][0]))), mows = (p: Planned) => p.size !== "great" && p.cast.some(([k]) => LOW.test(k) || SHORT.test(k) || CUB.test(k));
+/** Whom high grass hides altogether. (Two cubs at 17 and 18 m were not to be seen at all; 29 December 2026.) */
+export const lowly = (kind: string) => LOW.test(played(kind)) || CUB.test(kind);
+const CUB = /-(cub|pup|kit)$/;
 /** Bodies somebody changes into while a scene plays. */
 const WEARS: Record<string, string[]> = { peacock: ["peacock-dance"], vulture: ["vulture-flying", "gazelle"], eagle: ["eagle-flying"], crane: ["crane-dancing"] };
 /** Its own clock (pack.ts, `t`): it goes on only while it lives. (One that has none is as old as one likes.) */
@@ -267,8 +272,8 @@ export class Stage {
     const r = Math.min(9, 3 + 0.5 * scene.room), [a, b] = w.at(Math.max(0, this.view(p, w).on)), l = Math.hypot(a - p.x, b - p.z) || 1;
     this.clears?.([[p.x, p.z, r], ...[r + 2, r + 6].filter((d) => d < l - 6).map((d): [number, number, number] => [p.x + ((a - p.x) * d) / l, p.z + ((b - p.z) * d) / l, 2.6])], Math.hypot(p.x - w.x, p.z - w.z) < 260);
   }
-  private mow() {
-    this.mown = this.on.filter((o) => mows(o.p)).flatMap(({ p, scene }): [number, number, number, number][] => { const r = Math.min(13, 6 + 0.6 * scene.room), a = p.face + 0.7; return [[p.x, p.z, r, 0.84], [p.x + 0.6 * r * Math.sin(a), p.z + 0.6 * r * Math.cos(a), 0.7 * r, 0.8]]; });
+  mow() {
+    this.mown = (this.house.lawns?.() ?? []).concat(this.on.filter((o) => mows(o.p)).flatMap(({ p, scene }): [number, number, number, number][] => { const r = Math.min(13, 6 + 0.6 * scene.room), a = p.face + 0.7; return [[p.x, p.z, r, 0.84], [p.x + 0.6 * r * Math.sin(a), p.z + 0.6 * r * Math.cos(a), 0.7 * r, 0.8]]; }));
     this.changed?.();
   }
   /** Not more of them than there may be: of each kind so many fewer, but one. */

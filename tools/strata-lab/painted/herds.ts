@@ -14,7 +14,7 @@ import type { Passer } from "./shots";
 import { snowy } from "./motes";
 import { SIZE } from "./wild/builds";
 import { Thrown, earthy } from "./wild/thrown";
-import { PLAYED, type Show, Stage, drawn, part } from "./wild/stage";
+import { PLAYED, type Show, Stage, drawn, lowly, part } from "./wild/stage";
 import { SCENES } from "./wild/scenes";
 import { Wayfarer } from "./wayfarer";
 import { BATHING, BEAVERS, BOAT, BOAT2, BUFFALO, CARAVAN, CROCODILES, DOGTEAM, EGRETS, FLAMINGOS, GIRAFFES, type Group, HAULER, HERONS, HIPPOS, OTTERS, PELICANS, groupsOf } from "./wild/who";
@@ -217,7 +217,9 @@ interface Stand {
   /** Drawn already dissolved at first, or there at once. */
   soft: boolean;
   /** Till when it runs from a scene (page's clock): then it may cross where those of the scene run. */
-  flees?: { till: number };
+  flees?: { till: number; again: number };
+  /** The grass is kept short there for them, or it would hide them (x, z, how far round, by how much). */
+  lawn?: [number, number, number, number];
   /** They take part in a scene (wild/stage.ts). */
   show?: Show;
 }
@@ -236,6 +238,8 @@ export class Herds {
   private waiting: { cast: Cast; left: THREE.Texture[] }[] = [];
   private done = new Set<number>();
   private n = 0;
+  /** Where the grass is short for low ones has changed. */
+  private mows = false;
   /** `get`: has the worker make a kind's poses; `upload`: puts a picture on the card. */
   constructor(private g: Ground, private get: (kind: string) => Promise<Poses>, private upload: (t: THREE.Texture) => void) {
     for (const b of this.bands) (b.filmy = g.filmy), (b.pool = g.pool);
@@ -264,6 +268,7 @@ export class Herds {
       // (a tower or a house hides all of them, not a part)
       return (k / n) * (wall ? 0.3 : 1);
     },
+    lawns: () => this.all.flatMap((h) => (h.lawn ? [h.lawn] : [])),
     lives: (kind, x, z) => groupsOf(this.g.film(x, z) ? this.g.here() : this.g.kind(x, z)).some((g) => g.some(([k]) => (PLAYED[k] ?? k) === kind)),
     others: (x, z, r) => this.all.some((s) => !s.show && s.until === undefined && Math.abs(s.herd.home.x - x) < 60 && s.herd.animals.some((a) => Math.hypot(a.end.x - x, a.end.z - z) < r)),
     bring: (o, soft) => {
@@ -423,7 +428,7 @@ export class Herds {
       const R = (i: number) => hash2(seed, i + 40 * k, 733),
         size = large(kind),
         // (who lives at a door may stand under the eaves there; and who runs from a scene may cross where it runs)
-        flees = { till: -1e9 },
+        flees = { till: -1e9, again: -1e9 },
         over = (x: number, z: number) => free0(x, z) && (free0 !== this.free || this.unbuilt(x, z, 0.4 * size + 0.5)) && (this.clock < flees.till || !this.stage.holds(x, z, 4)),
         n = least + Math.floor((most - least + 0.99) * R(1)),
         apart = ({ lioness: 3, lion: 3.6, "lion-cub": 1.2, hyena: 2.4, warthog: 1.9, rhino: 5, hippo: 3.6, moose: 4.6, "moose-cow": 4.6, ostrich: 3, "ostrich-hen": 3, vulture: 1.7, monkey: 1.5, "monkey-sitting": 1.5, pelican: 1.5, yak: 3.2, meerkat: 0.7, marmot: 1.1, "prairie-dog": 0.8, peahen: 1.6, "caribou-calf": 2, "muskox-calf": 2, crocodile: 4.2, "lioness-lying": 2.6, "lion-lying": 2.8, buffalo: 4.4, "buffalo-egret": 4.4, "buffalo-lying": 4.2, egret: 3.4, bison: 3.3, camel: 4.2, oryx: 2.8, muskox: 2.6, ibex: 2.5, gazelle: 2.5, "brown-hare": 1.8, "wild-piglet": 0.75, "red-fox": 3, heron: 4, flamingo: 0.85, elephant: 5.4, giraffe: 6.5, bear: 3.4, "bear-white": 3.4, "bear-white-cub": 1.4, wolf: 2.4, sheep: 1.25, "sheep-brown": 1.25, goat: 1.6, "goat-tawny": 1.6, cow: 2.8, "cow-pied": 2.8, hen: 0.55, "hen-pale": 0.55, cock: 0.55 }[kind.replace(/(-pale|-pack)*-lying$/, "")] ?? 3) * size,
@@ -438,6 +443,8 @@ export class Herds {
       if (herd.animals.length < Math.min(3, least) || !herd.animals.length) continue;
       band.take(cast);
       this.all.push({ site, s, herd, band, kind, who: herd.animals.map((_, i) => hash2(seed, i, 919)), since: now, next: now + 20 + 50 * R(3), soft, flees });
+      // (it stays where they were put: it would be seen to grow, if it went with them)
+      if (lowly(kind)) { const [hx, hz] = ["x", "z"].map((q) => herd.animals.reduce((m, o) => m + o.end[q as "x" | "z"], 0) / herd.animals.length); (this.all[this.all.length - 1].lawn = [hx, hz, Math.min(13, 4 + Math.max(...herd.animals.map((o) => Math.hypot(o.end.x - hx, o.end.z - hz)))), 0.82]), (this.mows = true); }
       k++;
     }
     return k > 0;
@@ -920,6 +927,7 @@ export class Herds {
       if (h.until === undefined && (d > 620 || (behind && d > 90))) h.until = now;
       if (h.until !== undefined && now - h.until > 1.5) {
         h.band.tell([], now, this.g.origin, this.g.height);
+        if (h.lawn) (h.lawn = undefined), (this.mows = true);
         if (h.show && !this.all.some((q) => q !== h && q.show === h.show && (q.until === undefined || now - q.until <= 1.5))) h.show.over = true;
         continue;
       }
@@ -938,6 +946,7 @@ export class Herds {
       h.herd.live(now);
     }
     this.all = kept;
+    if (this.mows) (this.mows = false), this.stage.mow();
     this.n++;
     void dt;
   }
@@ -959,13 +968,13 @@ export class Herds {
       for (const h of this.all) {
         const dx = h.herd.home.x - at.x, dz = h.herd.home.z - at.z, d = Math.hypot(dx, dz);
         // (later only who stands where they are yet to run)
-        if (d > 70 || h.show || h.of || !h.herd.run || o.stirred?.has(h) || (now > o.begun + o.scene.best + 2 && !this.stage.course(o.p, h.herd.home.x, h.herd.home.z))) continue;
-        (o.stirred ??= new Set()).add(h);
+        if (d > 70 || h.show || h.of || !h.herd.run || o.stirred?.has(h) || (h.flees && now < h.flees.again) || (now > o.begun + o.scene.best + 2 && !this.stage.course(o.p, h.herd.home.x, h.herd.home.z))) continue;
         const from = Math.atan2(dx, dz);
         // (away from it, but not the way it goes: a coyote that ran straight before the horses was run over)
         const ways = Array.from({ length: 16 }, (_, k) => { const a = from + k * 0.3927, l = 45 + 30 * hash2(k, h.site, 61); let n = 1.6 * (1 - Math.cos(a - from)); for (let q = 6; q <= l; q += 6) if (this.stage.course(o.p, h.herd.home.x + Math.sin(a) * q, h.herd.home.z + Math.cos(a) * q)) n++; return { a, l, n }; }).sort((x, y) => x.n - y.n);
-        if (h.flees) h.flees.till = now + 14;
-        for (const { a, l } of ways) if (h.herd.run(Math.sin(a) * l, Math.cos(a) * l, now)) { h.next = now + 60; break; }
+        // (who cannot get away now is asked again before long)
+        if (h.flees) (h.flees.till = now + 14), (h.flees.again = now + 0.6);
+        for (const { a, l } of ways) if (h.herd.run(Math.sin(a) * l, Math.cos(a) * l, now)) { (h.next = now + 60), (o.stirred ??= new Set()).add(h); break; }
       }
     }
   }
