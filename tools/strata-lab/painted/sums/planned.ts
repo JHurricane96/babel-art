@@ -9,7 +9,7 @@ import { G } from "../../vista/land";
 const args = process.argv.slice(2), opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d, file = args.find((a) => !a.startsWith("--")), most = Number(opt("most", 30)), only = opt("only"), t0 = performance.now();
 const D = openDay(file), w = wild(D.land, D.road, D.long, { bodies: args.includes("--all") }), P = w.scouted.planned, tally = {}, add = (k, what) => ((tally[k] ??= {}), (tally[k][what] = (tally[k][what] ?? 0) + 1));
 const pts = []; for (let s = 0; s < D.road.at.at(-1); s += 25) pts.push(w.range.at(s));
-const deep = (x, z) => { const y = ground(x, z); return G.level > y ? G.level - y : 0; }, place = { height: (x, z) => { const y = ground(x, z); return G.level > y ? G.level : y; }, deep, free: () => true, road: (x, z) => { let d = 1e9; for (const [a, b] of pts) d = Math.min(d, Math.hypot(a - x, b - z)); return d; } }; let n = 0, bad = 0;
+const deep = (x, z) => { const y = ground(x, z); return G.level > y ? G.level - y : 0; }, place = { height: (x, z) => { const y = ground(x, z); return G.level > y ? G.level : y; }, deep, /* (as the page has it, herds.ts: no water is free) */ free: (x, z) => deep(x, z) <= 0, road: (x, z) => { let d = 1e9; for (const [a, b] of pts) d = Math.min(d, Math.hypot(a - x, b - z)); return d; } }; let n = 0, bad = 0;
 const CLIPPED = /peacock|peahen|flamingo|heron|egret|vulture|eagle|crane/;
 if (args.includes("--wet")) {
   for (const p of P) {

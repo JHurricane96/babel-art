@@ -109,6 +109,8 @@ export interface Vista { m: number; side: 1 | -1 }
 export class Watch {
   /** No longer than this (s). */
   static HOLD = 12;
+  /** So long before its best moment they stop (s), at `v` m/s: whoever has it begin must know (wild/stage.ts). */
+  static early = (v: number) => 1.5 + 4 / (1 + v / 4);
   /** Since when they stand, and for what. */
   private at?: number;
   private of?: string;
@@ -127,7 +129,7 @@ export class Watch {
       this.at = this.of = undefined;
       return false;
     }
-    if (!s?.stop || s.begun === undefined || !free || this.had.has(s.id) || now < s.best - (1.5 + 4 / (1 + v / 4)) || now > s.best + 1) return false;
+    if (!s?.stop || s.begun === undefined || !free || this.had.has(s.id) || now < s.best - Watch.early(v) || now > s.best + 1) return false;
     if (this.had.size > 200) this.had.clear();
     this.had.add(s.id), (this.at = this.seen = now), (this.of = s.id);
     return true;

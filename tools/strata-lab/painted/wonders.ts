@@ -14,7 +14,7 @@ import { stairFoot } from "../concept/models/painted-rice";
 import { towerFoot } from "../concept/models/painted-salt";
 import { cityFoot } from "../concept/models/painted-lostcity";
 import { farmFoot } from "../concept/models/painted-hillfarm";
-import { fallFoot } from "../concept/models/painted-maple";
+import { fallFoot, pondFoot } from "../concept/models/painted-maple";
 import { highFoot } from "../concept/models/painted-high";
 import { bridgeFoot, bridgePlan, pileFoot } from "../concept/models/painted-stonelands";
 
@@ -83,14 +83,15 @@ export const WONDERS: Record<string, Wonder[]> = {
     return { r, tall: foot.h, pieces: [{ model: "boulderpile", seed, u: 0, v: 0, r }, ...round(R, 100, some(R, 3, 2, 5), r + 6, r + 42, (k) => ({ model: "boulderpile", seed: any(R, k), params: { n: 3, size: 1.6 }, fine: 0, r: 4, up: 2, turn: 6.283 * R(k + 1), size: 0.3 + 0.12 * R(k + 2) }))] };
   } }],
   // (a stream that comes down steps into the lake: its foot at the water's edge. A house of beavers in the shallows near by, and what they have gnawed)
-  "Red maple lakes": [{ name: "fallsteps", up: 14, off: [6, 110], lie: "shore", bank: 0.45, glade: true, make(R) {
+  "Red maple lakes": [{ name: "fallsteps", up: 18, off: [6, 100], lie: "shore", bank: 0.1, glade: true, make(R) {
     const seed = any(R, 1), foot = fallFoot(seed), r = foot.r;
     return { r, tall: foot.h, front: foot.front, pieces: [{ model: "fallsteps", seed, u: 0, v: 0, r, wet: true, level: foot.front + 7 }, { model: "beaverlodge", seed: any(R, 2), u: foot.front + 14 + 14 * R(3), v: (R(4) < 0.5 ? -1 : 1) * (15 + 16 * R(5)), r: 6, up: 9, wet: true, level: 0, deep: [0.25, 2.6], turn: 6.283 * R(6) },
       ...round(R, 100, some(R, 7, 3, 6), r + 3, r + 24, (k) => ({ model: "gnawedtree", seed: any(R, k), r: 2, long: 9, up: 1.4, turn: 6.283 * R(k + 1) }))] };
-  } }, { name: "beavers", up: 5, off: [4, 60], lie: "shore", glade: true, make(R) {
-    const seed = any(R, 1), side = R(4) < 0.5 ? -1 : 1;
-    return { r: 13, tall: 4, front: 5, pieces: [{ model: "gnawedtree", seed, u: 0, v: 0, r: 2, long: 9 }, { model: "beaverlodge", seed: any(R, 2), u: 19 + 7 * R(3), v: side * 6 * R(5), r: 6, up: 9, wet: true, level: 0, deep: [0.2, 3], turn: 6.283 * R(6) }, { model: "beaverdam", seed: any(R, 8), u: 9, v: -side * (24 + 8 * R(9)), r: 6, up: 9, wet: true, level: 6, turn: 1.2 * (R(10) - 0.5) },
-      ...round(R, 100, some(R, 7, 4, 8), 4, 22, (k) => ({ model: "gnawedtree", seed: any(R, k), r: 2, long: 9, up: 1.4, turn: 6.283 * R(k + 1) }))] };
+  } }, { name: "beavers", up: 7, off: [5, 90], lie: "shore", bank: 0.12, glade: true, make(R) {
+    // (a pond of their own making above the lake, with their house in it; and round about what they have been at)
+    const seed = any(R, 1), foot = pondFoot(seed), r = foot.r;
+    return { r, tall: foot.h, front: foot.front, pieces: [{ model: "beaverpond", seed, u: 0, v: 0, r, wet: true, level: foot.front + 7 },
+      ...round(R, 100, some(R, 7, 6, 12), r + 2, r + 26, (k) => ({ model: "gnawedtree", seed: any(R, k), r: 2, long: 9, up: 1.4, turn: 6.283 * R(k + 1) }))] };
   } }],
   "Jungle towers": [{ name: "lostcity", up: 7, off: [10, 80], lie: "level", glade: true, make(R) {
     const seed = any(R, 1), foot = cityFoot(seed), r = foot.r;
@@ -158,7 +159,9 @@ function place(R: { way: [number, number][]; at: number[] }, w: Wonder, from: nu
         const x = ex - fx * (m.front ?? r), z = ez - fz * (m.front ?? r); if (!free(s, x, z, r)) continue; ground(ex + fx * 8, ez + fz * 8); const level = G.level, g = lies(x, z, r * 0.7); if (g.hi - g.lo > w.up) continue;
         const rise = ground(x - fx * r, z - fz * r) - level, D = Math.hypot(x - bx, z - bz), toUs = ((bx - x) * fx + (bz - z) * fz) / D, ey = ground(bx, bz) + 3.2; if (rise < (w.bank ?? 0) * tall || toUs < (w.bank ? 0.3 : -0.1)) continue;
         let clear = true; for (let k = 0.12; k < 0.9 && clear; k += 0.1) if (ground(bx + (x - bx) * k, bz + (z - bz) * k) > ey + (level + 0.7 * tall - ey) * k) clear = false; if (!clear) continue;
-        const worth = (0.4 + smooth(0, 0.9 * tall, rise)) * (0.4 + Math.max(0, toUs)) * Math.min(1.3, (3 * tall) / D) * (0.9 + 0.2 * rnd(j + 5555));
+        // (not from one point only: all the way we come toward it, how much of its front we have, how large, and whether it lies ahead of us or at our side)
+        let seen = 0; for (const b of [30, 60, 90, 125, 160]) { if (s - b < 0) break; const [ex, ez] = pointAt(R.way, R.at, s - b), [nx, nz] = pointAt(R.way, R.at, s - b + 25), E = Math.hypot(x - ex, z - ez), t = Math.atan2(x - ex, z - ez) - Math.atan2(nx - ex, nz - ez), turn = Math.abs(Math.atan2(Math.sin(t), Math.cos(t))); seen += 0.2 * Math.max(w.bank ? 0 : 0.4, ((ex - x) * fx + (ez - z) * fz) / E) * Math.min(1.3, (3 * tall) / E) * (turn < 0.5 ? 1 : turn < 0.9 ? 0.6 : 0.15); }
+        const worth = (0.4 + smooth(0, 0.9 * tall, rise)) * (0.05 + seen) * (0.9 + 0.2 * rnd(j + 5555));
         if (!best || worth > best.worth) best = { s: Math.round(s * 4) / 4, as: `mark:wonder:${w.name}:${seed}:${Math.atan2(fx, fz).toFixed(3)}:${x.toFixed(2)}:${z.toFixed(2)}`, x, z, r, worth, name: w.name };
       }
     }
