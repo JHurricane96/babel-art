@@ -71,7 +71,7 @@ export class Stage {
     return Object.values(this.scenes).find((s) => s.as === p.scene && s.cast.some((c) => p.cast.every(([k]) => c.some(([q]) => q === k))));
   }
   /** `sure`: it stands where it is to stand; else the best place about there is looked for as we come. */
-  plan(l: Planned[], sure = false) { const own = l.map((p) => ({ ...p })); if (sure) for (const p of own) this.placed.add(p); this.planned = [...this.planned, ...own].sort((a, b) => a.s - b.s); }
+  plan(l: Planned[], sure = false) { const own = l.map((p) => ({ ...p, cast: p.cast.map(([k, n]): [string, number] => [k.replace(/-lying$/, ""), n]) })); if (sure) for (const p of own) this.placed.add(p); this.planned = [...this.planned, ...own].sort((a, b) => a.s - b.s); }
   private placed = new WeakSet<Planned>();
   get all(): readonly Planned[] { return this.planned; }
   /** We are somewhere else: whoever stood there is gone, and may stand there again. */

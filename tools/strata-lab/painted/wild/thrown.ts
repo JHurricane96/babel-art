@@ -16,13 +16,13 @@ export class Thrown {
       fragmentShader: `uniform vec3 low, top, sc; varying vec2 q; varying vec3 hw; void main() { float a = smoothstep(1.0, 0.1, length(q)) * hw.y; if (a < 0.004) discard; vec3 snow = low * 0.55 + top * 0.25 + sc * 0.5, dust = (low * 0.5 + sc * 0.4) * vec3(1.0, 0.9, 0.76); gl_FragColor = vec4((hw.x < 0.5 ? snow : hw.x < 1.5 ? dust : snow * 0.92) * (0.96 + 0.08 * q.y), a); }` }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 12; this.mesh.visible = false;
   }
-  tell(all: Mark[], origin: { x: number; z: number }, height: (x: number, z: number) => number) {
+  tell(all: Mark[], origin: { x: number; z: number }, height: (x: number, z: number) => number, /** Whether snow lies there (else what is thrown up is dust, and less of it). */ white: (x: number, z: number) => boolean) {
     let n = 0;
     for (const m of all) {
-      const is = IS[m.is]; if (is === undefined || m.much < 0.01) continue; const y = height(m.x, m.z);
+      const is = m.is === "snow" && !white(m.x, m.z) ? 1 : IS[m.is]; if (is === undefined || m.much < 0.01) continue; const y = height(m.x, m.z);
       // (by where it is, not by which of them it is: they come and go, and one that stays must keep its shape)
       const h = (k: number) => { const v = Math.sin(m.x * 12.9898 + m.z * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
-      for (let i = 0; i < EACH && n < MOST; i++, n++) { const a = 6.283 * h(i), r = m.r * (0.6 + 0.5 * h(i + 7)), d = 0.55 * m.r * h(i + 3); this.at.set([m.x + d * Math.cos(a) - origin.x, y + r * (0.45 + 0.5 * h(i + 5)), origin.z - m.z - d * Math.sin(a), r], n * 4); this.how.set([is, 0.5 * Math.min(1, m.much), 0, 0.7 * (h(i + 9) - 0.5)], n * 4); }
+      for (let i = 0; i < EACH && n < MOST; i++, n++) { const a = 6.283 * h(i), r = m.r * (0.6 + 0.5 * h(i + 7)), d = 0.55 * m.r * h(i + 3); this.at.set([m.x + d * Math.cos(a) - origin.x, y + r * (0.45 + 0.5 * h(i + 5)), origin.z - m.z - d * Math.sin(a), r], n * 4); this.how.set([is, (is === 1 ? 0.3 : 0.5) * Math.min(1, m.much), 0, 0.7 * (h(i + 9) - 0.5)], n * 4); }
     }
     this.mesh.visible = n > 0; if (!n && !this.g.instanceCount) return; this.g.instanceCount = n;
     for (const k of ["at", "how"]) { const a = this.g.getAttribute(k) as THREE.InstancedBufferAttribute; a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true; }
