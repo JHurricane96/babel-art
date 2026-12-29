@@ -89,7 +89,7 @@ What is drawn already, by country, and what is missing: [the artist's list](stra
    owner. Then the journey as a day (dawn to dusk), the cast by zone, predators and hunts, the
    party watching
 4. **People and civilization**: cultures with their own styles, towns, roads and mines built and
-   lost over centuries, ruins with names and reasons, expeditions with destinations
+   lost over centuries, ruins with names and reasons, expeditions with destinations. In talks since 2026-12-29: [five ways to do it](strata-peoples.md)
 5. **A world that changes while you watch**: over days and weeks villages grow, forests burn and
    regrow, a mine runs dry; one idea is that each world ends at the sea and the crossing to the
    next is a voyage
