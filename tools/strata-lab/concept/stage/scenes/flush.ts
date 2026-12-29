@@ -1,7 +1,9 @@
 // Birds that go up from a meadow as someone comes walking (the owner, 2026-12-24, about the live walk: "it looks like they're flying out of the ground"). One small piece of country and nothing else in it, seen as the walk sees: from 4.6 m, going on at 1.4 m a second.
 // The birds are the walk's own (../../painted), told the same things it tells them; so what is mended here is mended there.
 //   --view=close  among them, from a hide: how they feed, seen from 8 m; then someone comes, and they go
+//   --view=near   three or four of them large, from one place: how their heads, necks and tails go
 //   --view=walk-bare, close-bare  the same without grass and trees: quick to draw, to look at the birds alone
+//   --view=past   those that only fly past (../../painted/life.ts): swallows, geese, starlings, a kite
 //   --view=now    as it was on 2026-12-24 (only at the commit that says so)
 import type { Cast, Stage, V3 } from "../stage";
 import { grasses, type Live, type Tuft } from "../flow";
@@ -31,10 +33,10 @@ const here = (t: number): Here => { const p = walk(t), c = camera(t); return { n
 const MEADOW = Math.max(0, BIOMES.findIndex((b) => /meadow|pasture|downs/i.test(b.name)));
 
 /** The walk's birds, stepped as the walk steps them, 30 times a second from some while before; a film may ask for any moment. */
-function birds(sends: { t: number; n: number }[]): Live {
+function birds(sends: { t: number; n: number; habit?: "stream" | "skein" | "circle"; which?: string }[]): Live {
   const life = new Life(stageLit); let at = 1e9;
   const back = () => { life.clear(-6); (life as unknown as { next: Record<string, number> }).next = { stream: 1e9, skein: 1e9, circle: 1e9, feed: 1e9 }; at = -6; };
-  return { meshes: life.flocks.map((f) => f.mesh), tick(t) { if (t < at - 1e-6 || at > 1e8) back(); while (at < t - 1e-6) { const was = at; at = Math.min(t, at + 1 / 30); for (const q of sends) if (was < q.t && at >= q.t) { (life as unknown as { n: number }).n = q.n; life.come("feed", here(at)); (life as unknown as { next: Record<string, number> }).next.feed = 1e9; } life.step(here(at)); } } };
+  return { meshes: life.flocks.map((f) => f.mesh), tick(t) { if (t < at - 1e-6 || at > 1e8) back(); while (at < t - 1e-6) { const was = at; at = Math.min(t, at + 1 / 30); for (const q of sends) if (was < q.t && at >= q.t) { (life as unknown as { n: number }).n = q.n; const h = q.habit ?? "stream"; life.come(h, { ...here(at), hour: 8 }, q.which); (life as unknown as { next: Record<string, number> }).next[h] = 1e9; } life.step(here(at)); } } };
 }
 
 /** The new ones: they come over from the left and settle on the first open place before the film is two seconds old; the rest they do by themselves. */
@@ -42,6 +44,8 @@ function grounded(close = false): Live {
   const flock = new GroundBirds(7, stageLit); let at = 1e9;
   return { meshes: [flock.mesh], tick(t) { if (t < at - 1e-6 || at > 1e8) { flock.clear(); at = -9; const h = here(at); (flock as unknown as { last: number }).last = 0; flock.come(h, "lapwing", 13, { x: BARE.x, z: -BARE.z }, { x: -62, z: 58 }, -8); } while (at < t - 1e-6) { at = Math.min(t, at + 1 / 30); flock.step(close ? { ...here(0), now: at, x: BARE.x - 4, z: -BARE.z - (at < 9 ? 60 : 12) } : here(at)); } } };
 }
+/** Three or four of them, large: to see how they move. */
+const near = (_: number) => { const at: V3 = [BARE.x - 5.5, y(BARE.x - 5.5, BARE.z + 6.5) + 1.3, BARE.z + 6.5]; return { at, look: [BARE.x - 2.4, y(BARE.x, BARE.z) + 0.35, BARE.z] as V3 }; };
 const hide = (t: number) => { const at: V3 = [BARE.x - 3.2 + 0.03 * t, y(BARE.x - 3.2, BARE.z + 8.6) + 1.7, BARE.z + 8.6]; return { at, look: [BARE.x - 0.2 - 8.5 * smooth(9.9, 12.1, t), y(BARE.x, BARE.z) + 0.55 + 3.1 * smooth(9.5, 11.7, t), BARE.z - 3 * smooth(10.5, 12.3, t)] as V3 }; }; // (then it turns with them)
 
 const scene = (asked: string): Stage => {
@@ -49,17 +53,17 @@ const scene = (asked: string): Stage => {
   const start = camera(0);
   return {
     name: "Birds that go up",
-    camera: view === "close" ? { ...hide(4), fov: 34 } : { ...camera(2), fov: 45 },
+    camera: view === "near" ? { ...near(4), fov: 24 } : view === "close" ? { ...hide(4), fov: 34 } : { ...camera(2), fov: 45 },
     sun: { az: -62, el: 27, color: "#ffe2b4", power: 6.2, reach: 62, centre: [0, 0, -22] },
     sky: { top: "#4f86cf", low: "#dfe6e2", glow: "#ffe9c4", glowPower: 0.45, clouds: 0.42, cloudColor: "#fffaf0", cloudShade: "#b3bfd6" },
     ambient: { sky: "#a9c2ee", ground: "#8f9a5e", power: 1.9 },
     air: { color: "#c9d8e6", glow: "#ffe9c8", density: 0.0009, base: 0, fall: 120, start: 40, sky: 0.05 },
-    ground: { y, far: 3200, sheen: 0.55, grain: 0.7, fine: [120, 700, 4], wide: view === "close" ? 0.9 : 0.2,
+    ground: { y, far: 3200, sheen: 0.55, grain: 0.7, fine: [120, 700, 4], wide: view === "close" || view === "near" ? 0.9 : 0.2,
       colour: (x, z, h) => { const c = hue(x, z), o = Math.hypot(x, z) < 90 ? open(x, z) : 0, far = smooth(300, 1500, Math.hypot(x, z)), e = mix(tone(SHORT, 0.85 + 0.3 * n01(x / 1.7, z / 1.7, 31)), EARTH, smooth(0.42, 0.68, n01(x / 2.4, z / 2.4, 32) + 0.35 * smooth(1.1, 0.4, Math.abs(x - path(z))))); return mix(mix(tone(c, 0.86 + 0.28 * n01(x / 3, z / 3, 33)), e, o), mix(hex("#5f7d4a"), hex("#7f93a0"), smooth(30, 160, h)), far); } },
     grade: { exposure: 1, saturation: 1.1, contrast: 1.05, shadows: "#e6ecfa", lights: "#fff8e8", vignette: 0.22 }, bloom: 0.7,
     build(s) { if (!bare) country(s); },
-    flows(s) { return [...(bare ? [] : meadow(s, view)), view === "now" ? birds([{ t: 2.2, n: 4 }, { t: 8, n: 9 }]) : grounded(view === "close")]; },
-    film: { secs: view === "now" ? 13 : view === "close" ? 14 : SECS, camera: view === "close" ? hide : camera, wind: 0.45, blow: [0.9, 0.3] },
+    flows(s) { return [...(bare ? [] : meadow(s, view)), view === "past" ? birds([{ t: 0, n: 2, habit: "stream", which: "swallow" }, { t: 0.1, n: 5, habit: "skein", which: "goose" }, { t: 5, n: 6, habit: "stream", which: "starling" }, { t: 0.2, n: 7, habit: "circle", which: "kite" }]) : view === "now" ? birds([{ t: 2.2, n: 4 }, { t: 8, n: 9 }]) : grounded(view === "close" || view === "near")]; },
+    film: { secs: view === "now" ? 13 : view === "past" ? 12 : view === "close" ? 14 : SECS, camera: view === "near" ? near : view === "close" ? hide : camera, wind: 0.45, blow: [0.9, 0.3] },
   };
   void start;
 };
@@ -78,7 +82,7 @@ function country(s: Cast) {
   const tree = (kind: string, seed: number, x: number, z: number, h: number) => { const d = Math.hypot(x, z), parts = [MODELS[`painted-${kind}`](seed, { h, detail: d < 90 ? 2 : 1 })].flat(); for (const m of d < 120 ? dressed(parts, { seed: seed + 1, dist: d, full: 1.25 }) : parts) s.add(m, { at: [x, y(x, z) - 0.2, z], tree: { moss: 0.4 }, tag: "trees", shadow: d < 140 }); };
   for (const q of TREES) tree(...q);
   const R = rng(9); for (let i = 0; i < 34; i++) { const u = i / 34, x = -90 + 200 * u, z = -128 - 26 * Math.sin(u * 5) - 8 * R(); for (const m of bush(i + 3, 3 + 2.6 * R(), [["#44602f", "#5f7f3c", "#8aa04e"], ["#54682f", "#7d8c40", "#b0a854"]][i % 2], 130)) s.add(m, { at: [x, y(x, z) - 0.3, z], turn: 360 * R(), tag: "hedge", shadow: false }); }
-  for (const [x, z, k] of [[BARE.x + 6.6, BARE.z - 3.2, 0.9], [BARE.x + 8.2, BARE.z - 2.2, 0.5], [-7.5, -8, 0.55]]) for (const q of [MODELS["painted-boulder-granite"](Math.round(x * 7 + 80), { detail: 2 })].flat()) s.add(q, { at: [x, y(x, z) - 0.15 * k, z], scale: k, turn: 40 * x, tag: "rocks" });
+  for (const [x, z, k] of [[BARE.x + 6.6, BARE.z - 3.2, 0.9], [BARE.x + 8.2, BARE.z - 2.2, 0.5]]) for (const q of [MODELS["painted-boulder-granite"](Math.round(x * 7 + 80), { detail: 2 })].flat()) s.add(q, { at: [x, y(x, z) - 0.15 * k, z], scale: k, turn: 40 * x, tag: "rocks" });
 }
 void clamp, void TAU, void lerp;
 export default scene;
