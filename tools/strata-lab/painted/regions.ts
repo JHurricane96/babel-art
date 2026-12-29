@@ -1015,6 +1015,8 @@ class Along {
 const TOLD: Record<string, number | undefined> = { "High pass": PASS_LONG, "Glowing caves": CAVE_LONG };
 /** The lands that are laid out anew each day (lands/score.ts): each sets its layout for a day, and says which of its tries it is. */
 export const LAID: Record<string, (seed: number, go?: number) => number> = { "Great canyon": setCanyon, "Glowing caves": setCave, "Sea cliffs": setCoast, "High pass": setPass };
+// (each has a layout from the beginning, whichever day it is: on a day without caves the road asked where they begin, and no world was made, 29 December 2026)
+for (const set of Object.values(LAID)) set(20261229);
 /** The countries laid along the way: their shapes, asked by where along it one is and how far beside it. */
 export const BYWAY: Record<string, NewShape> = { "Sea cliffs": coast, "Great canyon": canyon, "Misty moor": moor, "Flooded forest": flood, "Floating islands": aloft, "High pass": pass, "Glowing caves": caves };
 /** How high the sea stands by the cliffs, once it has been asked for (what is sand there goes by it). */
