@@ -59,6 +59,8 @@ export interface Show {
 export interface Sight { id: string; scene: string; size: Planned["size"]; x: number; y: number; z: number; worth: number; stop: boolean; view: number; begun?: number; best: number; ends: number; /** From its beginning to its best (s). */ lead: number }
 const turned = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
+/** The scenes call them by the names they had before the artist made them anew (builds.ts knows both). */
+export const PLAYED: Record<string, string> = { "red-fox": "fox", "brown-hare": "hare", "wild-boar": "boar", "wild-piglet": "piglet" }, played = (k: string) => PLAYED[k] ?? k;
 /** Bodies somebody changes into while a scene plays. */
 const WEARS: Record<string, string[]> = { peacock: ["peacock-dance"] };
 export class Stage {
@@ -89,7 +91,7 @@ export class Stage {
     return this.whose.get(p);
   }
   /** `sure`: it stands where it is to stand; else the best place about there is looked for as we come. */
-  plan(l: Planned[], sure = false) { const own = l.map((p) => ({ ...p, cast: p.cast.filter(([, n]) => n > 0).map(([k, n]): [string, number] => [k.replace(/-lying$/, ""), n]) })); if (sure) for (const p of own) this.placed.add(p); this.planned = [...this.planned, ...own].sort((a, b) => a.s - b.s); }
+  plan(l: Planned[], sure = false) { const own = l.map((p) => ({ ...p, cast: p.cast.filter(([, n]) => n > 0).map(([k, n]): [string, number] => [played(k.replace(/-lying$/, "")), n]) })); if (sure) for (const p of own) this.placed.add(p); this.planned = [...this.planned, ...own].sort((a, b) => a.s - b.s); }
   private placed = new WeakSet<Planned>();
   get all(): readonly Planned[] { return this.planned; }
   /** We are somewhere else: whoever stood there is gone, and may stand there again. */
@@ -129,7 +131,10 @@ export class Stage {
       const of = this.fitted(p, scene);
       if (scene.needs(of, this.house.place) <= 0) { this.had.set(p, w.now); continue; }
       this.had.set(p, 1e9);
-      const o: Show = { p: of, scene, play: scene.make(of, this.house.place, w.now), id: `scene:${p.scene}:${Math.round(p.s)}`, since: w.now, stood: 0 };
+      let play: Played;
+      // (a scene that cannot be made with these: then without it, and the walk goes on)
+      try { play = scene.make(of, this.house.place, w.now); } catch (e) { console.warn(`${p.scene} at ${Math.round(p.s)} m:`, e); continue; }
+      const o: Show = { p: of, scene, play, id: `scene:${p.scene}:${Math.round(p.s)}`, since: w.now, stood: 0 };
       this.on.push(o), this.house.bring(o, Math.hypot(p.x - w.x, p.z - w.z) > 40);
       break; // (one a step)
     }
