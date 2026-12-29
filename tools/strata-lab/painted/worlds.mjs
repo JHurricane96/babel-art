@@ -92,7 +92,7 @@ if (!isMainThread) {
     t0 = performance.now();
   mkdirSync(dir, { recursive: true });
   const left = want.filter((d) => !existsSync(path(d))),
-    source = (await build({ entryPoints: [resolve(here, "worker.ts")], bundle: true, format: "iife", target: "es2022", write: false, logLevel: "error" })).outputFiles[0].text;
+    source = (await build({ entryPoints: [resolve(here, "wild/worker.ts")], bundle: true, format: "iife", target: "es2022", write: false, logLevel: "error" })).outputFiles[0].text;
   await Promise.all(
     Array.from({ length: Math.min(left.length, Number(opt("threads", Math.max(1, cpus().length - 1)))) }, () => {
       const w = new Worker(fileURLToPath(import.meta.url), { workerData: source });
