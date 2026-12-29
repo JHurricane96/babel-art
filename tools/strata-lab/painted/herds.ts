@@ -14,7 +14,7 @@ import type { Passer } from "./shots";
 import { snowy } from "./motes";
 import { SIZE } from "./wild/builds";
 import { Thrown } from "./wild/thrown";
-import { type Show, Stage, drawn, part } from "./wild/stage";
+import { PLAYED, type Show, Stage, drawn, part } from "./wild/stage";
 import { SCENES } from "./wild/scenes";
 import { Wayfarer } from "./wayfarer";
 import { BATHING, BEAVERS, BOAT, BOAT2, BUFFALO, CARAVAN, CROCODILES, DOGTEAM, EGRETS, FLAMINGOS, GIRAFFES, type Group, HAULER, HERONS, HIPPOS, OTTERS, PELICANS, groupsOf } from "./wild/who";
@@ -251,7 +251,7 @@ export class Herds {
     room: (n) => this.spare().length >= n + 1,
     sees: (a, b, x, z) => this.seen(a, b, x, z),
     open: (a, b, x, z) => { const n = Math.max(2, Math.round(Math.hypot(x - a, z - b) / 7)); let k = 0; for (let i = 1; i <= n; i++) if (!this.g.crowns(a + ((x - a) * i) / n, b + ((z - b) * i) / n, 1.6)) k++; return k / n; },
-    lives: (kind, x, z) => groupsOf(this.g.film(x, z) ? this.g.here() : this.g.kind(x, z)).some((g) => g.some(([k]) => k === kind)),
+    lives: (kind, x, z) => groupsOf(this.g.film(x, z) ? this.g.here() : this.g.kind(x, z)).some((g) => g.some(([k]) => (PLAYED[k] ?? k) === kind)),
     bring: (o, soft) => {
       for (const kind of new Set(o.play.animals.map((a) => a.kind))) {
         const cast = this.want(drawn(o.scene, kind)), band = this.free1(), herd = part(o, kind);
@@ -424,7 +424,7 @@ export class Herds {
     }
     return k > 0;
   }
-  /** A band nobody has. (While the three are not there yet, as many as they need are kept for them: after a jump others had taken every one, and the walk went on without them. 30 December 2026, 15.9 km, and 31 December, 37.3 km.) */
+  /** A band nobody has. (While the three are not there yet, as many as they need are kept for them: they only come when there are three.) */
   private spare = (own = false) => this.bands.filter((b) => !this.all.some((q) => q.band === b)).slice(own || !this.party || this.all.some((h) => h.herd instanceof Member && h.until === undefined) ? 0 : this.party.length);
   private free1 = (own = false): Band | undefined => this.spare(own)[0];
   /** A crest for a caravan, seen side on from where we come (`eyes`: there, and as we go on), `yaw` being the way we go: it follows what stands up from the land beside it, turns wide and is nowhere steep. */

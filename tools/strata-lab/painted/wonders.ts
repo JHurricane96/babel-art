@@ -19,7 +19,7 @@ import { highFoot } from "../concept/models/painted-high";
 import { bridgeFoot, bridgePlan, pileFoot } from "../concept/models/painted-stonelands";
 
 /** One piece of it: metres from its middle, `u` along the way it faces, `v` to the right of that; `turn`: radians from there. Each stands on the ground where it is; what finds none that is even enough (`up`, m under its `r`) or dry is left out, but the first, without which there is nothing. */
-export interface Piece { model: string; seed: number; params?: Params; u: number; v: number; turn?: number; r: number; up?: number; size?: number; sink?: number; /** It may stand in water. */ wet?: boolean; /** Its foot is at the water's level, as that is so many metres on along its front; `deep`: and it is only there where the water is so deep (from, to). */ level?: number; deep?: [number, number]; /** In how much detail near by (2 for the first, 1 for the others). */ fine?: number; /** It stands by its middle and not by the lowest of its ground. */ mid?: boolean }
+export interface Piece { model: string; seed: number; params?: Params; u: number; v: number; turn?: number; r: number; up?: number; size?: number; sink?: number; /** It may stand in water. */ wet?: boolean; /** Its foot is at the water's level, as that is so many metres on along its front; `deep`: and it is only there where the water is so deep (from, to). */ level?: number; deep?: [number, number]; /** How far it reaches, if more than `r` (a felled trunk, a row): so far it keeps from the way. */ long?: number; /** In how much detail near by (2 for the first, 1 for the others). */ fine?: number; /** It stands by its middle and not by the lowest of its ground. */ mid?: boolean }
 /** One of them, made: how far all of it reaches (m), how high it is, its pieces; what smokes or steams (metres of its first piece, up from its ground); who is about and what they keep, as in sites.ts. */
 export interface Made {
   r: number; tall: number; pieces: Piece[]; /** Its front edge, on which it stands at the water (m from its middle). */ front?: number; /** It has an opening so wide (m) along its front, large enough for the way itself to go through. */ through?: number; smoke?: [number, number, number][]; /** It is steam. */ steam?: boolean;
@@ -56,7 +56,7 @@ export const WONDERS: Record<string, Wonder[]> = {
       ...round(R, 100, some(R, 3, 2, 4), r + 9, r + 34, (k) => ({ model: "firevent", seed: any(R, k), r: 3, up: 2.5, turn: 6.283 * R(k + 1) })),
       ...(lived ? round(R, 200, some(R, 4, 1, 3), r + 10, r + 40, (k) => ({ model: "warmhouse", seed: any(R, k), params: { lit: 0.8 }, r: 6, up: 1.8, turn: 1.2 * (R(k + 1) - 0.5) })) : []),
       ...round(R, 300, some(R, 5, 1, 3), r + 8, r + 45, (k) => ({ model: "glassrock", seed: any(R, k), r: 3.5, up: 2.5, turn: 6.283 * R(k + 1) })),
-      ...round(R, 400, some(R, 6, 6, 14), r + 6, r + 60, (k) => ({ model: "burnttree", seed: any(R, k), r: 1, up: 1.6, turn: 6.283 * R(k + 1), size: 0.85 + 0.4 * R(k + 2) })) ],
+      ...round(R, 400, some(R, 6, 6, 14), r + 6, r + 60, (k) => ({ model: "burnttree", seed: any(R, k), r: 1, long: 7, up: 1.6, turn: 6.283 * R(k + 1), size: 0.85 + 0.4 * R(k + 2) })) ],
       folk: lived ? [{ kind: "folk-tea", u: r + 5, v: 4, turn: 0.4 }, { kind: "folk-sit", u: r + 6, v: 1.5, turn: 2.2 }] : [] };
   } }],
   "Rice terraces": [{ name: "lanternsteps", up: 7, off: [5, 60], lie: "slope", make(R) {
@@ -72,7 +72,7 @@ export const WONDERS: Record<string, Wonder[]> = {
   } }],
   "High peaks": [{ name: "highhouse", up: 11, off: [22, 300], lie: "crest", make(R) {
     const seed = any(R, 1), foot = highFoot(seed), r = foot.r;
-    return { r, tall: foot.h, pieces: [{ model: "highhouse", seed, params: { lit: 0.8 }, u: 0, v: 0, r, sink: 0.6 }, ...round(R, 100, some(R, 3, 2, 4), r + 3, r + 22, (k) => ({ model: "flagmast", seed: any(R, k), r: 2, up: 2.4, turn: 6.283 * R(k + 1), mid: true }))] };
+    return { r, tall: foot.h, pieces: [{ model: "highhouse", seed, params: { lit: 0.8 }, u: 0, v: 0, r, sink: 0.6 }, ...round(R, 100, some(R, 3, 2, 4), r + 3, r + 22, (k) => ({ model: "flagmast", seed: any(R, k), r: 2, long: 9, up: 2.4, turn: 6.283 * R(k + 1), mid: true }))] };
   } }],
   "Red rock towers": [{ name: "rockbridge", up: 6, off: [18, 130], lie: "level", make(R) {
     const seed = any(R, 1), foot = bridgeFoot(seed), r = foot.r;
@@ -86,11 +86,11 @@ export const WONDERS: Record<string, Wonder[]> = {
   "Red maple lakes": [{ name: "fallsteps", up: 14, off: [6, 110], lie: "shore", bank: 0.45, glade: true, make(R) {
     const seed = any(R, 1), foot = fallFoot(seed), r = foot.r;
     return { r, tall: foot.h, front: foot.front, pieces: [{ model: "fallsteps", seed, u: 0, v: 0, r, wet: true, level: foot.front + 7 }, { model: "beaverlodge", seed: any(R, 2), u: foot.front + 14 + 14 * R(3), v: (R(4) < 0.5 ? -1 : 1) * (15 + 16 * R(5)), r: 6, up: 9, wet: true, level: 0, deep: [0.25, 2.6], turn: 6.283 * R(6) },
-      ...round(R, 100, some(R, 7, 3, 6), r + 3, r + 24, (k) => ({ model: "gnawedtree", seed: any(R, k), r: 2, up: 1.4, turn: 6.283 * R(k + 1) }))] };
+      ...round(R, 100, some(R, 7, 3, 6), r + 3, r + 24, (k) => ({ model: "gnawedtree", seed: any(R, k), r: 2, long: 9, up: 1.4, turn: 6.283 * R(k + 1) }))] };
   } }, { name: "beavers", up: 5, off: [4, 60], lie: "shore", glade: true, make(R) {
     const seed = any(R, 1), side = R(4) < 0.5 ? -1 : 1;
-    return { r: 13, tall: 4, front: 5, pieces: [{ model: "gnawedtree", seed, u: 0, v: 0, r: 2 }, { model: "beaverlodge", seed: any(R, 2), u: 19 + 7 * R(3), v: side * 6 * R(5), r: 6, up: 9, wet: true, level: 0, deep: [0.2, 3], turn: 6.283 * R(6) }, { model: "beaverdam", seed: any(R, 8), u: 9, v: -side * (24 + 8 * R(9)), r: 6, up: 9, wet: true, level: 6, turn: 1.2 * (R(10) - 0.5) },
-      ...round(R, 100, some(R, 7, 4, 8), 4, 22, (k) => ({ model: "gnawedtree", seed: any(R, k), r: 2, up: 1.4, turn: 6.283 * R(k + 1) }))] };
+    return { r: 13, tall: 4, front: 5, pieces: [{ model: "gnawedtree", seed, u: 0, v: 0, r: 2, long: 9 }, { model: "beaverlodge", seed: any(R, 2), u: 19 + 7 * R(3), v: side * 6 * R(5), r: 6, up: 9, wet: true, level: 0, deep: [0.2, 3], turn: 6.283 * R(6) }, { model: "beaverdam", seed: any(R, 8), u: 9, v: -side * (24 + 8 * R(9)), r: 6, up: 9, wet: true, level: 6, turn: 1.2 * (R(10) - 0.5) },
+      ...round(R, 100, some(R, 7, 4, 8), 4, 22, (k) => ({ model: "gnawedtree", seed: any(R, k), r: 2, long: 9, up: 1.4, turn: 6.283 * R(k + 1) }))] };
   } }],
   "Jungle towers": [{ name: "lostcity", up: 7, off: [10, 80], lie: "level", glade: true, make(R) {
     const seed = any(R, 1), foot = cityFoot(seed), r = foot.r;
@@ -101,7 +101,7 @@ export const WONDERS: Record<string, Wonder[]> = {
     const seed = any(R, 1), foot = farmFoot(seed), r = foot.r, plots: Piece[] = [], n = some(R, 2, 2, 4), first = Math.floor(3 * R(3));
     for (let i = 0; i < n; i++) {
       const kind = (first + i) % 3, by = [1.5, 1.15, 2.4][kind], rows = kind === 2 ? 5 : 8, long = 4 + Math.floor(3 * R(10 + i)), a = (i - (n - 1) / 2) * 0.95 + 0.25 * (R(20 + i) - 0.5), D = r + 11 + 9 * R(30 + i) + 0.5 * rows * by, cu = D * Math.cos(a), cv = D * Math.sin(a), t = a + 0.3 * (R(40 + i) - 0.5), c = Math.cos(t), e = Math.sin(t);
-      for (let j = 0; j < rows; j++) for (let k = 0; k < long; k++) { const u = (j - (rows - 1) / 2) * by, v = (k - (long - 1) / 2) * 4 + 1.3 * Math.sin(0.4 * j + i); if (k === Math.floor(long / 2) && R(50 + i) < 0.4) continue; plots.push({ model: "croprow", seed: any(R, 1000 + 97 * i + 13 * j + k), params: { kind }, u: cu + u * c - v * e, v: cv + u * e + v * c, turn: t, r: 0.6, up: 1.4, mid: true }); }
+      for (let j = 0; j < rows; j++) for (let k = 0; k < long; k++) { const u = (j - (rows - 1) / 2) * by, v = (k - (long - 1) / 2) * 4 + 1.3 * Math.sin(0.4 * j + i); if (k === Math.floor(long / 2) && R(50 + i) < 0.4) continue; plots.push({ model: "croprow", seed: any(R, 1000 + 97 * i + 13 * j + k), params: { kind }, u: cu + u * c - v * e, v: cv + u * e + v * c, turn: t, r: 0.6, long: 3, up: 1.4, mid: true }); }
       if (kind === 0) plots.push({ model: "skeps", seed: any(R, 60 + i), u: cu + (0.5 * rows * by + 2.2) * c, v: cv + (0.5 * rows * by + 2.2) * e, turn: t, r: 1.2, up: 0.8 });
     }
     return { r, tall: foot.h, smoke: [foot.flue as [number, number, number]], pieces: [{ model: "hillfarm", seed, params: { lit: 0.7 }, u: 0, v: 0, r }, ...plots] };

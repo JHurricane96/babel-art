@@ -2822,6 +2822,8 @@ function tune(o: { once?: boolean; poses?: boolean; byPoint?: boolean; tufts?: b
   /** For a check: another size, as when the machine is found to be too slow; and what it has settled on. */
   another: (k: number) => (draw(0), another(k)),
   sizer,
+  /** The three, for whoever looks for them: how far along the way they are and we are, whether they are away or at rest, how far off they stand (m) and how many of their bands there are. */
+  three: () => { const [x, z] = onWay(party.mid()); return { s: party.s, along, away: apart.away, resting, way: way.length, off: Math.hypot(x - origin.x - eye.x, z - origin.z - eye.z), drawn: herds.all.filter((h) => h.site === -9).map((h) => { const a = h.herd.animals[0].at(time); return [Math.round(a.x - origin.x - eye.x), Math.round(a.z - origin.z - eye.z), h.until === undefined ? 0 : 1]; }), time }; },
   /** Whether the next place lies there already. */
   fore: () => !!fore?.whole,
   /** And in full. */

@@ -28,7 +28,7 @@ for (const [from, pace = 1, secs = 90] of o.at) {
       const q = all.get(s.id) ?? { s, n: 0, in: 0, at: undefined }; all.set(s.id, q); now.add(s);
       if (k > 60 && !was.has(s)) { const e = seen(s.p.x, g.height(s.p.x, s.p.z) + 1, s.p.z); if (e.in && e.d < 250) pops.push(`${s.id} came ${e.d.toFixed(0)} m off in view${P.herds.all.find((h) => h.show === s)?.soft ? ", softly" : ""}`); }
       if (s.begun === undefined) continue;
-      if (q.day === undefined) q.day = P.where().day; const h = s.play.home, mid = seen(h.x, g.height(h.x, h.z) + 1.2, h.z), done = s.play.done(t); if (done < 1) (q.n++, (q.in += mid.in ? 1 : 0));
+      if (q.day === undefined) q.day = P.where().day; const h = s.play.about?.() ?? s.play.home, mid = seen(h.x, g.height(h.x, h.z) + 1.2, h.z), done = s.play.done(t); if (done < 1) (q.n++, (q.in += mid.in ? 1 : 0));
       const best = s.begun + s.scene.best, each = () => s.play.animals.map((a) => { const m = a.at(t), e = seen(m.x, (m.y ?? g.height(m.x, m.z)) + 0.8 * a.size, m.z); return { ...e, tall: tall(a, e.d) }; });
       if (!q.at && t >= best) { const l = each(), i = l.filter((e) => e.in); q.at = { mid, many: i.length, of: l.length, tall: Math.max(0, ...i.map((e) => e.tall)), km: P.where().day, much: await much(s) }; if (o.shots) await shoot(`${s.id} ${pace}x, its best, ${mid.d.toFixed(0)} m off`); }
       for (const m of o.more) if (t - s.begun >= m && !(q.more ??= new Set()).has(m)) { q.more.add(m); await shoot(`${s.id} ${pace}x, ${m} s after it began, ${mid.d.toFixed(0)} m off`); }
