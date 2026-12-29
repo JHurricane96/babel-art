@@ -9,6 +9,7 @@ import { chunk, colours, dab, detailOf, h1, mottle, r_ } from "./painted-kit";
 import { block, frame, type Block } from "./painted-rocks";
 import { carve, crate, drift, egg, join, wedge } from "./painted-sculpt";
 import { tufts } from "./painted-wayside";
+import { running, type Sheet } from "../../painted/running";
 import type { Model, Params } from "./types";
 
 const steps = (a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, i) => lerp(a, b, i / n)),
@@ -61,7 +62,7 @@ const springs: Model = (seed, P) => {
     const run = h1(Math.round(a * 17) * 3.1 + ph), c = ramp(DRY, 0.45 + 0.4 * Math.sin(a * 7 + lev * 2.2 + ph) * Math.sin(a * 3 - lev) + 0.25 * (run - 0.5));
     return tone(mix(c, STAIN[Math.floor(run * 5)], run > 0.66 ? 0.32 : 0.06), mottle(p, 1.3, ph) * lerp(0.86, 1.04, clamp(lev - Math.floor(lev))));
   }, { flat: D < 2 });
-  for (const b of S.basins) basin(Y, b, S);
+  const falls: Sheet[] = []; for (const b of S.basins) basin(Y, b, S, falls);
 
   // trees the crust has killed and bleached: they stood here before the water came this way
   const R = rng(Math.floor(seed) * 97 + 5), dead = [2, 3, 5][D] + Math.floor(R() * 3);
@@ -70,15 +71,15 @@ const springs: Model = (seed, P) => {
     snagged(Y, [Math.cos(a) * r, b.c[1] - 0.5, Math.sin(a) * r], r_(R, 2.2, 5.5), i * 3.1 + ph);
   }
   if (S.lived) bathing(Y, S);
-  return built(Y, [0, 0], 2.5);
+  return [...built(Y, [0, 0], 2.5), ...(falls.length ? [running(falls)] : [])];
 };
 /** One basin: its water, its pale lip, and the wall it has let down itself, fluted, streaked where it runs over. */
-function basin(Y: Yard, b: Basin, S: ReturnType<typeof springPlan>) {
+function basin(Y: Yard, b: Basin, S: ReturnType<typeof springPlan>, falls: Sheet[]) {
   const D = Y.detail, m = Y.m, e = (k: number) => h1(b.id * 2.7 + k * 3.9 + S.ph), size = Math.sqrt(b.w * b.q), N = Math.max([6, 11, 18][D], Math.round((TAU * size) / ([2.4, 1.15, 0.5][D] * Math.max(1, Math.sqrt(S.basins.length / 34))))), O = azel(b.a, 0), T: V3 = [-O[2], 0, O[0]], heat = (0.85 * b.k) / Math.max(1, S.n - 1) + 0.12 * (e(1) - 0.5);
   /** Its outline: bellied outward, with small bays. */
   const r = (t: number) => 1 + 0.07 * Math.sin(3 * t + 9 * e(2)) + 0.05 * Math.sin(5 * t + 9 * e(3)) + 0.035 * Math.sin(9 * t + 9 * e(4)), P = (t: number, k: number, y: number, more = 0): V3 => along([b.c[0], y, b.c[2]], O, Math.cos(t) * (b.q * r(t) * k + more), T, Math.sin(t) * (b.w * r(t) * k + more)), way = (t: number): V3 => norm(along([0, 0, 0], O, Math.cos(t) / b.q, T, Math.sin(t) / b.w));
   const lip = Math.min(0.17, 0.07 * size + 0.04), y = b.c[1], wet = b.dry ? 0 : 1, i0 = b.dry ? DRY : SINTER, t = (i: number) => (i / N) * TAU,
-    flute = (i: number) => h1(((i % N) + N) % N * 1.9 + b.id), runs = (i: number) => (wet ? smooth(0.38, 0.8, 0.5 + 0.5 * Math.sin(t(i) * 2 + 7 * e(5))) : 0.12);
+    flute = (i: number) => h1(((i % N) + N) % N * 1.9 + b.id), runs = (i: number) => (wet ? smooth(0.25, 0.7, 0.5 + 0.5 * Math.sin(t(i) * 2 + 7 * e(5))) : 0.12);
   // the wall: out over its foot at the lip, then hanging in folds
   const prof: [number, number][] = [[[0, 0.02], [0.4, 0.06], [1, 0.5]], [[0, 0.0], [0.1, 0.1], [0.5, 0.1], [1, 0.5]], [[0, 0.0], [0.06, 0.09], [0.2, 0.11], [0.45, 0.08], [0.72, 0.22], [1, 0.55]]][D] as [number, number][];
   const rings = prof.map(([d, o], j) => Array.from({ length: N }, (_, i) => { const f = flute(i), fold = (i % 2 ? 1 : -1) * [0, 0.02, 0.03][D] * smooth(0, 0.3, d) * size + 0.05 * (f - 0.5) * size * d; return P(t(i), 1, y - d * b.deep * (0.92 + 0.16 * f), o * Math.min(1.15, 0.75 * size) + fold); }));
@@ -89,6 +90,12 @@ function basin(Y: Yard, b: Basin, S: ReturnType<typeof springPlan>) {
     }, d0 = prof[j][0], d1 = prof[j + 1][0], up = j ? 0.12 : 0.7, ps = [rings[j][i], rings[j][q], rings[j + 1][q], rings[j + 1][i]], ks = [i, i + 1, i + 1, i], ds = [d0, d0, d1, d1];
     const id = ps.map((p, v) => { const w = way(t(ks[v])), side = (D && ds[v] > 0.02 ? (ks[v] % 2 ? 1 : -1) * 0.0 : 0) + (flute(ks[v] + 1) - flute(ks[v] - 1)) * 0.5, l: V3 = [-w[2], 0, w[0]]; return m.v(p, col(ks[v], ds[v], p), norm(along(w, UP, up * (1 - ds[v]) - 0.05, l, side)), 0, lerp(0.98, 0.55, ds[v])); });
     m.quad(id[0], id[1], id[2], id[3]);
+  }
+  // where it runs over: a thin warm sheet down the wall, to the step below, in one or two places
+  if (wet && D && b.k < S.n - 1) for (let g = 0; g < (b.w > 2.4 ? 2 : 1); g++) {
+    let best = 0, at = 0; for (let k = -12; k <= 12; k++) { const a = k * 0.1 + (g ? 0.6 : 0) * (e(6) < 0.5 ? 1 : -1), v = smooth(0.25, 0.7, 0.5 + 0.5 * Math.sin(a * 2 + 7 * e(5))) + 0.3 * h1(k + b.id + g * 5) - 0.25 * Math.abs(a); if (v > best) (best = v), (at = a); }
+    const wide = Math.min(b.w * 0.9, 0.5 + 1.3 * e(8 + g)), cols = D === 2 ? 4 : 2, rows = D === 2 ? 7 : 3, fold = Math.min(1.15, 0.75 * size), o = (d: number) => { for (let j = 0; j + 1 < prof.length; j++) if (d <= prof[j + 1][0]) return lerp(prof[j][1], prof[j + 1][1], (d - prof[j][0]) / (prof[j + 1][0] - prof[j][0])); return prof[prof.length - 1][1]; };
+    falls.push({ wide, to: [0.5, 0.7, 0], far: (q) => 0.04 + 0.25 * q, p: Array.from({ length: rows + 1 }, (_, j) => Array.from({ length: cols + 1 }, (_, i): V3 => { const d = j ? ((j - 0.5) / (rows - 0.5)) * 0.92 : 0, a = at + ((i / cols - 0.5) * wide * (1 + 0.35 * d)) / b.w + 0.05 * Math.sin(d * 7 + b.id); return P(a, j ? 1 : 0.95, j ? y + 0.03 - d * b.deep * 0.95 : y + lip * 0.5, (j ? o(d) * fold : 0) + 0.09); })) });
   }
   // the lip, wider and higher where it runs least; then what it holds
   const inner = 1 - lip * 1.5 / size, water = (k: number): V3 => { const c = mix(part(SHOAL, heat), part(DEEP, heat), smooth(1, 0.35, k)); return k > 0.93 ? mix(c, STAIN[Math.floor(e(7) * 3)], 0.35 * heat + 0.12) : c; };
@@ -246,5 +253,5 @@ function lava(Y: Yard, blocks: Block[]) {
   for (let i = at; i < Y.m.col.length; i += 3) { const l = (Y.m.col[i] + Y.m.col[i + 1] + Y.m.col[i + 2]) / 3, c = ramp(LAVA, clamp((l - 0.25) * 2.6)); for (let e = 0; e < 3; e++) Y.m.col[i + e] = c[e]; }
 }
 
-export const FIRE_BUDGET: Record<string, number[]> = { springs: [6200, 19500, 49000], burnttree: [220, 700, 1900], glassrock: [180, 920, 4500], firevent: [240, 860, 3700], warmhouse: [700, 4300, 20000] };
+export const FIRE_BUDGET: Record<string, number[]> = { springs: [6200, 21000, 56000], burnttree: [220, 700, 1900], glassrock: [180, 920, 4500], firevent: [240, 860, 3700], warmhouse: [700, 4300, 20000] };
 export const FIRE: Record<string, Model> = { springs, burnttree, glassrock, firevent, warmhouse };

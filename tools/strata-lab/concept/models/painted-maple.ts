@@ -8,6 +8,8 @@ import { built, sheet, stick, yard, type Yard } from "./painted-homes";
 import { chunk, colours, dab, h1, r_ } from "./painted-kit";
 import { carve, chips, drift, type Field } from "./painted-sculpt";
 import { tufts } from "./painted-wayside";
+import { into } from "./painted-fjord";
+import { PAINTED } from "./painted-kinds";
 import type { Model, Params } from "./types";
 
 const num = (v: unknown, or: number) => (v === undefined ? or : Number(v)),
@@ -23,16 +25,16 @@ const num = (v: unknown, or: number) => (v === undefined ? or : Number(v)),
 interface Thread { z: number; w: number; ph: number }
 /** The measures of one: how many steps, how high in all, how wide (half), how it bows (in like a bowl, or out), in how many threads the water comes, a fallen trunk over it. */
 export function fallPlan(seed: number, P: Params = {}) {
-  const R = rng(Math.floor(seed) * 4391 + 53), n = Math.round(num(P.steps, 3 + R() * 4)), H = num(P.h, r_(R, 6.5, 16)), w = num(P.w, r_(R, 7.5, 16)), bow = num(P.bow, r_(R, -0.5, 1)), threads = Math.round(num(P.threads, 1 + R() * 2.6)), log = num(P.log, R() < 0.5 ? 1 : 0) > 0.5, ph = R() * 60, run = num(P.run, r_(R, 1.7, 3.7));
+  const R = rng(Math.floor(seed) * 4391 + 53), n = Math.round(num(P.steps, 3 + R() * 4)), H = num(P.h, r_(R, 6.5, 16)), w = num(P.w, r_(R, 7.5, 16)), bow = num(P.bow, r_(R, 0.45, 1.5)), threads = Math.round(num(P.threads, 1 + R() * 2.6)), log = num(P.log, R() < 0.5 ? 1 : 0) > 0.5, ph = R() * 60, run = num(P.run, r_(R, 2.3, 4.6));
   const great = Math.floor(num(P.great, R()) * n * 0.999), ws = Array.from({ length: n }, (_, k) => (k === great ? r_(R, 1.9, 3.4) : r_(R, 0.3, 1.05))), sideways = Array.from({ length: n }, () => [r_(R, 0.9, 2.6), R() * TAU, r_(R, 0.12, 0.24)]), all = ws.reduce((a, b) => a + b, 0), Y: number[] = [], X: number[] = []; let y = 0, x = 0; for (let k = 0; k < n; k++) { y += (ws[k] / all) * H; Y.push(y); x -= k ? run * (R() < 0.3 ? r_(R, 1.6, 2.4) : r_(R, 0.4, 1.1)) : 0; X.push(x); }
   const deep = -x, mid = deep / 2, beds: [number, number][] = []; for (let q = -3; q < H + 3; q += r_(R, 0.3, 1)) beds.push([q, r_(R, -0.3, 0.3)]);
   const bed = (y: number) => { let i = 0; while (i < beds.length - 1 && beds[i + 1][0] < y) i++; return beds[i][1]; };
   /** Where the edge of step k stands, across. */
-  const edge = (k: number, z: number) => mid + X[k] + bow * 0.055 * z * z * (w > 11 ? 0.6 : 1) * (1 - 0.1 * k) + sideways[k][0] * (0.6 + 0.04 * w) * Math.sin(z * sideways[k][2] + sideways[k][1]) * (k ? 0.6 : 1) + 0.6 * Math.sin(z * 0.47 + ph + k * 2.1) + 0.4 * Math.sin(z * 1.1 + ph * 2 + k * 3.7);
-  const c = r_(R, -0.25, 0.25) * w, T: Thread[] = Array.from({ length: threads }, (_, i) => ({ z: c + (threads === 1 ? 0 : ((i / (threads - 1)) * 2 - 1) * w * r_(R, 0.3, 0.5)), w: (r_(R, 0.24, 0.5) * w) / threads ** 0.7, ph: R() * 9 }));
+  const edge = (k: number, z: number) => mid + X[k] + 6 * (1 - Math.exp(-bow * 0.0092 * z * z * (w > 11 ? 0.6 : 1))) * (1 - 0.1 * k) + sideways[k][0] * (0.6 + 0.04 * w) * Math.sin(z * sideways[k][2] + sideways[k][1]) * (k ? 0.6 : 1) + 0.6 * Math.sin(z * 0.47 + ph + k * 2.1) + 0.4 * Math.sin(z * 1.1 + ph * 2 + k * 3.7);
+  const c = r_(R, -0.25, 0.25) * w, T: Thread[] = Array.from({ length: threads }, (_, i) => ({ z: c + (threads === 1 ? 0 : ((i / (threads - 1)) * 2 - 1) * w * r_(R, 0.3, 0.5)), w: (r_(R, 0.32, 0.6) * w) / threads ** 0.7, ph: R() * 9 }));
   /** Where thread t runs at a height, and how wide. */
   const goes = (t: Thread, y: number): [number, number] => { const wide = smooth(Y[great], Y[great] - 0.6, y) * smooth((Y[great - 1] ?? 0) - 1.5, (Y[great - 1] ?? 0) + 0.5, y); return [t.z + (1 - y / H) * 2.4 * Math.sin(t.ph + y * 0.45), t.w * (0.75 + 0.45 * Math.sin(y * 0.9 + t.ph) ** 2 + 0.7 * wide)]; };
-  const shy = [r_(R, 0.5, 0.95), r_(R, 0.5, 0.95)], flank = (z: number) => { const q = shy[z > 0 ? 1 : 0]; return H * (1.03 - Math.max(0, (Math.abs(z) - q * w) / ((1.45 - q) * w)) ** (0.8 + q * 0.7)) + 0.7 * Math.sin(z * 0.5 + ph); }, back = (x: number) => H + 0.25 - 0.5 * Math.max(0, mid + X[n - 1] - 3.4 - x);
+  const shy = [r_(R, 0.5, 0.95), r_(R, 0.5, 0.95)], tall = [r_(R, 1.02, 1.3), r_(R, 1.02, 1.3)], cut = r_(R, 2.4, 3.8), flank = (z: number) => { const e = z > 0 ? 1 : 0, q = shy[e], t = Math.max(0, (Math.abs(z) - q * w) / ((1.5 - q) * w)), a = t * cut + 0.3 * Math.sin(z * 0.8 + ph + e * 2), k = Math.max(0, Math.floor(a)), st = (k + smooth(0.6, 1, a - k)) / cut, rise = smooth(q * w - 1.8, q * w - 0.6, Math.abs(z)); return H * (1.02 + (tall[e] - 1.02) * rise - tall[e] * st ** 1.15) + (0.35 + 0.8 * rise) * Math.sin(z * 0.9 + ph) + 0.5 * Math.sin(z * 2.3 + ph * 3) * rise; }, back = (x: number) => H * 1.3 + 0.5 -  0.5 * Math.max(0, mid + X[n - 1] - 3.4 - x);
   /** How far out the rock stands at a height, whichever step it is of. */
   const face = (y: number, z: number) => { let x = -99; for (let k = n - 1; k >= 0 && (Y[k] >= y - 1e-6 || k === n - 1); k--) x = Math.max(x, edge(k, z) + 0.12 * (Y[k] - y)); return x + bed(y); };
   // single great blocks that stand up from the ledges and along the top, clear of the water
@@ -48,7 +50,7 @@ const fallsteps: Model = (seed, P) => {
   const far = (H + 2.5) * 2 + 3.4, lo: V3 = [mid + S.X[n - 1] - Math.min(far, 15), -2.2, -w * 1.6], hi: V3 = [Math.max(...steps(-w * 1.2, w * 1.2, 20).map((z) => S.edge(0, z))) + 1.5, H + 3.4, w * 1.6];
   /** How wet it is there: under a thread, or right beside it. */
   const wet = (p: V3) => S.T.reduce((a, t) => { const [z, q] = S.goes(t, clamp(p[1], 0, H)); return Math.max(a, smooth(q * 0.5 + 1.4, q * 0.5, Math.abs(p[2] - z))); }, 0) * smooth(S.X[n - 1] + mid - 3.6, S.X[n - 1] + mid - 2.6, p[0]);
-  carve(m, f, lo, hi, MAPLE_BUDGET.fallsteps[D] * 0.74, {
+  carve(m, f, lo, hi, [2500, 9200, 26500][D], {
     soft: [0.25, 0.35, 0.4][D], play: 0.05, shut: 0.9, dim: 0.5, rough: ([x, y, z]) => rough(x, y, z),
     look: (p, q, _t, open, k) => {
       const h = wet(p), e = h1(k * 1.9 + ph), land = smooth(0.6, 1.6, Math.min(S.edge(n - 1, p[2]) - 1.6 - p[0], 9)) + smooth(1.5, 0.2, S.flank(p[2]) - p[1]), up = smooth(0.45, 0.85, q[1]),
@@ -70,6 +72,11 @@ const fallsteps: Model = (seed, P) => {
   for (let i = 0; i < [5, 12, 24][D]; i++) { const z = r_(R, -1, 1) * w, s = 0.25 + 1.1 * R() ** 2.5, x = S.edge(0, z) + 0.6 + 2.2 * R(); chunk(m, [x, s * 0.12, z], [s * 1.2, s * 0.7, s], i * 7 + ph, mix(SLATE[1 + (i % 2)], MOSS[1], 0.5 * h1(i * 3)), D < 2); }
   // a trunk that came down with a flood and stayed
   if (S.log) { const k = Math.min(n - 1, 1 + Math.floor(R() * (n - 1))), z = S.goes(S.T[0], S.Y[k])[0], a: V3 = [S.edge(k, z - 3) - 0.8, S.Y[k] + 0.7, z - r_(R, 3, 5)], b: V3 = [S.edge(k - 1, z + 3) + 0.4, S.Y[k - 1] + 0.3, z + r_(R, 3, 5)], g = r_(R, 0.24, 0.42), c = (q: V3): V3 => mix(BARK[1], q[1] > lerp(a[1], b[1], clamp((q[2] - a[2]) / (b[2] - a[2]))) ? MOSS[1] : BARK[0], 0.55); const ps = steps(0, 1, [2, 4, 8][D]).map((t): V3 => along(mix(a, b, t), UP, 0.25 * Math.sin(t * 3.1))); tube(m, { p: ps, r: ps.map((_, i) => g * (1 - 0.4 * (i / (ps.length - 1)))), w: ps.map(() => 0) }, [5, 7, 10][D], (_i, _k, q) => c(q), { capColour: CUT }); for (let i = 0; i < [1, 4, 7][D]; i++) { const t = 0.2 + 0.7 * h1(i * 2.3 + ph), q = along(mix(a, b, t), UP, 0.25 * Math.sin(t * 3.1)); stick(Y, q, along(q, norm([h1(i) - 0.3, 0.5 + h1(i + 3), h1(i + 5) - 0.5]), 0.5 + 0.9 * h1(i + 7)), 0.07, 0.03, BARK[1], { cut: CUT }); } }
+  // trees on its shoulders and along its top, as the wood comes down to it on both sides: tall ones above, young ones on the flanks, turned as far as `turned`; roots over the edge
+  const wood = Math.round(num(P.trees, 6 + R() * 4)), turned = num(P.turned, 1); for (let i = 0; i < wood; i++) {
+    const s = i % 2 ? 1 : -1, high = i % 3 !== 2, z = s * w * (high ? r_(R, 0.45, 1) : r_(R, 0.95, 1.3)), x = high ? S.edge(n - 1, z) - r_(R, 2.2, 4.5) : mid - r_(R, -1, 4), y = Math.min(S.flank(z), S.back(x)); if (y < 0.4 || S.T.some((t) => Math.abs(S.goes(t, H)[0] - z) < t.w * 0.6 + 1.6)) continue;
+    const kind = h1(i * 3.7 + ph) < 0.72 ? "maple" : "birch", h = high ? r_(R, 8, 13) : r_(R, 5.5, 9); into(Y, [PAINTED[kind](seed * 9 + i, { h, detail: Math.min(D, 1), season: turned })].flat(), (p) => [p[0] + x, p[1] + y - 0.35, p[2] + z]);
+  }
   // ferns and grass on the ledges, away from the water
   const ps: V3[] = []; for (let i = 0; i < [0, 60, 170][D]; i++) { const k = Math.floor(h1(i * 1.7 + ph) * n), z = (h1(i * 2.9 + ph) * 2 - 1) * w * 0.9, x = S.edge(k, z) - 0.25 - h1(i * 4.3) * 1.2, p: V3 = [x, S.Y[k], z]; if (wet(p) > 0.05 || S.Y[k] > S.flank(z) - 0.2 || (k < n - 1 && x < S.edge(k + 1, z) + 0.3)) continue; ps.push([x, S.Y[k] - 0.12, z]); }
   tufts(Y, ps, 0.42);
@@ -122,5 +129,5 @@ const gnawedtree: Model = (seed, P) => {
 };
 
 /** Triangles, far, middle and near. */
-export const MAPLE_BUDGET: Record<string, number[]> = { fallsteps: [3400, 12500, 36000], beaverlodge: [760, 2200, 9000], beaverdam: [640, 1900, 7800], gnawedtree: [190, 600, 1700] };
+export const MAPLE_BUDGET: Record<string, number[]> = { fallsteps: [4400, 24000, 46000], beaverlodge: [760, 2200, 9000], beaverdam: [640, 1900, 7800], gnawedtree: [190, 600, 1700] };
 export const MAPLE: Record<string, Model> = { fallsteps, beaverlodge, beaverdam, gnawedtree };
