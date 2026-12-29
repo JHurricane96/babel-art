@@ -38,7 +38,7 @@ Common, for now: **something every 300 to 500 m** where animals live (at 1x ever
 
 - *small* (one or two animals, 5 to 15 s, near the way): a fox leaps on a mouse, hares box, a heron strikes. Two of three.
 - *middle* (a group, 20 to 60 s): stags lock antlers, elephants bathe, cranes dance. One of four.
-- *great* (many, a minute or more, seen from far): a hunt, a river crossed, a ring against wolves. One or two in each land that has them, never two in a row.
+- *great* (many, a minute or more, seen from far): a hunt, a river crossed, a ring against wolves. One or two in each land that has them, never two in a row. Many together are one too: a herd that gallops, bathes, drinks or files by, two males with both their herds looking on. None is of the kind of the last two.
 
 One number (`BUSY`) turns all of it up or down. Quiet stretches stay: after a great one some 400 m with small ones only.
 

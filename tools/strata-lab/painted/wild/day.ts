@@ -225,7 +225,7 @@ export function live(R: Range, H: Hours, weather: Weather[], seed: number, { bus
         if (r() > D.per * dt * (g.goes.length && D.what !== "in file" && D.what !== "howl" ? 0.4 : 1)) continue;
         const cell = level(g.x, g.z)!;
         if (D.at === "water" ? !(R.deep[cell] > 0.05 || R.water[cell] < 90) : D.at === "wood" ? R.wood[cell] < 0.2 : D.at === "steep" ? R.steep[cell] < 0.3 : D.at === "open" ? R.wood[cell] > 0.6 || R.steep[cell] > 0.4 || R.deep[cell] > 0.05 : false) continue;
-        tell(hour, g.x, g.z, [g], D.what, some(r, D.ends), D.size, g.face, { at: D.at, ...(D.with && { cast: [...g.of, ...D.with] }), ...(D.with?.some(([k]) => AWAITS.has(k)) && { awaits: true }) });
+        tell(hour, g.x, g.z, [g], D.what, some(r, D.ends), D.grand && g.n >= D.grand ? "great" : D.size, g.face, { at: D.at, ...(D.with && { cast: [...g.of, ...D.with] }), ...(D.with?.some(([k]) => AWAITS.has(k)) && { awaits: true }) });
       }
       // -- hunters: is anything about?
       if (w.hunts && (N[0] > 0.5 || (N[0] > 0.3 && r() < 0.1)) && g.fed < hour && g.doing !== "hunt" && g.doing !== "feed" && N[3] < 0.85 && r() < 0.35 * busyNow + 0.05) {
@@ -270,7 +270,7 @@ export function live(R: Range, H: Hours, weather: Weather[], seed: number, { bus
         if (other) {
           const mx = (g.x + other.x) / 2, mz = (g.z + other.z) / 2, c2 = cellOf(R, mx, mz), t = hour + Math.hypot(g.x - mx, g.z - mz) / (w.walk * 3600), won = r() < 0.42 ? 0 : r() < 0.6 ? 1 : 2, face = Math.atan2(other.x - g.x, other.z - g.z);
           if (can(w, c2) && R.off[c2] > 26) {
-            tell(t + 0.03, mx, mz, [g, other], "rivals", won === 0 ? "first won" : won === 1 ? "second won" : "parted", "middle", face, { cast: [[male(g), 1], [male(other), 1]] });
+            tell(t + 0.03, mx, mz, [g, other], "rivals", won === 0 ? "first won" : won === 1 ? "second won" : "parted", g.n + other.n > 13 ? "great" : "middle", face, { cast: [[male(g), 1], [male(other), 1]] });
             for (const [a, k] of [[g, 0], [other, 1]] as const) { const d = Math.max(1, Math.hypot(a.x - mx, a.z - mz)), s = Math.min(1, 14 / d); be(a, "fight", hour, t - hour + 0.12 + 0.05 * k, [[mx + (a.x - mx) * s, mz + (a.z - mz) * s]]); a.duel = hour + 1.5; note(a, hour); }
           }
         }
