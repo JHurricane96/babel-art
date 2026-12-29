@@ -3,7 +3,7 @@
 // where walkers come by. **One day is lived, once** (the owner, 2026-12-29); so it is rich by how it is begun (`settle`): water, passes, crossings and the shower lie where the road goes by, and the need for them is greatest at the hour one is there. Then it runs freely. What came about is written down (`Met`); the scout (scout.ts) chooses from that. Arithmetic only, the same for page and Node; under 2 s.
 import { BIOMES, ZONE } from "../../../../engine/strata/biomes";
 import type { Doing, Group, Life, Meeting, Size, Weather } from "./kinds";
-import { ALSO, DOES, type Does, FOLK, kindOfName, WAYS, type Way, wayOf } from "./ways";
+import { ALSO, AWAITS, DOES, type Does, FOLK, kindOfName, WAYS, type Way, wayOf } from "./ways";
 import { G } from "../../vista/land";
 import { cellOf, ground, middle, open, type Range, warmth } from "./range";
 import { BY, WHO, ZONES } from "./who";
@@ -61,7 +61,7 @@ export function weatherOf(seed: number, H: Hours, end: number, biome: (s: number
 /** The day with all that came about in it, and how its hunts went. */
 export type Lived = Omit<Life, "meets"> & { meets: Met[]; hunts: { tried: number; caught: number } };
 /** The day, lived. */
-export function live(R: Range, H: Hours, weather: Weather[], seed: number, busy = BUSY): Lived {
+export function live(R: Range, H: Hours, weather: Weather[], seed: number, { busy = BUSY, bodies = false }: { busy?: number; /** Also those whose bodies have still to be made. */ bodies?: boolean } = {}): Lived {
   const r = dice(seed * 997 + 13), all: Live[] = [], meets: Met[] = [], tally = { tried: 0, caught: 0 }, T0 = H.hour(0) - 1.5, T1 = H.hour(1e9) + 0.2,
     level = (x: number, z: number) => { const c = cellOf(R, x, z); return c < 0 ? undefined : c; },
     /** One of that kind can stand there. */
@@ -88,8 +88,9 @@ export function live(R: Range, H: Hours, weather: Weather[], seed: number, busy 
   // -- who lives where. Near the road (where one can see them) so many to a kilometre of it, further off so many to a square kilometre, and few
   const pick = (c: number, hunters = false) => {
       const key = R.is[c] === 1 || R.is[c] === 2 ? landKey(R.biome[c]) : "", own = (BY[key] ?? []).filter((g) => !FOLK.test(g[0][0]) && wayOf(g[0][0]));
-      const l: [[string, number, number][], number][] = [...own.map((g) => [g, WAYS[kindOfName(g[0][0])]?.hunts ? 0.6 : 1] as [typeof g, number]), ...(ALSO[key] ?? []).map(([g, k]) => [g, k * Math.max(2, own.length)] as [typeof g, number])];
-      const some1 = hunters ? l.filter(([g]) => Object.values(WAYS[kindOfName(g[0][0])]?.hunts ?? {}).some((v) => v >= 0.35) && WAYS[kindOfName(g[0][0])].big > 1) : l;
+      const l: [[string, number, number][], number][] = [...own.map((g) => [g, WAYS[kindOfName(g[0][0])]?.hunts ? 0.6 : 1] as [typeof g, number]), ...(ALSO[key] ?? []).map(([g, k]) => [g, k * Math.max(3, own.length)] as [typeof g, number])];
+      const known = bodies ? l : l.filter(([g]) => !AWAITS.has(kindOfName(g[0][0])));
+      const some1 = hunters ? known.filter(([g]) => Object.values(WAYS[kindOfName(g[0][0])]?.hunts ?? {}).some((v) => v >= 0.35) && WAYS[kindOfName(g[0][0])].big > 1) : known;
       return some1.length ? some(r, some1) : undefined;
     },
     /** Where the way to the water ends from a square, and how far that is. */
@@ -112,7 +113,7 @@ export function live(R: Range, H: Hours, weather: Weather[], seed: number, busy 
         if (v > most && firm(way, q, x, z)) (most = v), (best = [x, z, q]);
       }
       if (!best) return;
-      const [x, z, q] = best, ours = near ? H.hour(R.near[q]) : 99, made: Live = { id: all.length, of: g.map(([name, a0, b0]) => [name, a0 + Math.floor((b0 - a0 + 0.999) * r())]), kind: kindOfName(g[0][0]), way, n: 0, key: landKey(R.biome[q]), x, z, home: [x, z], need: [0.3 + 0.5 * r(), 0.2 + 0.5 * r(), 0, 0.2 + 0.4 * r(), 0], doing: "rest", until: 0, goes: [], pace: way.walk, ours, after: 0, fed: 0, duel: 0, face: 6.283 * r(), track: [] };
+      const [x, z, q] = best, ours = near ? H.hour(R.near[q]) : 99, made: Live = { id: all.length, of: g.map(([name, a0, b0]) => [name, a0 + Math.floor((b0 - a0 + 0.999) * r())] as [string, number]).filter((q) => q[1] > 0), kind: kindOfName(g[0][0]), way, n: 0, key: landKey(R.biome[q]), x, z, home: [x, z], need: [0.3 + 0.5 * r(), 0.2 + 0.5 * r(), 0, 0.2 + 0.4 * r(), 0], doing: "rest", until: 0, goes: [], pace: way.walk, ours, after: 0, fed: 0, duel: 0, face: 6.283 * r(), track: [] };
       if (near) {
         // (thirst comes round every so many hours: so that it is greatest as we come by; and hunger with those who hunt)
         if (way.thirsty) made.need[1] = 0.8 - ((ours - 0.35 * r() - T0) / way.thirsty) % 0.75;
@@ -151,7 +152,7 @@ export function live(R: Range, H: Hours, weather: Weather[], seed: number, busy 
   for (const g of all) g.n = g.of.reduce((s, q) => s + q[1], 0);
   const note = (g: Live, hour: number) => g.track.push(hour, g.x, g.z, DOINGS.indexOf(g.doing), ...g.need),
     tell = (hour: number, x: number, z: number, who: Live[], what: string, ends: string, size: Size, face: number, more: Partial<Met> = {}) =>
-      void meets.push({ hour, x, z, who: who.map((g) => g.id), what, ends, size, face, cast: who.flatMap((g) => g.of.map((q) => [...q] as [string, number])), awaits: who.some((g) => !!g.way.awaits), ...more }),
+      void meets.push({ hour, x, z, who: who.map((g) => g.id), what, ends, size, face, cast: who.flatMap((g) => g.of.map((q) => [...q] as [string, number])), awaits: false, ...more }),
     // where to: some places tried, the best of them taken
     seek = (g: Live, near: number, far: number, worth: (c: number, x: number, z: number) => number, from: [number, number] = [g.x, g.z]) => {
       let best: [number, number] | undefined, most = 0;
@@ -217,7 +218,7 @@ export function live(R: Range, H: Hours, weather: Weather[], seed: number, busy 
         if (r() > D.per * dt * (g.goes.length && D.what !== "in file" && D.what !== "howl" ? 0.4 : 1)) continue;
         const cell = level(g.x, g.z)!;
         if (D.at === "water" ? !(R.deep[cell] > 0.05 || R.water[cell] < 90) : D.at === "wood" ? R.wood[cell] < 0.2 : D.at === "steep" ? R.steep[cell] < 0.3 : D.at === "open" ? R.wood[cell] > 0.6 || R.steep[cell] > 0.4 || R.deep[cell] > 0.05 : false) continue;
-        tell(hour, g.x, g.z, [g], D.what, some(r, D.ends), D.size, g.face, { at: D.at, ...(D.with && { cast: [...g.of, ...D.with] }), ...(D.awaits && { awaits: true }) });
+        tell(hour, g.x, g.z, [g], D.what, some(r, D.ends), D.size, g.face, { at: D.at, ...(D.with && { cast: [...g.of, ...D.with] }), ...(D.with?.some(([k]) => AWAITS.has(k)) && { awaits: true }) });
       }
       // -- hunters: is anything about?
       if (w.hunts && (N[0] > 0.5 || (N[0] > 0.3 && r() < 0.1)) && g.fed < hour && g.doing !== "hunt" && g.doing !== "feed" && N[3] < 0.85 && r() < 0.35 * busyNow + 0.05) {
@@ -290,7 +291,10 @@ export function live(R: Range, H: Hours, weather: Weather[], seed: number, busy 
       c = next;
     }
     // (not all to one and the same spot)
-    if (out.length) { const e = out[out.length - 1], q: [number, number] = [e[0] + (r() - 0.5) * 30, e[1] + (r() - 0.5) * 30]; if (can(g.way, cellOf(R, q[0], q[1]))) out[out.length - 1] = q; }
+    if (out.length) {
+      const e = out[out.length - 1];
+      for (let k = 0; k < 6; k++) { const q: [number, number] = [e[0] + (r() - 0.5) * 38, e[1] + (r() - 0.5) * 38], c1 = cellOf(R, ...q); if (can(g.way, c1) && firm(g.way, c1, ...q)) { out[out.length - 1] = q; break; } }
+    }
     return out;
   }
   /** All together to other pastures, a kilometre or some, by what lies before them; through a river, if it must be. */
@@ -400,7 +404,7 @@ export function live(R: Range, H: Hours, weather: Weather[], seed: number, busy 
     g.meal = end + 0.03;
     tell(end + 0.25, x, z, [g], "at the kill", "fed", "middle", g.face);
     const zone = BIOMES[R.biome[Math.max(0, cellOf(R, x, z))]]?.zone;
-    if (g.way.big > 1 && (zone === ZONE.SAVANNA || zone === ZONE.DESERT || zone === ZONE.STEPPE || zone === ZONE.MEDITERRANEAN)) tell(end + 0.7, x, z, [g], "vultures", "quarrel", "middle", g.face, { cast: [["vulture", 5 + Math.floor(7 * r())]], awaits: true });
+    if (g.way.big > 1 && (zone === ZONE.SAVANNA || zone === ZONE.DESERT || zone === ZONE.STEPPE || zone === ZONE.MEDITERRANEAN)) tell(end + 0.7, x, z, [g], "vultures", "quarrel", "middle", g.face, { cast: [["vulture", 5 + Math.floor(7 * r())]], awaits: AWAITS.has("vulture") });
   }
 }
 /** What each kind does by itself. */

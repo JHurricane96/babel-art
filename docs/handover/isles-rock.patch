@@ -1,0 +1,127 @@
+diff --git a/tools/strata-lab/painted/island.ts b/tools/strata-lab/painted/island.ts
+index 718b5ef..8ff934d 100644
+--- a/tools/strata-lab/painted/island.ts
++++ b/tools/strata-lab/painted/island.ts
+@@ -14,24 +14,52 @@ const TAU = 6.283185307,
+   mix = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t],
+   tone = (c: V3, k: number): V3 => [Math.min(1, c[0] * k), Math.min(1, c[1] * k), Math.min(1, c[2] * k)],
+   hex = (h: string): V3 => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as V3;
+-/** The top of an island as a net, rings round its middle, some `step` m wide: places from its middle (east, and SOUTH) with their heights in the world, and triangles that look up. Its outermost ring is the edge itself. */
++/** The corners of an island's edge, by their angles: some `step` m from one to the next along the edge, where it runs aslant too. Land and rock both go by them, or one looks in between the two. */
++export function corners(t: Top, step: number): number[] {
++  const M = 1440, far = [0];
++  let [x, z] = [t.rim(0), 0];
++  for (let i = 1; i <= M; i++) { const a = (i / M) * TAU, r = t.rim(a), [u, v] = [r * Math.cos(a), r * Math.sin(a)]; far.push(far[i - 1] + Math.hypot(u - x, v - z)); [x, z] = [u, v]; }
++  // (half by the way along it, half by the turn: or a long straight side would leave none for the others)
++  const all = far[M], n = 8 * Math.max(6, Math.round(all / step / 8)), at = (i: number) => 0.7 * (far[i] / all) + 0.3 * (i / M), out: number[] = [];
++  for (let k = 0, i = 0; k < n; k++) { while (at(i + 1) < k / n) i++; out.push(((i + (k / n - at(i)) / (at(i + 1) - at(i))) / M) * TAU); }
++  return out;
++}
++/** The top of an island as a net, rings round its middle, some `step` m wide: places from its middle (east, and SOUTH) with their heights in the world, and triangles that look up. Its outermost ring is the edge
++ * itself, its last `round` points. (Where the rings are half as long, a quarter, an eighth, they have half as many corners, a quarter, an eighth: or it would be finest where nobody needs it. The small ones have few enough.) */
+ export function net(t: Top, step: number): { at: Float32Array; tri: number[]; round: number } {
+   const wide = t.reach,
+-    round = 120 * Math.max(1, Math.round((wide * TAU) / 120 / step / 1.4)),
++    angles = corners(t, 1.3 * step),
++    round = angles.length,
+     rings = Math.max(6, Math.round(wide / step)),
+-    at = new Float32Array((1 + rings * round) * 3),
++    every = (k: number) => (round < 96 || k > rings / 2 ? 1 : k > rings / 4 ? 2 : k > rings / 8 ? 4 : 8),
++    // (further in they run rounder than the edge itself: two rings that follow its every notch with unlike corners would cross there)
++    rim = angles.map((a) => t.rim(a)), near = Math.max(2, Math.min(12, Math.round(round / 32))), rounder = rim.map((_, i) => { let s = 0; for (let j = -near; j <= near; j++) s += rim[(i + j + round) % round] * (near + 1 - Math.abs(j)); return s / (near + 1) ** 2; }),
++    at: number[] = [0, t.ground(t.x, t.z).h, 0],
+     tri: number[] = [];
+-  at.set([0, t.ground(t.x, t.z).h, 0]);
+-  for (let k = 1; k <= rings; k++)
+-    for (let i = 0; i < round; i++) {
+-      const a = (i / round) * TAU, r = (t.rim(a) * k) / rings, x = Math.cos(a) * r, z = Math.sin(a) * r;
+-      at.set([x, t.ground(t.x + x, t.z - z).h, z], (1 + (k - 1) * round + i) * 3);
+-      const j = (i + 1) % round, p = 1 + (k - 1) * round, q = p - round;
+-      if (k === 1) tri.push(0, p + j, p + i);
+-      else tri.push(q + i, p + j, p + i, q + i, q + j, p + j);
++  let q = 0;
++  for (let k = 1; k <= rings; k++) {
++    const e = every(k), n = round / e, p = at.length / 3;
++    for (let i = 0; i < round; i += e) {
++      const a = angles[i], f = k / rings, r = f * (rounder[i] + (rim[i] - rounder[i]) * smooth(0.5, 1, f)), x = Math.cos(a) * r, z = Math.sin(a) * r;
++      at.push(x, t.ground(t.x + x, t.z - z).h, z);
+     }
+-  return { at, tri, round };
++    if (k === 1) for (let i = 0; i < n; i++) tri.push(0, p + ((i + 1) % n), p + i);
++    else if (every(k - 1) === e) for (let i = 0; i < n; i++) { const j = (i + 1) % n; tri.push(q + i, p + j, p + i, q + i, q + j, p + j); }
++    else for (let i = 0; i < n / 2; i++) { const j = (i + 1) % (n / 2), o = p + 2 * i; tri.push(q + i, o + 1, o, q + i, q + j, o + 1, q + j, p + 2 * j, o + 1); }
++    q = p;
++  }
++  return { at: Float32Array.from(at), tri, round };
+ }
++/** How low the land of an island lies, square by square, over (or under) `y`, for the rock beneath: that is told nothing else of it but its edge. The squares' breadth, how many there are each way from the middle, and the least height in each. */
++const lowest = (t: Top, y: number): string => {
++  const n = 20, w = t.reach / n, out = [w.toFixed(2), n];
++  for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
++    let h = 1e3;
++    for (const v of [-0.5, -0.17, 0.17, 0.5]) for (const u of [-0.5, -0.17, 0.17, 0.5]) { const x = t.x + (i + u) * w, z = t.z - (j + v) * w; if (t.inside(x, z) > 0) h = Math.min(h, t.ground(x, z).h - y); }
++    out.push(h.toFixed(1));
++  }
++  return out.join();
++};
+ /** `k`: which of the land's islands. Its middle is where that is, at the height of its top there. */
+ export const isle: Model = (_seed, P) => {
+   const k = Number(P.k), t = tops()[k], fine = Number(P.detail ?? 1) > 0, y0 = t.ground(t.x, t.z).h, look = BIOMES[t.biome],
+@@ -52,11 +80,12 @@ export const isle: Model = (_seed, P) => {
+         const least = [0, 1, 2, 3, 4, 5, 6, 7].reduce((y, d) => Math.min(y, t.ground(t.x + at[i * 3] + 3 * Math.cos(d * 0.785), t.z - at[i * 3 + 2] + 3 * Math.sin(d * 0.785)).h), at[i * 3 + 1]),
+           p: V3 = [at[i * 3], least - y0 - 0.5, at[i * 3 + 2]], own = t.land?.(t.x + p[0], t.z - p[2]), green = own === undefined ? grass : hex(floorOf(own)[0][0]), q = Math.hypot(p[0], p[2]) / t.rim(Math.atan2(p[2], p[0]));
+         return { p, c: tone(mix(green, earth, smooth(0.9, 0.99, q)), 0.9 + 0.2 * vnoise(p[0] / 5, p[2] / 5, 951)), o: 1 };
+-      };
+-    for (let i = 0; i < tri.length; i += 3) face([of(tri[i]), of(tri[i + 1]), of(tri[i + 2])], 0.7, [0, 1, 0]);
++      },
++      all = Array.from({ length: at.length / 3 }, (_, i) => of(i));
++    for (let i = 0; i < tri.length; i += 3) face([all[tri[i]], all[tri[i + 1]], all[tri[i + 2]]], 0.7, [0, 1, 0]);
+   }
+   const m: MeshData = { positions: Float32Array.from(pos), colors: Float32Array.from(col), normals: Float32Array.from(nor), open: Float32Array.from(open), kind: "solid" };
+-  // the rock beneath: the artist's, hung under this edge. Which of its eight hangs where is chosen so that no two alike are neighbours; deep, the narrow ones up to three times as deep as wide, as far as the valley has room
++  // the rock beneath: the artist's, hung under this edge, from the very corners of the land (ground.ts, `crown`). Which of its eight hangs where is chosen so that no two alike are neighbours; deep, the narrow ones up to three times as deep as wide, as far as the valley has room
+   const edge = Array.from({ length: 240 }, (_, i) => (i / 240) * TAU).map((a) => ({ r: t.rim(a), y: t.ground(t.x + Math.cos(a) * t.rim(a), t.z - Math.sin(a) * t.rim(a)).h - y0 })),
+     of = (f: (e: { r: number; y: number }) => number) => edge.reduce((a, e) => a + f(e), 0) / edge.length,
+     mean = of((e) => e.y),
+@@ -64,7 +93,7 @@ export const isle: Model = (_seed, P) => {
+   let room = 1e9;
+   for (let x = -t.reach; x <= t.reach; x += 14) for (let z = -t.reach; z <= t.reach; z += 14) if (t.inside(t.x + x, t.z + z) > 0) room = Math.min(room, y0 + mean - Math.max(ground(t.x + x, t.z + z), G.level) - 24);
+   const deep = Math.max(0.5 * wide, Math.min(room, wide * (1.35 + 1.1 * smooth(150, 60, wide) + 0.6 * hash2(k, 3, 958)))),
+-    rock = [LANDS.islebody([3, 1, 2, 0, 5, 7, 7, 4, 2, 6, 3, 1, 5, 0, 7, 3, 4][k % 17], { rim: edge.map((e) => e.r.toFixed(2)).join(","), high: edge.map((e) => (e.y - mean).toFixed(2)).join(","), deep, detail: fine ? 2 : 1, turf: look.grass })].flat();
++    rock = [LANDS.islebody([3, 1, 2, 0, 5, 7, 7, 4, 2, 6, 3, 1, 5, 0, 7, 3, 4][k % 17], { deep, detail: fine ? 2 : 1, turf: look.grass, land: lowest(t, y0 + mean), edge: corners(t, 1.3 * (t.trodden ? 2.2 : 5)).map((a) => { const r = t.rim(a), x = Math.cos(a) * r, z = Math.sin(a) * r; return [x, t.ground(t.x + x, t.z - z).h - y0 - mean, z].map((v) => v.toFixed(2)).join(); }).join() })].flat();
+   for (const b of rock) for (let i = 1; i < b.positions.length; i += 3) b.positions[i] += mean;
+   return [m, ...rock];
+ };
+diff --git a/tools/strata-lab/vista/aloft.ts b/tools/strata-lab/vista/aloft.ts
+index b1cd08c..557fc94 100644
+--- a/tools/strata-lab/vista/aloft.ts
++++ b/tools/strata-lab/vista/aloft.ts
+@@ -16,14 +16,20 @@ export class Top {
+   readonly reach: number;
+   /** `edge`: points along its edge, in order all round (world, so many that they lie closer than a degree or so); `ground`: how high it is at a place, and how high water stands there (or -1e9). */
+   constructor(readonly x: number, readonly z: number, /** What country it is. */ readonly biome: number, edge: [number, number][], readonly ground: (this: Top, x: number, z: number) => { h: number; level: number }, /** Whether the way goes over it; which way it lies there (east, north); what the island is; and a place in its own measure: metres along that way from its middle, and beside it. */ readonly trodden: boolean, readonly along: [number, number], readonly kind: string, readonly local: (x: number, z: number) => [number, number], /** The country a place on it is painted and planted as, where that is another than its own. */ readonly land?: (x: number, z: number) => number | undefined) {
+-    const l = edge.map(([a, b]): [number, number] => [(Math.atan2(z - b, a - x) + TAU) % TAU, Math.hypot(a - x, b - z)]).sort((p, q) => p[0] - q[0]);
+-    for (let i = 0, k = 0; i <= N; i++) {
+-      const a = (i / N) * TAU;
+-      while (k < l.length && l[k][0] < a) k++;
+-      const [p, r] = k ? l[k - 1] : [l[l.length - 1][0] - TAU, l[l.length - 1][1]],
+-        [q, s] = k < l.length ? l[k] : [l[0][0] + TAU, l[0][1]];
+-      this.rims[i] = r + (s - r) * (q > p ? (a - p) / (q - p) : 0);
+-    }
++    // Straight out from its middle, as far as the edge ever goes there. (Its points were put in order of their angle: where it bends back, so that a line from the middle meets it three times, near and far ones took turns
++    // and stood out as needles up to 190 m long. The artist's, 2026-12-25.)
++    const l = edge.map(([a, b]): [number, number] => [a - x, z - b]);
++    l.forEach(([u, v], k) => {
++      const [p, q] = l[(k + 1) % l.length], a = Math.atan2(v, u), turn = Math.atan2(u * q - v * p, u * p + v * q), from = Math.min(a, a + turn), to = Math.max(a, a + turn), way = u * (q - v) - v * (p - u);
++      for (let i = Math.ceil((from / TAU) * N); i <= (to / TAU) * N; i++) {
++        const c = Math.cos((i / N) * TAU), s = Math.sin((i / N) * TAU), across = c * (q - v) - s * (p - u), r = Math.abs(across) > 1e-9 ? way / across : Math.hypot(u, v), n = ((i % N) + N) % N;
++        if (r > this.rims[n] && r < 1.01 * Math.max(Math.hypot(u, v), Math.hypot(p, q))) this.rims[n] = r;
++      }
++    });
++    // (a bay that goes in behind a corner is filled so far that its side is seen from the middle, if aslant)
++    const fall = Math.exp((-3.5 * TAU) / N);
++    for (const d of [1, -1]) for (let k = 0; k < 2 * N; k++) { const i = (((d * k) % N) + N) % N, j = (i + d + N) % N; this.rims[j] = Math.max(this.rims[j], fall * this.rims[i]); }
++    this.rims[N] = this.rims[0];
+     for (let i = 0; i <= N; i++) {
+       const a = this.rims[(i + N - 2) % N], b = this.rims[(i + 2) % N], r = this.rims[i], d = (b - a) / ((4 / N) * TAU);
+       this.slant[i] = Math.max(0.3, r / Math.hypot(r, d));

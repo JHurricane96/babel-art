@@ -8,13 +8,16 @@ import type { Moment } from "./herd";
 import { mirrored } from "./mirror";
 import { GRAIN, thinning } from "./plants";
 import { type Poses, TABLE, W } from "./poses";
-import { POSED, Posed } from "./posed";
+import { POSED, Posed, flowPicture } from "./posed";
 import { COUNT as WILD } from "./wild/rig";
 
 /** A kind made ready for the card. */
 export class Cast {
   tex: [THREE.DataTexture, THREE.DataTexture];
   form: THREE.Vector4;
+  /** Its points' `flow`, as a picture (posed.ts); made when first asked for. */
+  get flow() { return (this.flow1 ??= flowPicture(this.of.flow)); }
+  private flow1?: THREE.DataTexture;
   /** `upright`: it stands so on whatever slope, as people do. */
   constructor(public of: Poses, readonly upright = false) {
     const make = (d: Uint16Array | Uint8Array, t: THREE.TextureDataType) => {
@@ -133,7 +136,7 @@ export class Band implements Figure {
   /** Its poses are worked out once a picture (posed.ts), or by each who draws it. */
   single(on: boolean) {
     if (on && !this.once) {
-      const at = posed.add(this.g, this.full.pose, (this.full.has[2] as THREE.ShaderMaterial).uniforms, () => this.cast?.of.n ?? 0);
+      const at = posed.add(this.g, this.full.pose, (this.full.has[2] as THREE.ShaderMaterial).uniforms, () => this.cast?.of.n ?? 0, Object.defineProperty({ value: null as THREE.Texture | null }, "value", { get: () => this.cast?.flow ?? null }));
       this.once = this.made({
         decl: `attribute vec4 s0, mine; attribute vec3 hue; attribute float fade; varying vec2 vFade; uniform highp sampler2D poseP; uniform int points; ${POSED}`,
         pose: `ivec2 o1 = posedOf(points); vec4 c1 = was ? texelFetch(posedQ, o1, 0) : texelFetch(posedP, o1, 0); p = c1.xyz; wetK = c1.w; n = texelFetch(posedN, o1, 0).xyz; a = texelFetch(poseP, ivec2(gl_VertexID % ${W}, gl_VertexID / ${W}), 0).xyz + mine.x * 37.0; vFade = vec2(1.0 - fade, 0.0);`,

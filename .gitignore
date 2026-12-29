@@ -5,3 +5,6 @@ artifacts/
 dist/
 .venv-lab/
 __pycache__/
+
+# what tools/strata-lab/painted/visit.mjs leaves where it is run
+/visit-*.png
