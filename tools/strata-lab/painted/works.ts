@@ -107,7 +107,20 @@ function placed(m: THREE.Mesh, about?: THREE.Vector3) {
 }
 /** A small bridge over a stream, by the way. */
 interface Span { from: number; to: number; ax: number; az: number; bx: number; bz: number }
+/** How high a built thing is over each square of its ground (`CELL` m) where it stands on it, not where it hangs over it (a roof, a bridge): its corners, and the middles of its edges and faces (from its own middle; what is drawn has z the other way). */
+const CELL = 1.5, topsOf = (p: ArrayLike<number>, idx: ArrayLike<number>) => {
+  const t = new Map<number, number>(), low = new Set<number>(), put = (x: number, y: number, z: number) => { const k = Math.round(x / CELL) * 8192 + Math.round(-z / CELL); if (y < 2.5) low.add(k); if (y > (t.get(k) ?? 0)) t.set(k, y); };
+  for (let i = 0; i + 2 < idx.length; i += 3) {
+    const [a, b, c] = [3 * idx[i], 3 * idx[i + 1], 3 * idx[i + 2]];
+    for (const [q, r] of [[a, b], [b, c], [c, a]]) put(p[q], p[q + 1], p[q + 2]), put((p[q] + p[r]) / 2, (p[q + 1] + p[r + 1]) / 2, (p[q + 2] + p[r + 2]) / 2);
+    put((p[a] + p[b] + p[c]) / 3, (p[a + 1] + p[b + 1] + p[c + 1]) / 3, (p[a + 2] + p[b + 2] + p[c + 2]) / 3);
+  }
+  for (const [k, y] of t) if (y < 1 || !low.has(k)) t.delete(k);
+  return t;
+};
 interface Work {
+  /** (`built`, when first asked) */
+  tops?: Map<number, number>;
   /** (a small bridge) */
   span?: Span;
   /** Metres along the way. */
@@ -215,6 +228,17 @@ export class Works {
       for (const m of w.shades) m.matrixWorld.makeTranslation(w.u.siteAt.value.x, w.u.siteAt.value.y, w.u.siteAt.value.z);
       yield w.shades;
     }
+  }
+  /** How high the top of what is built there is (m, as the land's heights; -1e9: nothing is), within some `r` m of a place: who is to be seen must not stand behind it. What has not been made yet: Infinity, on most of the ground that is kept for it. */
+  built(x: number, z: number, r: number) {
+    let top = -1e9; if (!this.on) return top;
+    for (const w of this.all) {
+      const q = w.site, dx = x - q.x, dz = z - q.z; if (q.floats || q.over || w.tall < 1.4 || Math.abs(dx) > w.reach + r || Math.abs(dz) > w.reach + r) continue;
+      const t = (w.tops ??= topsOf(w.near.geometry.getAttribute("position").array, w.near.geometry.index!.array)), n = Math.ceil(r / CELL), i = Math.round(dx / CELL), k = Math.round(dz / CELL);
+      for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) { const h = t.get((i + a) * 8192 + k + b); if (h !== undefined) top = Math.max(top, q.y + h); }
+    }
+    for (const q of this.plots) if (Math.abs(q.x - x) < 80 && Math.hypot(q.x - x, q.z - z) < 0.6 * q.r + r && !this.all.some((w) => w.plot?.s === q.s)) return Infinity;
+    return top;
   }
   private trip = 0;
   /** Where the origin is, as last told. */

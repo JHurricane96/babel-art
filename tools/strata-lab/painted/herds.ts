@@ -13,7 +13,7 @@ import { Gait, Lane, type Over } from "./lane";
 import type { Passer } from "./shots";
 import { snowy } from "./motes";
 import { SIZE } from "./wild/builds";
-import { Thrown } from "./wild/thrown";
+import { Thrown, earthy } from "./wild/thrown";
 import { PLAYED, type Show, Stage, drawn, part } from "./wild/stage";
 import { SCENES } from "./wild/scenes";
 import { Wayfarer } from "./wayfarer";
@@ -62,6 +62,8 @@ export interface Ground {
   crowns: (x: number, z: number, r: number) => number;
   /** The same of what stands low: rocks, bushes, reeds. */
   low: (x: number, z: number, r: number) => number;
+  /** How high the top of what is built there is (works.ts). */
+  built: (x: number, z: number, r: number) => number;
   /** How high one treads there, which on a bridge is not the ground; and how far to the side of the way people may go at a place along it (0: not at all). */
   tread: (x: number, z: number) => number;
   narrow: (s: number, side: number) => number;
@@ -244,7 +246,7 @@ export class Herds {
       height: (x, z) => this.g.height(x, z),
       // (a rice field or a flat is a hand deep, whatever the land has under it: peacocks and herons stood five metres down in there, 20261229, 23.75 km)
       deep: (x, z) => (this.g.kind(x, z) !== 255 ? 0 : this.g.film(x, z) ? 0.1 : this.g.deep(x, z)),
-      free: (x, z, r) => this.free(x, z) && !this.g.field(x, z) && !(r > 2.2 && this.g.crowns(x, z, r)) && !(this.g.low(x, z, 0.4) > this.g.height(x, z) + 0.7) && !this.g.homes().some((o) => Math.hypot(o.x - x, o.z - z) < 24 + r),
+      free: (x, z, r) => this.free(x, z) && !this.g.field(x, z) && !(this.g.built(x, z, r + 0.5) > this.g.height(x, z) + 0.5) && !(r > 2.2 && this.g.crowns(x, z, r)) && !(this.g.low(x, z, 0.4) > this.g.height(x, z) + 0.7) && !this.g.homes().some((o) => Math.hypot(o.x - x, o.z - z) < 24 + r),
       // (`Lane` knows it for some hundred metres before us, and to 16 m from it)
       road: (x, z) => { const s = this.lane.by(x, z, 16); if (s === undefined || !this.way) return 40; let d = 40; for (let q = s - 6; q <= s + 6; q += 1.5) { const [a, b] = this.way.at(q); d = Math.min(d, Math.hypot(a - x, b - z)); } return d; },
       ours: (x, z, r, t) => this.lane.ours(x, z, r, t),
@@ -254,12 +256,14 @@ export class Herds {
     room: (n) => this.spare().length >= n + 1,
     sees: (a, b, x, z) => this.seen(a, b, x, z),
     open: (a, b, x, z) => {
-      const n = Math.max(2, Math.round(Math.hypot(x - a, z - b) / 5)), y0 = this.g.height(a, b) + 3, y1 = this.g.height(x, z) + 0.9; let k = 0;
+      const n = Math.max(2, Math.round(Math.hypot(x - a, z - b) / 5)), y0 = this.g.height(a, b) + 3, y1 = this.g.height(x, z) + 0.9; let k = 0, wall = false;
       // (over a bush near us one looks; a boulder before them hides them)
-      for (let i = 1; i <= n; i++) { const u = a + ((x - a) * i) / n, v = b + ((z - b) * i) / n; if (!this.g.crowns(u, v, 1.6) && !(this.g.low(u, v, 0.6) > y0 + ((y1 - y0) * i) / n)) k++; }
-      return k / n;
+      for (let i = 1; i <= n; i++) { const u = a + ((x - a) * i) / n, v = b + ((z - b) * i) / n; const y = y0 + ((y1 - y0) * i) / n; if (this.g.built(u, v, 0.5) > y) wall = true; else if (!this.g.crowns(u, v, 1.6) && !(this.g.low(u, v, 0.6) > y)) k++; }
+      // (a tower or a house hides all of them, not a part)
+      return (k / n) * (wall ? 0.3 : 1);
     },
     lives: (kind, x, z) => groupsOf(this.g.film(x, z) ? this.g.here() : this.g.kind(x, z)).some((g) => g.some(([k]) => (PLAYED[k] ?? k) === kind)),
+    others: (x, z, r) => this.all.some((s) => !s.show && s.until === undefined && Math.abs(s.herd.home.x - x) < 60 && s.herd.animals.some((a) => Math.hypot(a.end.x - x, a.end.z - z) < r)),
     bring: (o, soft) => {
       for (const kind of new Set(o.play.animals.map((a) => a.kind))) {
         const cast = this.want(drawn(o.scene, kind)), band = this.free1(), herd = part(o, kind);
@@ -748,7 +752,7 @@ export class Herds {
             // (on ground that stands up from what lies behind it, so that they are seen against the view)
             up = this.g.height(x, z),
             // (and all of them in the picture: not under its lower edge, where the land falls away before us)
-            v = !this.free(x, z) || !this.free(x + 2, z + 1) || !this.firm(x, z, 3.2) || !this.dry(x, z, 3.2) || this.g.crowns(x, z, 5) > 0 || (here + 4.6 - up) / d > 0.3 || !this.seen(w.x, w.z, x, z, 0.8) ? 0 : 1 + 0.09 * Math.max(-6, Math.min(3, up - here)) + 0.05 * Math.min(8, up - this.g.height(w.x + Math.sin(a) * (d + 30), w.z + Math.cos(a) * (d + 30))) - this.all.filter((h) => Math.hypot(h.herd.home.x - x, h.herd.home.z - z) < 14).length;
+            v = !this.free(x, z) || !this.free(x + 2, z + 1) || !this.firm(x, z, 3.2) || !this.dry(x, z, 3.2) || this.g.crowns(x, z, 5) > 0 || (here + 4.6 - up) / d > 0.3 || !this.seen(w.x, w.z, x, z, 0.8) || this.stage.holds(x, z, 6) ? 0 : 1 + 0.09 * Math.max(-6, Math.min(3, up - here)) + 0.05 * Math.min(8, up - this.g.height(w.x + Math.sin(a) * (d + 30), w.z + Math.cos(a) * (d + 30))) - this.all.filter((h) => Math.hypot(h.herd.home.x - x, h.herd.home.z - z) < 14).length;
           if (v > most) (most = v), (best = [x, z, side]);
         }
         if (best)
@@ -968,7 +972,7 @@ export class Herds {
   }
   /** Tell the card (each frame that is drawn). */
   tell(now: number) {
-    this.thrown.tell(this.stage.on.flatMap((o) => o.play.marks?.(now) ?? []), this.g.origin, this.g.height, (x, z) => snowy(BIOMES[this.g.kind(x, z)]));
+    this.thrown.tell(this.stage.on.flatMap((o) => o.play.marks?.(now) ?? []), this.g.origin, this.g.height, /* (where the land is not laid yet it has no kind: 255) */ (x, z) => { const b = BIOMES[this.g.kind(x, z)]; return !!b && snowy(b); }, (x, z) => earthy((BIOMES[this.g.kind(x, z)] ?? BIOMES[0]).earth));
     for (const h of this.all) {
       const come = h.soft ? 1 - Math.min(1, (now - h.since) / 3) : 0,
         go = h.until === undefined ? 0 : Math.min(1, (now - h.until) / 1.5),

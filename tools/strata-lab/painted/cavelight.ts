@@ -33,7 +33,7 @@ export function caveLight(ground: (x: number, z: number) => number): CaveLight |
 export const CAVES = { cvHole: { value: new THREE.Vector4(0, 0, 0, 1) }, cvDown: { value: new THREE.Vector3(0, -1, 0) }, cvL: { value: Array.from({ length: MOST }, () => new THREE.Vector4()) }, cvC: { value: Array.from({ length: MOST }, () => new THREE.Vector4()) }, cvN: { value: 0 }, cvR: { value: Array.from({ length: ROOMS }, () => new THREE.Vector4()) }, cvEnds: { value: new THREE.Vector2(480, 480) }, cvSea: { value: new THREE.Vector4() } };
 /** Each frame: `here` is where the picture counts from (air.ts, `AIR.here`), `x`, `z` where we are in the world. */
 export function caveGlow(o: CaveLight | undefined, here: THREE.Vector2, x: number, z: number, time: number, cam: THREE.Camera) {
-  const far = o ? Math.hypot(x - o.x, z - o.z) : 1e9, on = 1 - smooth(1150, 1500, far);
+  const far = o ? Math.hypot(x - o.x, z - o.z) : 1e9, end = o ? Math.max(820, ...o.ends) : 0, on = 1 - smooth(end + 330, end + 680, far);
   CAVES.cvSea.value.w = on;
   if (!o || on <= 0) return;
   const X = (v: number) => v - here.x, Z = (v: number) => 131072 - v - here.y;
@@ -89,7 +89,7 @@ export const CAVEGLOW = `uniform vec4 cvHole, cvSea, cvL[${MOST}], cvC[${MOST}],
       // the hole itself, and the air round it
       float b2 = dot(-e, ray), g2 = max(0.0, dot(e, e) - b2 * b2), up = ray.y > 0.001 && eye.y < H.y ? length((e + ray * (-e.y / ray.y)).xz) / R : 9.0;
       if (sky) c = mix(mix(c, mix(vec3(0.5, 0.62, 0.74), vec3(0.16, 0.34, 0.72), smoothstep(0.0, 0.5, ray.y)), cvSea.w * 0.9 * (1.0 - smoothstep(400.0, 500.0, length(e.xz)))), vec3(2.6, 2.3, 1.7), cvSea.w * (1.0 - smoothstep(1.0, 1.5, up)));
-      cvAir += cvSea.w * vec3(1.0, 0.86, 0.6) * (0.3 * exp(-g2 / (2.2 * R * R)) + 0.1 * exp(-g2 / (14.0 * R * R))) * smoothstep(0.75, 1.0, len / max(b2, 1.0)) * step(0.0, b2) * step(e.y, 0.0); }
+      cvAir += cvSea.w * vec3(1.0, 0.86, 0.6) * (0.3 * exp(-g2 / (2.2 * R * R)) + 0.1 * exp(-g2 / (14.0 * R * R))) * smoothstep(0.75, 1.0, len / max(b2, 1.0)) * smoothstep(0.0, 0.7, b2 / max(length(e), 1.0)) * step(e.y, 0.0); /* (none toward where the hole is not: cut off there at once it drew a straight slanting edge across the whole picture for whoever stood under it, 3 January 2027) */ }
     if (!sky) {
       float lean = dot(w, cvDown); vec3 off = w - cvDown * lean; day += cvSea.w * vec3(1.0, 0.87, 0.6) * 1.35 * (1.0 - smoothstep(0.72 * R, 1.06 * R, length(off))) * (0.55 + 0.5 * max(0.0, dot(n, -cvDown))) * step(-2.0, lean);
       day += cvSea.w * vec3(1.0, 0.87, 0.62) * 1.5 * smoothstep(-5.0, 8.0, w.y) * (1.0 - smoothstep(1.2 * R, 2.6 * R, length(w.xz)));

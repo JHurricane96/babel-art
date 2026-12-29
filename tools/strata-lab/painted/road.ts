@@ -268,7 +268,7 @@ function bridges(R: Road) {
   const isles = "Floating islands", X = CAN?.crossing;
   // (on an island a bridge lies on the last step before the edge, which is just where it is told to be. The cliff is drawn from a point every 2 m and gives way so much before its edge: there it lies two steps back)
   const last = BRIDGES.length - 1,
-    all = [...BRIDGES.map(([a, b, sag], i) => ({ land: isles, a: a + (i ? 1 : -2), b: b - (i < last ? 1 : -2), sag, in: [i ? 1 : 2, i < last ? 1 : 2] })), ...PLANKS.map(([a, b]) => ({ land: isles, a: a - 2, b: b + 2, sag: 0.035 * (b - a + 4), in: [2, 2] })), ...(X ? [{ land: "Great canyon", a: X.at - X.gap - 3, b: X.at + X.gap + 3, sag: 0.042 * (2 * X.gap + 6), in: [2, 2] }] : [])];
+    all = [...BRIDGES.map(([a, b, sag], i) => ({ land: isles, a: a + (i ? 1 : -2), b: b - (i < last ? 1 : -2), sag, in: [i ? 1 : 2, i < last ? 1 : 2] })), ...PLANKS.map(([a, b]) => ({ land: isles, a: a - 2, b: b + 2, sag: 0.035 * (b - a + 4), in: [2, 2] })), ...(X ? (X.pillar ? [[X.at - X.gap - 3, X.at - X.pillar + 3], [X.at + X.pillar - 3, X.at + X.gap + 3]] : [[X.at - X.gap - 3, X.at + X.gap + 3]]).map(([a, b]) => ({ land: "Great canyon", a, b, sag: 0.042 * (b - a), in: [2, 2] })) : [])];
   for (const { land, a, b, sag, in: back } of all) {
     const at = (s: number): [number, number] | undefined => { const o = placed(land, s, 0); return o && [o.x, o.z]; },
       p = at(a),
