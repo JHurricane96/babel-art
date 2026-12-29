@@ -102,7 +102,7 @@ export function live(R: Range, H: Hours, weather: Weather[], seed: number, { bus
     spring = (c: number) => { let k = 0; while (R.toWater[c] >= 0 && R.toWater[c] !== c && k++ < 60) c = R.toWater[c]; return R.water[c] === 0 ? c : -1; },
     settle = (x0: number, z0: number, wide: number, near: boolean, hunters = false, who?: [string, number, number][]) => {
       const c0 = cellOf(R, x0, z0), g = c0 < 0 ? undefined : (who ?? pick(c0, hunters)), way = g && WAYS[kindOfName(g[0][0])];
-      if (!g || !way) return;
+      if (!g || !way) return false;
       // (of some places the best: in the open to those who walk by, its water within their sight, good grass)
       let best: [number, number, number] | undefined, most = 0;
       for (let k = 0; k < (near ? 26 : 8); k++) {
@@ -117,7 +117,7 @@ export function live(R: Range, H: Hours, weather: Weather[], seed: number, { bus
         }
         if (v > most && firm(way, q, x, z)) (most = v), (best = [x, z, q]);
       }
-      if (!best) return;
+      if (!best) return false;
       const [x, z, q] = best, ours = near ? H.hour(R.near[q]) : 99, made: Live = { id: all.length, of: g.map(([name, a0, b0]) => [name, a0 + Math.floor((b0 - a0 + 0.999) * r())] as [string, number]).filter((q) => q[1] > 0), kind: kindOfName(g[0][0]), way, n: 0, key: landKey(R.biome[q]), x, z, home: [x, z], need: [0.3 + 0.5 * r(), 0.2 + 0.5 * r(), 0, 0.2 + 0.4 * r(), 0], doing: "rest", until: 0, goes: [], pace: way.walk, ours, after: 0, fed: 0, duel: 0, face: 6.283 * r(), track: [] };
       if (near) {
         // (thirst comes round every so many hours: so that it is greatest as we come by; and hunger with those who hunt)
@@ -127,6 +127,7 @@ export function live(R: Range, H: Hours, weather: Weather[], seed: number, { bus
         if (way.treks && r() < 0.8 * way.treks) pass(made);
       }
       all.push(made);
+      return true;
     },
     /** A herd that goes far: over the road before us or beside it, or through the river, just as we are there. */
     pass = (g: Live) => {
@@ -146,7 +147,7 @@ export function live(R: Range, H: Hours, weather: Weather[], seed: number, { bus
       }
     };
   const end = R.near.reduce((a, b) => Math.max(a, b), 0);
-  for (let s = 60; s < end; s += (150 + 140 * r()) / busy) { const [x, z] = R.at(s); settle(x, z, 520, true); }
+  for (let s = 60; s < end; s += (150 + 140 * r()) / busy) { const [x, z] = R.at(s); /* (most of a flooded forest is too deep for whoever was picked: then somebody else) */ for (let k = 0; k < 4 && !settle(x, z, 520, true); k++); }
   // (and in every land that has hunters some of them every few kilometres, when those they hunt are there)
   // (and peacocks where a shower comes over their land as we go through it)
   for (const w of weather) if (w.is === "rain") for (let s = w.s[0] + 350; s < w.s[1] - 300; s += 420) { const c = cellOf(R, ...R.at(s)), g = c < 0 ? undefined : ALSO[landKey(R.biome[c])]?.find((q) => q[0][0][0] === "peacock"); if (g) settle(...R.at(s), 170, true, false, g[0]); }
