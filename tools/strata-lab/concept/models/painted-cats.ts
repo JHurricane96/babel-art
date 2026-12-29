@@ -40,6 +40,8 @@ interface Coat {
   nose?: V3;
   /** How low round its body the pale of its belly begins and is whole (-1 right under). */
   low?: [number, number];
+  /** From where to where round it the dark of its back comes in (0.45, 1), and how much of it there is (0.7). */
+  ridge?: [number, number, number];
   /** Its markings, laid on the skin as dabs of paint; `S` its height, `b` the body they are for. */
   marks?: (b: Build, S: number) => Build["dabs"];
   /** Rings round the tail: how far apart (shares of its height), and how dark. */
@@ -116,11 +118,11 @@ export function cat(s: Shape, c: Coat): Build {
     round: c.marks ? MARKED : ROUND,
     trunk,
     shag: c.shag ? () => u(c.shag!) : undefined,
-    mark: (_x, up, own) => mix(own, c.back, 0.7 * smooth(0.45, 1, up)),
-    nape: (t, up, own) => (c.ruff ? tone(mix(T.mane, T.maneDark, smooth(0.95, 0.35, t)), 0.92 + 0.1 * Math.sin(t * 19 + up * 7)) : mix(own, c.back, 0.6 * smooth(0.45, 1, up) * smooth(1.2, 0.8, t))),
+    mark: (_x, up, own) => mix(own, c.back, (c.ridge?.[2] ?? 0.7) * smooth(c.ridge?.[0] ?? 0.45, c.ridge?.[1] ?? 1, up)),
+    nape: (t, up, own) => (c.ruff ? tone(mix(T.mane, T.maneDark, smooth(0.95, 0.35, t)), 0.92 + 0.1 * Math.sin(t * 19 + up * 7)) : mix(own, c.back, (c.ridge?.[2] ?? 0.6) * smooth(c.ridge?.[0] ?? 0.45, c.ridge?.[1] ?? 1, up) * smooth(1.2, 0.8, t))),
     // pale cheeks and chin, the forehead as its back
     face: (f, up, own) => {
-      const o = mix(mix(own, c.under, 0.85 * smooth(-0.15, -0.6, up) * smooth(h(0.0), h(0.1), f)), c.back, 0.45 * smooth(0.3, 0.9, up) * smooth(h(0.2), h(0.08), f));
+      const o = mix(mix(own, c.under, 0.85 * smooth(-0.15, -0.6, up) * smooth(h(0.0), h(0.1), f)), c.back, (c.ridge ? 0.8 * c.ridge[2] : 0.45) * smooth(0.3, 0.9, up) * smooth(h(0.2), h(0.08), f));
       // the nose: dark, on the upper half of the muzzle's end
       return mix(o, nose, smooth(h(lerp(0.1, 0.24, mz)), h(lerp(0.1, 0.256, mz)), f) * smooth(0.45, 0.8, up));
     },
@@ -194,7 +196,7 @@ function longTail(k: Kit, at: [number, number], long: number, thick: number, c: 
   }
   k.rod(pts, pts.map((_, i) => r(i / n)), (i) => {
     const t = i / n,
-      own = mix(mix(c.coat, c.back, 0.35), c.tip, smooth(0.84, 0.93, t));
+      own = mix(mix(c.coat, c.back, c.ridge?.[2] ?? 0.35), c.tip, smooth(0.84, 0.93, t));
     return c.rings && t < 0.86 ? mix(own, c.tip, c.rings[1] * smooth(-0.1, 0.5, Math.sin((t * long * 2 * Math.PI) / (c.rings[0] * S)))) : own;
   }, long * 0.35, [5, 6, 8][k.detail]);
   if (tuft)
