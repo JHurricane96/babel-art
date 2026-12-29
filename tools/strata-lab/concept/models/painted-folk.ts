@@ -237,7 +237,7 @@ const strokes: Doing[] = ([
   [-0.05, 0.874, 0.15, 0.25, 1.2, 60, 0.03, 0.2, 0.02, 0.65],
   [-0.045, 0.865, 0.35, 0.2, 1.01, 11, -0.01, 0.3],
 ] as number[][]).map(([hx, hy, bend, fx, fy, steep, tz, turn, head = 0.35 + 0.62 * bend, face = 0.1]) => ({ ...STAND, hip: [hx, hy, 0], bend, head, turn, face, hands: [[0, 0, 0], [0, 0, 0]], tool: { from: [fx, fy, 0.1], to: [fx + HANDLE * Math.cos((steep * Math.PI) / 180), fy - HANDLE * Math.sin((steep * Math.PI) / 180), tz], grips: [0.06, 0.31] } }));
-const hoeing = (o: Pick<Folk, "seed" | "wears" | "tall">): Folk => ({
+export const hoeing = (o: Pick<Folk, "seed" | "wears" | "tall">): Folk => ({
   ...o,
   walk: [0.98, 1.05],
   run: [1.16, 0.88],
