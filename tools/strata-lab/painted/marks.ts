@@ -12,7 +12,7 @@ import { ropeWay } from "../concept/models/painted-canyon";
 import { type Placed, inCanyon, placed } from "./regions";
 
 /** One piece: how it is turned: its x goes on along the way, or out to the side (as `d` does), and so far round from there (radians); whether its foot is on the ground or at the water; and how much higher or lower. */
-export interface Piece { model: string; seed?: number; params?: Params; s: number; d: number; /** ("world": as the world lies, for what is told in it: canyon.ts) */ to?: "on" | "out" | "world"; round?: number; /** As high as the ground so many metres behind it. */ foot?: number; /** ("rim": as high as the way is there; "air": as high as the way of the cliffs and islands is there, bridge or not) */ at?: "ground" | "water" | "rim" | "air"; up?: number; size?: number; afloat?: boolean }
+export interface Piece { model: string; seed?: number; params?: Params; s: number; d: number; /** ("world": as the world lies, for what is told in it: canyon.ts) */ to?: "on" | "out" | "world"; round?: number; /** As high as the ground so many metres behind it. */ foot?: number; /** ("rim": as high as the way is there; "air": as high as the way of the cliffs and islands is there, bridge or not) */ at?: "ground" | "water" | "rim" | "air"; up?: number; size?: number; afloat?: boolean; /** How far it reaches, where that is not what `REACH` says of its kind: the camera keeps clear of just that. */ reach?: number }
 /** A house that hangs out over an island's edge, so many metres along its rim from where the way comes onto it (its foot as high as the turf two metres in). */
 const rimHouse = (k: number, side: 1 | -1, metres: number, seed: number): Piece => { const { ds, dd, turn } = onRim(k, side, metres); return { model: "edgehouse", seed, params: { lit: 0.6 }, s: ISLES[k].s + ds, d: ISLES[k].d + dd, to: "out", round: turn + (side < 0 ? Math.PI : 0), size: 1.3, foot: 2.6 }; };
 /** A pine that grows out over an island's edge. */
@@ -178,7 +178,7 @@ export function marksOf(name: string): Stood[] | undefined {
       y = p.at === "water" ? level! : p.at === "rim" ? rim : p.at === "air" ? ((q: Placed) => ground(q.x, q.z))(placed(land, 800, 0)!) - aloftWay(800) + aloftWay(p.s) : h;
     // (nor does a stone hang inside a wall or an island, or just over one)
     if (p.at === "air" && h > y - 2.5 * Number(p.params?.size ?? 0) - 6) return [];
-    return [{ model: p.model, seed: p.seed ?? 0, params: p.params ?? {}, x: o.x, y: y + (p.up ?? 0), z: o.z, fx: k * (ax * c - az * s), fz: k * (ax * s + az * c), size: p.size ?? 1, afloat: p.afloat, r: REACH[p.model] ?? 4 }];
+    return [{ model: p.model, seed: p.seed ?? 0, params: p.params ?? {}, x: o.x, y: y + (p.up ?? 0), z: o.z, fx: k * (ax * c - az * s), fz: k * (ax * s + az * c), size: p.size ?? 1, afloat: p.afloat, r: p.reach ?? REACH[p.model] ?? 4 }];
   });
 }
 /** How far they reach (m): nothing else is built there, and nothing grows. */
