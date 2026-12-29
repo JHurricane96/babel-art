@@ -1034,7 +1034,7 @@ const wayEnd = () => wayAt[wayAt.length - 1] - past,
     return d0 + (d1 - d0) * (a1 > a0 ? Math.min(1, Math.max(0, (along - a0) / (a1 - a0))) : 0);
   };
 /** Have the road found as far as `to` metres of the day (to begin with some way beyond its last place, and further when somebody walks on), and what is built along it planned; or take what came with the day. */
-function survey(to?: number, came?: { road?: Road; plots?: Plot[] }) {
+function survey(to?: number, came?: { road?: Road; plots?: Plot[]; scenes?: Parameters<typeof herds.stage.plan>[0] }) {
   const all = places.map(({ x, z, at }) => ({ x, z, at }));
   roads = (came?.road ? Promise.resolve(came) : ask({ type: "road", coarse: coarse.pts, coarseAt: coarse.at, total: to && whole(to, dayEnd()), places: all })).then((d) => {
     // (with the party the last gap between the islands is leapt over)
@@ -1043,6 +1043,7 @@ function survey(to?: number, came?: { road?: Road; plots?: Plot[] }) {
     for (const p of came?.plots ?? []) if (p.kind === "deck" && before.has(p.as!)) p.as = before.get(p.as!);
     return (road1 = R);
   });
+  roads.then(() => came?.scenes && !Q.has("scenes") && herds.stage.plan(came.scenes));
   plotted = roads.then((road) => (came?.road && came.plots ? { plots: came.plots } : ask({ type: "plots", road, places: all, seed: SEED }))).then((d) => (works.plots = d.plots as Plot[]));
   works.stretch = (m) => stretch(road1!, m);
   works.lanes = (m) => clearOf(road1!, m);

@@ -95,8 +95,12 @@ export interface Scene {
   /** How much level, open room it takes round its middle (m), and which way it is best seen from (radians from its `face`; undefined: any). */
   room: number;
   from?: number;
+  /** What of the scout's it plays (ways.ts, `DOES`), if that has another name than its own. */
+  as?: string;
   /** Its animals go by the clips of beasts.ts; else they hang on the skeleton (rig.ts), and the card has them as `wolf+`. */
   clips?: true;
+  /** Its middle lies no nearer to the road than that (m). */
+  near?: number;
   /** From `begin` to its end (s): the shortest and longest; and when its best moment comes. */
   long: [number, number];
   best: number;

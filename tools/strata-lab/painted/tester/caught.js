@@ -2,9 +2,9 @@
 // the rest of it.
 // at: [[km, pace, seconds], ...]: from there, so long. `scene`: a name, put by hand 170 m on from each place, if the day has none there (the stage does it by itself without `&scenes=`).
 // Told of each: at which second of the page's clock and where it began, how far off it was at its best, how far to the side of the picture's middle (1: at its edge), how high the largest of those who take part stands in it (% of its height), how many of them are in it (within its edges, and no land before them), and for which part of its length
-// the middle of it was in the picture. BAD: not in the picture at its best, or smaller than `least` (4%). NOT: it lay there and never began (at 30x none does). POP: one of them came or went in view, nearer than 250 m.
+// the middle of it was in the picture. BAD: not in the picture at its best, or smaller than `least` (4%), or hidden: less than `much` (0.15%) of the picture is they. NOT: it lay there and never began (at 30x none does). POP: one of them came or went in view, nearer than 250 m.
 // shots: pictures at its best moment and `more` seconds after it began.
-const o = { at: [], least: 4, wait: 110, shots: 1, more: [], w: 640, h: 360, name: "caught", ...O }, out = [], pics = [], c = document.getElementById("view"), st = P.herds.stage, cam = P.parts.cam;
+const o = { at: [], least: 4, much: 0.15, wait: 110, shots: 1, more: [], w: 640, h: 360, name: "caught", ...O }, out = [], pics = [], c = document.getElementById("view"), st = P.herds.stage, cam = P.parts.cam;
 const ch = new MessageChannel(), calls = []; ch.port1.onmessage = () => calls.shift()?.(); const rest = async (n = 0) => { const t = performance.now(); do await new Promise((f) => { calls.push(f); ch.port2.postMessage(0); }); while (performance.now() - t < n); };
 const g = P.parts.grids, v3 = cam.position.clone();
 // where in the picture a place is, and whether the land lets one see it
@@ -25,7 +25,7 @@ for (const [km, pace = 1, secs = 90] of o.at) {
       if (s.begun === undefined) continue;
       if (q.day === undefined) q.day = P.where().day; const h = s.play.home, mid = seen(h.x, g.height(h.x, h.z) + 1.2, h.z), done = s.play.done(t); if (done < 1) (q.n++, (q.in += mid.in ? 1 : 0));
       const best = s.begun + s.scene.best, each = () => s.play.animals.map((a) => { const m = a.at(t), e = seen(m.x, (m.y ?? g.height(m.x, m.z)) + 0.8 * a.size, m.z); return { ...e, tall: tall(a, e.d) }; });
-      if (!q.at && t >= best) { const l = each(), i = l.filter((e) => e.in); q.at = { mid, many: i.length, of: l.length, tall: Math.max(0, ...i.map((e) => e.tall)), km: P.where().day }; if (o.shots) await shoot(`${s.id} ${pace}x, its best, ${mid.d.toFixed(0)} m off`); }
+      if (!q.at && t >= best) { const l = each(), i = l.filter((e) => e.in); q.at = { mid, many: i.length, of: l.length, tall: Math.max(0, ...i.map((e) => e.tall)), km: P.where().day, much: await much(s) }; if (o.shots) await shoot(`${s.id} ${pace}x, its best, ${mid.d.toFixed(0)} m off`); }
       for (const m of o.more) if (t - s.begun >= m && !(q.more ??= new Set()).has(m)) { q.more.add(m); await shoot(`${s.id} ${pace}x, ${m} s after it began, ${mid.d.toFixed(0)} m off`); }
     }
     for (const s of was) if (!now.has(s)) { const h = s.play.home, e = seen(h.x, g.height(h.x, h.z) + 1, h.z); if (e.in && e.d < 250) pops.push(`${s.id} went ${e.d.toFixed(0)} m off in view`); }
@@ -33,7 +33,12 @@ for (const [km, pace = 1, secs = 90] of o.at) {
   }
   P.walk(false);
   out.push(`${km} km, ${pace}x, ${secs} s, to ${(P.where().day / 1000).toFixed(3)} km: ${all.size} on${pops.map((p) => "\n    POP " + p).join("")}`);
-  for (const [id, q] of all) out.push(q.n ? (q.at ? `    ${q.at.mid.in && q.at.tall >= o.least ? "ok " : "BAD"} ${id} begun at ${(q.day / 1000).toFixed(3)} km; at its best (${(q.at.km / 1000).toFixed(3)} km) ${q.at.mid.d.toFixed(0)} m off, ${q.at.mid.in ? "in the picture" : "NOT in the picture"} at ${q.at.mid.u.toFixed(2)}, ${q.at.many} of ${q.at.of} in it, the largest ${q.at.tall.toFixed(1)}% high; its middle in the picture for ${((100 * q.in) / q.n).toFixed(0)}% of it` : `    ... ${id} begun, and not yet at its best`) : `    NOT ${id} ${q.s.missed ? "(too late for it)" : `(${(Math.hypot(q.s.p.x - P.where().x, q.s.p.z - P.where().z)).toFixed(0)} m off at the end)`}`);
+  for (const [id, q] of all) out.push(q.n ? (q.at ? `    ${q.at.mid.in && q.at.tall >= o.least && q.at.much >= o.much ? "ok " : "BAD"} ${id} begun at ${(q.day / 1000).toFixed(3)} km; at its best (${(q.at.km / 1000).toFixed(3)} km) ${q.at.mid.d.toFixed(0)} m off, ${q.at.mid.in ? "in the picture" : "NOT in the picture"} at ${q.at.mid.u.toFixed(2)}, ${q.at.many} of ${q.at.of} in it, the largest ${q.at.tall.toFixed(1)}% high, ${q.at.much.toFixed(2)}% of the picture is them; its middle in the picture for ${((100 * q.in) / q.n).toFixed(0)}% of it` : `    ... ${id} begun, and not yet at its best`) : `    NOT ${id} ${q.s.missed ? "(too late for it)" : `(${(Math.hypot(q.s.p.x - P.where().x, q.s.p.z - P.where().z)).toFixed(0)} m off at the end)`}`);
+}
+// how much of the picture (% of it) is different without them: what stands before them, or is as dark as they are, hides them, however large they are
+async function much(s) {
+  const pic = () => { for (let k = 0; k < 3; k++) P.draw(0); const q = document.createElement("canvas"); q.width = 960; q.height = 540; const g = q.getContext("2d", { willReadFrequently: true }); g.drawImage(c, 0, 0, 960, 540); return g.getImageData(0, 0, 960, 540).data; }, l = P.herds.all.filter((h) => h.show === s), was = l.map((h) => h.herd.animals), a = pic();
+  l.forEach((h) => (h.herd.animals = [])); const b = pic(); l.forEach((h, i) => (h.herd.animals = was[i])); let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60) n++; await rest(); return (100 * n) / (a.length / 4);
 }
 async function shoot(text) { for (let k = 0; k < 3; k++) P.draw(0); const q = document.createElement("canvas"); q.width = o.w; q.height = o.h; q.getContext("2d").drawImage(c, 0, 0, o.w, o.h); pics.push([text, q]); await rest(); }
 ch.port1.close();
