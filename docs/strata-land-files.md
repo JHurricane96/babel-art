@@ -18,6 +18,8 @@ view (2 km each way in full, 16 km each way coarser, the whole world coarsest) b
 | On the public page, for each day | 0.4 MB | 25 to 30 MB | **about 20 MB** |
 | After a jump to another place | made there, as now | sooner, too | made there, as now |
 
+(Three runs each way on each day. One of A's on the 27th was disturbed, everything in it slower, and is left out; with it A gains 1.2 s there.)
+
 The way to the phone's figure: the time saved in the trial was the work saved, shared among the workers (A: 2.0 s
 expected, 2.1 measured; B: 5.1 and 4.8). The phone spent 126 s of work on the land, shared by seven. It has not been measured there.
 
