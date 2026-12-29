@@ -80,9 +80,12 @@ export function ravine(s: number, d: number, x: number, z: number): { near: numb
 export const riverOff = (s: number, d: number) => Math.abs(-d * CAVE.river + 11 + 27 * smooth(CAVE.mouth - 20, CAVE.mouth - 260, s) + 15 * Math.sin(s / 88) * smooth(CAVE.mouth - 60, CAVE.mouth - 300, s));
 /** How high the way lies: level up to the ridge and through it, then down into the next country. */
 export const caveWay = (s: number) => -22 * smooth(CAVE.out + 60, CAVE_LONG, s);
+/** So far behind the vault's wall the land is cut out (m). */
+export const caveCut = (s: number) => 7 * smooth(14, 44, s - CAVE.mouth) * smooth(14, 44, CAVE.out - s);
 export const caves: NewShape = ({ x, z, base, s, d }) => {
   const off = Math.abs(d), inside = caveIn(s, d), W = caveWay(s), before = smooth(CAVE.mouth + 10, CAVE.mouth - 40, s);
-  if (inside > 0 && s > CAVE.mouth - 30 && s < CAVE.out + 30) return { h: base + floorAt(s, d, x, z, inside), level: base + CAVE.lake };
+  // (the land is cut out some way behind the vault's own wall: cut at the wall itself, its cliff stood before the vault wherever a hall ends, one flat board to each square of the ground; 29 December 2026. Not at the two mouths, where one sees it from outside)
+  if (inside > -caveCut(s) && s > CAVE.mouth - 30 && s < CAVE.out + 30) return { h: base + floorAt(s, d, x, z, inside), level: base + CAVE.lake };
   // the land before it and behind it: meadows that swell, higher away from the road
   const swell = 34 * (fbm(x / 330, z / 330, 732, 3) - 0.4) * smooth(50, 300, off) + 1.2 * (vnoise(x / 14, z / 14, 733) - 0.5) * smooth(4, 20, off);
   // (its walls: a slope of what has fallen, a wall, a ledge with trees on it, and a wall again)
