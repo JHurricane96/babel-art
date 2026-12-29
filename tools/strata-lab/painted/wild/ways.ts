@@ -37,7 +37,7 @@ export interface Way {
   wet?: "edge";
 }
 /** Whose bodies have still to be made: they are left out of the day till then. **When a body is there, its name goes from this list, and that is all.** */
-export const AWAITS = new Set(("crane eagle peacock monkey crocodile lion cheetah leopard jaguar tiger snow-leopard puma lynx caracal jackal coyote hyena vulture owl ostrich pelican rhino hippo moose yak tapir warthog panda otter beaver turtle salmon meerkat marmot prairie-dog").split(" "));
+export const AWAITS = new Set("crane salmon turtle otter beaver".split(" "));
 const w = (walk: number, run: number, long: number, sees: number, hungry: number, thirsty: number, hot: number, about: Way["about"], big: number, swims: number, climbs: number, more: Partial<Way> = {}): Way => ({ walk, run, long, sees, hungry, thirsty, hot, about, big, swims, climbs, ...more });
 export const WAYS: Record<string, Way> = {
   caribou: w(1.5, 18, 70, 380, 3, 9, 14, "day", 3, 200, 0.6, { rivals: 0.5, treks: 0.8, rain: true }),

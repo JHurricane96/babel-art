@@ -19,7 +19,7 @@ export class Thrown {
   tell(all: Mark[], origin: { x: number; z: number }, height: (x: number, z: number) => number, /** Whether snow lies there (else what is thrown up is dust, and less of it). */ white: (x: number, z: number) => boolean) {
     let n = 0;
     for (const m of all) {
-      const is = m.is === "snow" && !white(m.x, m.z) ? 1 : IS[m.is]; if (is === undefined || m.much < 0.01) continue; const y = height(m.x, m.z);
+      const is = m.is === "snow" && !white(m.x, m.z) ? 1 : IS[m.is]; if (is === undefined || m.much < 0.01) continue; const y = height(m.x, m.z) + (m.up ?? 0);
       // (by where it is, not by which of them it is: they come and go, and one that stays must keep its shape)
       const h = (k: number) => { const v = Math.sin(m.x * 12.9898 + m.z * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
       for (let i = 0; i < EACH && n < MOST; i++, n++) { const a = 6.283 * h(i), r = m.r * (0.6 + 0.5 * h(i + 7)), d = 0.55 * m.r * h(i + 3); this.at.set([m.x + d * Math.cos(a) - origin.x, y + r * (0.45 + 0.5 * h(i + 5)), origin.z - m.z - d * Math.sin(a), r], n * 4); this.how.set([is, (is === 1 ? 0.3 : 0.5) * Math.min(1, m.much), 0, 0.7 * (h(i + 9) - 0.5)], n * 4); }
