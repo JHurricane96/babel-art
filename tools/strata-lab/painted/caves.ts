@@ -39,7 +39,8 @@ export function caveIn(s: number, d: number, C = CAVE): number {
   if (s < C.mouth - 160 || s > C.out + 160) return -1e3;
   const rag = 6 * (vnoise(s / 17, d / 17 + 40, 720 + C.n) - 0.5) + 2.6 * (vnoise(s / 5.5, d / 5.5 + 90, 721 + C.n) - 0.5), mouth = 9 * smooth(60, 0, s - C.mouth) + 9 * smooth(60, 0, C.out - s),
     passage = C.half + mouth - Math.abs(d - caveLine(s, C)) + 0.6 * rag, at = hallAt(s, C), hall = at ? at.W - Math.abs(d - at.h.d) + (2.2 * rag + 26 * (vnoise(s / 70, Math.sign(d - at.h.d) * 3.5 + 20, 722 + C.n) - 0.5)) * Math.min(1, at.h.w / 130) : -1e3;
-  return Math.max(passage, hall);
+  // (and the edge where a passage's wall goes over into the hall's is rounded: sharp, one flat mesh stood in it as a pale wedge, 29 December 2026)
+  const near = Math.max(0, 7 - Math.abs(passage - hall)); return Math.max(passage, hall) + (near * near) / 28;
 }
 /** The ridge's own surface over the way (m): steep where the road goes in, with a broad shelf over the mouth; no roof is thinner than its rock. */
 export function ridgeAt(s: number, d: number, x: number, z: number): number {
@@ -67,8 +68,8 @@ function floorAt(s: number, d: number, x: number, z: number, inside: number): nu
   // in the passage: level, the river beside the road on the way in, dry on the way out
   const dry = 0.1 + bumps * smooth(2, 7, off), wet = s < C.great.mid ? smooth(4.4, 2.6, Math.abs((d - l) * C.river - 11)) : 0;
   if (H && H !== C.great) h = lerp(h, C.lake - 1.6, wet);
-  // (what has fallen from the vault lies along its foot, as high as the vault is not painted as rock (cavelight.ts: under some 4 m, where people and toadstools are); not in the river nor by the road)
-  const fallen = 4.4 * smooth(9.5, 1.5, inside) * (0.75 + 0.5 * vnoise(x / 9, z / 9, 754)) * smooth(7, 11.5, off) * (1 - wet);
+  // (what has fallen from the vault lies along its foot, as high as the vault is not painted as rock (cavelight.ts: under some 4 m, where people and toadstools are), nor by the road)
+  const fallen = 4.4 * smooth(9.5, 1.5, inside) * (0.75 + 0.5 * vnoise(x / 9, z / 9, 754)) * (wet > 0 && off > 11 ? smooth(11.5, 14.5, off) : smooth(7, 11.5, off) * (1 - wet)); // (on the river's far bank down to the water)
   // (the road itself goes evenly, up on to the island and down again: it took its edge in a step)
   const o = Math.hypot(s - C.mid, l - C.hd), road = 0.2 + 2.6 * smooth(C.isle + 13, C.isle - 11, o); return lerp(lerp(lerp(dry, C.lake - 1.6, wet), h, hall) + fallen, road + 0.4 * bumps, smooth(6.4, 3.4, off));
 }
