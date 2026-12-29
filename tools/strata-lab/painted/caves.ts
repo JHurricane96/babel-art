@@ -137,3 +137,6 @@ const faults = (C: Cave): string[] => {
 };
 export const CAVELAND: LandOf<Cave> = { name: "Glowing caves", lay, faults };
 export function setCave(seed: number, go?: number): number { if (CAVE?.seed !== seed || (go !== undefined && CAVE.go !== go)) CAVE = go === undefined ? chosen(CAVELAND, seed).score : lay(seed, go); return CAVE.go; }
+
+// (never without one, so that whoever asks on a day without this land gets an answer and not an error)
+setCave(20261228);

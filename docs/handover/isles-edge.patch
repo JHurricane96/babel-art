@@ -1,0 +1,39 @@
+diff --git a/tools/strata-lab/painted/newlands.ts b/tools/strata-lab/painted/newlands.ts
+index 03d3c8e..71c4ade 100644
+--- a/tools/strata-lab/painted/newlands.ts
++++ b/tools/strata-lab/painted/newlands.ts
+@@ -312,8 +312,32 @@ export const aloft: NewShape = ({ x, z, base, s, d }) => {
+   if (out <= 0 && (s < ALOFT.wall[1] || s > ALOFT.back[0])) h = lerp(h, W + 0.14 * (vnoise(x / 5, z / 5, 633) - 0.5), smooth(8.5, 5.5, off));
+   return { h: base + h, level: base + ALOFT.water };
+ };
+-/** How far an island one only sees reaches toward an angle (0: on along the way): no circle. */
+-const isleEdge = (k: number, a: number) => { const o = ISLES[k]; return o.r * (1 + 0.62 * (vnoise(Math.cos(a) * 1.3 + 9 * k + 5, Math.sin(a) * 1.3 + 4, 641) - 0.42) + 0.16 * (vnoise(Math.cos(a) * 4 + 5 * k + 9, Math.sin(a) * 4 + 9, 642) - 0.5)); };
++/** How far an island one only sees reaches toward an angle (0: on along the way). Each is a piece broken out of a wall, and no two alike: four to six sides of its own, some twice as long as wide, one or two bays, here and there a
++ * cape. As large as `r` says, whatever its shape; but a lake keeps its round shore on the side where it runs out. (Till 2026-12-25 all twenty were nearly one oval; the owner: "different shapes and sizes so they're a bit less
++ * cookie-cutter".) */
++const SHARDS: ((a: number) => number)[] = [];
++const isleEdge = (k: number, a: number) => (SHARDS[k] ??= shard(k))(a);
++function shard(k: number) {
++  const { r, kind } = ISLES[k], T = 2 * Math.PI, h = (i: number) => hash2(k, i, k === 7 ? 690 : 681), n = 4 + Math.floor(2.99 * h(0)), long = Math.sqrt(1 + 1.25 * h(1)), lies = T * h(2),
++    sides = Array.from({ length: n }, (_, i) => { const at = (T * (i + 0.7 * (h(10 + i) - 0.5))) / n, d = 0.74 + 0.5 * h(20 + i); return [Math.cos(at) / d, Math.sin(at) / d]; }),
++    bays = Array.from({ length: r > 60 ? 2 : h(3) < 0.75 ? 1 : 0 }, (_, i) => [T * (h(4) + (i ? 0.3 + 0.4 * h(30) : 0)), (i ? 0.2 : 0.3) + 0.16 * h(31 + i), 0.24 + 0.2 * h(33 + i)]),
++    cape = [T * h(5), h(6) < 0.6 ? 0.22 + 0.2 * h(7) : 0, 0.16 + 0.12 * h(8)],
++    off = (a: number, b: number) => Math.abs(((((a - b) / T) % 1) + 1.5) % 1 - 0.5) * T,
++    noise = (a: number, f: number, salt: number) => vnoise(Math.cos(a) * f + 9 * k + 5, Math.sin(a) * f + 4 + f, salt) - 0.5,
++    round = (a: number) => 1 + 0.62 * (noise(a, 1.3, 641) + 0.08) + 0.16 * noise(a, 4, 642),
++    piece = (a: number) => {
++      const u = Math.cos(a - lies) / long, v = Math.sin(a - lies) * long;
++      let g = 0;
++      for (const [x, z] of sides) g += Math.max(0, u * x + v * z) ** 9;
++      let e = 1 / g ** (1 / 9);
++      for (const [b, deep, wide] of bays) e *= 1 - deep * Math.exp(-((off(a, b) / wide) ** 2));
++      e *= 1 + cape[1] * Math.exp(-((off(a, cape[0]) / cape[2]) ** 2)) + 0.24 * noise(a, 1.3, 641) + 0.2 * noise(a, 4, 642) + (r > 45 ? 0.1 * noise(a, 11, 643) : 0);
++      // (no tail longer than it can be thick)
++      return e > 1.2 ? 1.2 + 0.36 * Math.tanh((e - 1.2) / 0.36) : e;
++    },
++    size = Math.sqrt(Array.from({ length: 360 }, (_, i) => piece((i / 360) * T) ** 2).reduce((p, q) => p + q, 0) / 360) / 0.96;
++  return (a: number) => { const lake = kind === "lake" ? smooth(1.45, 0.95, off(a, T / 4)) : 0, e = piece(a) / size; return r * (e + (Math.max(e, round(a)) - e) * lake); };
++}
+ /** Those on the way: how far they reach to its right and to its left (m). One walks along the edge: up there, in the middle of a meadow, it did not look like an island (the Vista lead, 2026-12-25). So one side is a
+  * cliff's edge some steps from the path, with bites out of it that nearly come to one's feet, and the other as wide as what stands there needs it. */
+ const REACHES: [right: number, left: number][] = [[14, 18], [12, 34], [340, 15], [50, 18], [16, 46], [13, 215]];

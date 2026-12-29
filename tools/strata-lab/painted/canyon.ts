@@ -4,6 +4,7 @@ import { hangings, type Wall } from "../concept/models/painted-hanging";
 import type { MeshData, Model, Params } from "../concept/models/types";
 import { type V3, Mesh, cross, hex, lerp, mix, norm, smooth, sub, tone, tube } from "../concept/models/mesh";
 import { PAINTED } from "../concept/models/painted-kinds";
+import { LANDS } from "../concept/models/painted-lands";
 import { vnoise } from "../vista/common";
 import { ground } from "../vista/land";
 import { CAN, TOWNFROM, canyonWay, overhangAt, overhangRoof, springWater, townBack, townRoof, townStep } from "./lands/canyon";
@@ -168,4 +169,4 @@ export const canyonlights: Model = () => {
   return m.done();
 };
 /** A tree that stands in one place of a country and nowhere else (`kind`). */
-export const onetree: Model = (seed, P: Params) => PAINTED[String(P.kind)](seed, { h: P.h, detail: P.detail });
+export const onetree: Model = (seed, P: Params) => (PAINTED[String(P.kind)] ?? LANDS[String(P.kind)])(seed, { h: P.h, detail: P.detail });

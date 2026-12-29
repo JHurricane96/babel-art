@@ -9,8 +9,10 @@ import { KIND, fbm, hash2, hypot2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
 import { Top } from "../vista/aloft";
 import { CAVE, CAVE_LONG, caveIn, caves, setCave } from "./caves";
-import { aloft, ALOFT, COAST, coast, coastEdge, fjordAt, setCoast, flood, floodIn, floodYoung, floodStands, floodWood, isleLand, isleOutline, ISLES, isleTop, LONG, moor, type NewShape, openSide, pass, PASS, PASS_LONG, passRock, setPass, shoreAt, aloftWay } from "./newlands";
+import { aloft, ALOFT, COAST, coast, coastEdge, fjordAt, setCoast, isleLand, isleOutline, ISLES, isleTop, LONG, type NewShape, openSide, pass, PASS, PASS_LONG, passRock, setPass, shoreAt, aloftWay } from "./newlands";
 import { canyon, handAt, layCanyon, setCanyon, springGreen } from "./lands/canyon";
+import { flood, floodIn, floodOver, floodStands, floodWood, floodYoung, setFlood } from "./lands/flood";
+import { moor, setMoor } from "./lands/moor";
 import { G, type LandData, RIVER, type Shaper, WANDER, baseAt, baseRound, ground, landFromWorld, setLand, shaped, tops, wander } from "../vista/land";
 import { STEP, bankOf, edgeOf } from "./wade";
 
@@ -66,6 +68,8 @@ const IDS = REGIONS.map((r) => r.biomes.map(id)),
   AT = Object.fromEntries(REGIONS.map((r, i) => [r.name, i])),
   /** Which region a biome belongs to, or -1. */
   OF = BIOMES.map((_, b) => IDS.findIndex((l) => l.includes(b)));
+/** The lands that are laid out anew each day (lands/): each sets its layout for a day, and says which of its tries that was. */
+export const LAID: Record<string, (seed: number, go?: number) => number> = { "Great canyon": setCanyon, "Glowing caves": setCave, "Misty moor": setMoor, "Flooded forest": setFlood, "Sea cliffs": setCoast, "High pass": setPass };
 export const regionOf = (biome: number) => OF[biome] ?? -1;
 
 // ---- Which lies where ----------------------------------------------------------------------------------------------------------------------------------------------------
@@ -1013,10 +1017,6 @@ class Along {
 }
 /** Those of them that are not told for 5000 m. */
 const TOLD: Record<string, number | undefined> = { "High pass": PASS_LONG, "Glowing caves": CAVE_LONG };
-/** The lands that are laid out anew each day (lands/score.ts): each sets its layout for a day, and says which of its tries it is. */
-export const LAID: Record<string, (seed: number, go?: number) => number> = { "Great canyon": setCanyon, "Glowing caves": setCave, "Sea cliffs": setCoast, "High pass": setPass };
-// (each has a layout from the beginning, whichever day it is: on a day without caves the road asked where they begin, and no world was made, 29 December 2026)
-for (const set of Object.values(LAID)) set(20261229);
 /** The countries laid along the way: their shapes, asked by where along it one is and how far beside it. */
 export const BYWAY: Record<string, NewShape> = { "Sea cliffs": coast, "Great canyon": canyon, "Misty moor": moor, "Flooded forest": flood, "Floating islands": aloft, "High pass": pass, "Glowing caves": caves };
 /** How high the sea stands by the cliffs, once it has been asked for (what is sand there goes by it). */
@@ -1114,7 +1114,7 @@ export function floodedAt(x: number, z: number) {
   if (!o) return -1;
   o.way.ask(x, z);
   const s = o.way.in(o.way.s);
-  return s < -400 || s > LONG + 400 || Math.abs(o.way.d) > 2600 ? -1 : floodStands({ x, z, s, d: o.way.d * o.side }) * smooth(s > 880 && s < 1620 ? 8.5 : 10.5, s > 880 && s < 1620 ? 11 : 15, Math.abs(o.way.d));
+  return s < -400 || s > LONG + 400 || Math.abs(o.way.d) > 2600 ? -1 : floodStands({ x, z, s, d: o.way.d * o.side }) * smooth(10.5 - 2 * floodOver(s), 15 - 4 * floodOver(s), Math.abs(o.way.d));
 }
 /** Whether half-grown trees may stand there. */
 export function floodHalf(x: number, z: number) { const o = ways.get(FLOODED); if (!o) return true; o.way.ask(x, z); return floodYoung(o.way.in(o.way.s)); }

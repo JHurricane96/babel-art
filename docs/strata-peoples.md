@@ -49,8 +49,8 @@ heap that a simulation makes [9]. Ian Cheng set a figure with a story to play ag
 1. **Peoples by rule.** Three or four peoples to a world, each with its own roofs, walls, colours and clothes. Walls are made of what the
    ground gives (stone, timber, clay, reed); roofs, colours and signs are the people's own. Fields around the villages, roads between them. *One sees it at once, and nothing of it is lost later.*
 2. **The history, on a map only.** 800 years as a short film for each day, to judge whether it is worth walking through.
-3. **The guide.** Makes several histories for a day, takes the best, and leads the road past what is best in it: a town, a border, a ruin
-   and what became of it.
+3. **The guide.** Leads the road past what is best in the day's history: a town, a border, a ruin and what became of it. One history, not several to choose from
+   (the owner, 2026-12-29, on the animals: no "cheap shortcut that could get expensive"): the peoples are set down with the road in mind.
 4. **On the walk:** ruins of different ages, old roads, bridges, mines, terraces gone wild; the hill city, and the towns that wait for this.
 5. **Lives near the road:** people who go to work and home by the hour, travellers with somewhere to go.
 6. **Later, if wanted:** a world that stays for a week and ages (5).

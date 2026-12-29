@@ -1,0 +1,7 @@
+{
+  "try": 2,
+  "lead": 0.8,
+  "films": [
+    { "name": "night-lake-herd", "scene": "night-lake", "view": "herd", "frames": 540 }
+  ]
+}

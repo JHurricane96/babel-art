@@ -1,6 +1,7 @@
 // What people have built beside the way, and what floats over it: the artist's houses, boats and rocks (../concept/models), chosen by the country and stood on the land by rule,
 // each site one mesh. Made by the worker; works.ts draws it. World metres: x east, z north.
 import { marksOf } from "./marks";
+import { wonderAt } from "./wonders";
 import { towerFire } from "../concept/models/painted-headland";
 import { lightFire } from "../concept/models/painted-lighttower";
 import type { Tied } from "./kites";
@@ -271,7 +272,8 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
   // (a floating rock is a wonder: two or three a day. It finds room anywhere, the others do not, so it is drawn far more often than its share of the tries)
   // ("hamlet:ger": one of that kind, wherever it is, to look at it)
   let of: string | undefined;
-  if (kind) [kind, of] = kind.split(":");
+  // (at its first colon only: what comes after may have more of them, as the great things and the lookouts have)
+  if (kind) { const at = kind.indexOf(":"); if (at > 0) (of = kind.slice(at + 1)), (kind = kind.slice(0, at)); }
   // (by the water boats come before anything else)
   const banks = kind === undefined || kind === "boats" ? shores(mx, mz, R) : [];
   if (kind === undefined && banks.length >= 2 && R(4) < 0.9) kind = "boats";
@@ -287,6 +289,23 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
     const [q, az, x, z] = of!.split(":").slice(1).map(Number);
     parts.push({ model: "painted-lookout", seed: q, params: {}, x, y: ground(x, z), z, fx: Math.sin(az), fz: Math.cos(az), fine: 2 });
     taken.push([x, z, 2.4]);
+  } else if (kind === "mark" && of!.startsWith("wonder:")) {
+    // (a country's great thing: wonders.ts says where, and of what pieces)
+    const o = wonderAt(of!.slice(7)); if (!o) return undefined;
+    const turned = (t: number): [number, number] => [Math.sin(o.az + t), Math.cos(o.az + t)];
+    for (const [i, q] of o.m.pieces.entries()) {
+      const [x, z] = o.at(q.u, q.v), size = q.size ?? 1, r = q.r * size, g = under(x, z, r), [fx, fz] = turned(q.turn ?? 0);
+      if (i && ((!g.dry && !q.wet) || g.hi - g.lo > (q.up ?? 0.5 * r + 0.4) || !clearOfWay(lane, x, z, r + 2) || !free(x, z, 0.8 * r))) continue;
+      parts.push({ model: q.model, seed: q.seed, params: q.params ?? {}, x, y: (q.mid ? ground(x, z) : g.lo * 0.7 + g.hi * 0.3) - (q.sink ?? 0), z, fx, fz, fine: q.fine ?? (i ? 1 : 2), size });
+      taken.push([x, z, r]);
+    }
+    if (parts[0]) for (const [a, b, c] of o.m.smoke ?? []) smoke.push([parts[0].x + a * parts[0].fx + c * parts[0].fz, parts[0].y + b, parts[0].z + a * parts[0].fz - c * parts[0].fx]);
+    for (const q of o.m.folk ?? []) {
+      const [x, z] = o.at(q.u, q.v), g = under(x, z, 0.6), [fx, fz] = turned(q.turn);
+      if (g.dry && g.hi - g.lo < 0.5 && clearOfWay(lane, x, z, 2.2) && free(x, z, 0.4)) folk.push({ kind: q.kind, x, z, fx, fz }), taken.push([x, z, 0.4]);
+    }
+    for (const q of o.m.flocks ?? []) { const [x, z] = o.at(q.u, q.v), g = under(x, z, 3); if (g.dry && g.hi - g.lo < 1.8 && clearOfWay(lane, x, z, 5)) flocks.push({ group: q.group, x, z, ux: 1, uz: 0, along: q.room, across: q.room }); }
+    if (o.w.glade) { const l = Math.hypot(mx - o.x, mz - o.z); for (let d = o.m.r; d < l - 3; d += 7) taken.push([o.x + ((mx - o.x) * d) / l, o.z + ((mz - o.z) * d) / l, 4 + (4 * d) / l]); }
   } else if (kind === "mark") {
     const l = marksOf(of!);
     if (!l?.length) return undefined;
