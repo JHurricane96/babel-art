@@ -9,7 +9,7 @@ for (const day of days) {
   for (let s = 100; s < 4900; s += 40) {
     if (s > CAN.down[0] - 40 && s < CAN.up[1] + 40) { run = 0; continue; }
     const h = H(s, 0), eye = h + 5.5, k = handAt(s); let seen = 0;
-    for (let i = 0; i < 32; i++) { const a = ((3 + i) * Math.PI) / 180; let up = -1e9; for (let q = 12; q < 1100; q *= 1.05) { const y = H(s + q * Math.cos(a), k * q * Math.sin(a)), t = (y - eye) / q; if (t > up) { up = t; if (y < h - 25) { seen++; break; } } } }
+    for (let i = 0; i < 32; i++) { const a = ((3 + i) * Math.PI) / 180; let up = -1e9; for (let q = 12; q < 1800; q *= 1.05) { const y = H(s + q * Math.cos(a), k * q * Math.sin(a)), t = (y - eye) / q; if (t > up) { up = t; if (y < h - 25) { seen++; break; } } } }
     n++; if (seen >= 3) yes++, (run = 0); else if ((run += 40) > long) (long = run), (at = s);
   }
   all += yes / n; console.log(`${day}: into the gorge on ${((100 * yes) / n).toFixed(0)}% of the way over the plain, ${long} m at the longest without (until ${at} m)`);
