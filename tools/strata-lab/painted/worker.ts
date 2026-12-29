@@ -12,7 +12,6 @@ import { grove } from "./groves";
 import { aloftAt, roomAloft } from "./island";
 import { type Spot, begin, spot, spots } from "./survey";
 import { landsIn, native } from "./lands";
-import { shown, wild } from "./wild/plan";
 import { lowIn } from "./low";
 import { pack, settled, unpack } from "./pack";
 import { climbs } from "./climb";
@@ -156,10 +155,6 @@ function work(job: any) {
     post({ spot: { at: dayOf(R, c.top), x, z, az: c.az, staged: false, biome: biomeAt(x, z), score: 1, on: c.top }, from: dayOf(R, c.from), to: dayOf(R, c.to) });
   } else if (job.type === "plots") {
     post({ plots: plots(job.road, job.places, job.seed) });
-  } else if (job.type === "wild") {
-    // (its animals, the whole day of them, and what the road will see: wild/plan.ts)
-    const w = wild(job.land, job.road, job.long);
-    post({ ...shown(w), took: w.took });
   } else if (job.type === "spur") {
     post({ spur: spur(job.road, job.place) });
   } else if (job.type === "band") {

@@ -1,6 +1,6 @@
 // The scout (docs/strata-animals.md, step 2): goes the road through the day that was lived (day.ts), every metre at its hour, and chooses what will be seen of it: which of the things that came about near the road, and near the hour at which we are there, becomes a scene,
 // where exactly it stands best, from which metre of the road to which one has it before one, and what it is worth. It chooses, it does not invent; only a long stretch on which nothing came about gets a small scene of those who live there.
-import { PLAYS } from "./plays";
+import { SCENES } from "./scenes/index";
 import { BIOMES } from "../../../../engine/strata/biomes";
 import { G, biomeAt, onTop } from "../../vista/land";
 import { BUSY, dice, landKey, type Hours, type Lived, type Met } from "./day";
@@ -80,7 +80,11 @@ export function scout(R: Range, H: Hours, life: Lived, seed: number, more: { bus
       }
       if (last < 0 || last - first < O.least) continue;
       const v = fits * Math.min(1, 0.55 + (0.45 * (last - first)) / (O.least * 3)) * (1 - 0.35 * (near / O.sight)) * (own ? 1.15 : 1);
-      if (v > most) (most = v), (best = { scene: m.what, size: m.size, s: Math.round(at), x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, face: 0, side: (x - R.at(at)[0]) * Math.cos(face(at)) - (z - R.at(at)[1]) * Math.sin(face(at)) > 0 ? 1 : -1, cast: m.cast, ends: m.ends, seed: Math.floor(r() * 1e6), seen: [Math.round(first), Math.round(last)], worth: 0 });
+      if (v <= most) continue;
+      const P0: Planned = { scene: m.what, size: m.size, s: Math.round(at), x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, face: m.face, side: (x - R.at(at)[0]) * Math.cos(face(at)) - (z - R.at(at)[1]) * Math.sin(face(at)) > 0 ? 1 : -1, cast: m.cast, ends: m.ends, seed: Math.floor(r() * 1e6), seen: [Math.round(first), Math.round(last)], worth: 0 };
+      // (and the scene itself has to say yes to the place: the stage asks it the same. Trees it cannot know of here)
+      const yes = SCENES[m.what]?.needs(P0, { height: top, deep, free: () => true, road: () => to }) ?? 1;
+      if (yes > 0 && v * (0.5 + 0.5 * yes) > most) (most = v * (0.5 + 0.5 * yes)), (best = P0);
     }
     if (!best) return undefined;
     // (across the picture rather than toward us or away: of the way it went and the way back, that which goes more across, turned a little where neither does)
@@ -90,8 +94,8 @@ export function scout(R: Range, H: Hours, life: Lived, seed: number, more: { bus
     best.worth = OF[m.size].worth * (DEAR[m.what] ?? 1) * most;
     return best;
   };
-  /** Is it written, and can they play it? (plays.ts) */
-  const plays = (what: string, cast: [string, number][]) => !!more.bodies || (PLAYS[what] !== undefined && cast.every(([k]) => PLAYS[what].split(" ").includes(kindOfName(k))));
+  /** Is it written, and can they play it? */
+  const plays = (what: string, cast: [string, number][]) => !!more.bodies || (SCENES[what] !== undefined && cast.every(([k]) => SCENES[what].cast.flat().some((c) => kindOfName(c[0]) === kindOfName(k))));
   // -- what came about where and when we are about
   const late = (m: Met) => { const c = cellOf(R, m.x, m.z); return c < 0 ? 99 : Math.abs(H.hour(R.near[c]) - m.hour); },
     near = life.meets.filter((m) => (more.bodies || !m.awaits) && plays(m.what, m.cast) && late(m) < OF[m.size].late && R.off[cellOf(R, m.x, m.z)] < OF[m.size].off[1] + OF[m.size].aside && !(m.what === "hunt" && m.cast.length < 2)),
@@ -132,7 +136,7 @@ export function scout(R: Range, H: Hours, life: Lived, seed: number, more: { bus
   const by = () => planned.sort((a, b) => a.s - b.s);
   by();
   // (the same stretch is never asked twice: `mid` only goes on)
-  const LONG = 500 / busy, small = DOES.filter((D) => D.size === "small" && D.rain !== true && !D.with && (more.bodies || PLAYS[D.what]));
+  const LONG = 500 / busy, small = DOES.filter((D) => D.size === "small" && D.rain !== true && !D.with && (more.bodies || SCENES[D.what]));
   for (let mid = 230 / busy; mid < end - 150; mid += 110 / busy) {
     let before = 0, next = end;
     for (const p of planned) p.s <= mid ? (before = p.s) : p.s < next && (next = p.s);
@@ -142,7 +146,7 @@ export function scout(R: Range, H: Hours, life: Lived, seed: number, more: { bus
     const who = life.groups.map((g) => { let k = 0; while (k < g.track.length - 1 && g.track[k + 1].hour < h) k++; const q = g.track[k]; return { g, d: Math.hypot(q.x - x, q.z - z) }; }).filter((q) => q.d < 900).sort((a, b) => a.d - b.d).slice(0, 5);
     let left = 6;
     for (const { g } of who) {
-      const kind = kindOfName(g.of[0][0]), n = g.of.reduce((a, q) => a + q[1], 0), l = small.filter((D) => D.of.includes(kind) && (D.least ?? 1) <= n && plays(D.what, g.of)).map((D) => [D, (seen.get(D.what) ?? 0) * (0.5 + r()) + r()] as const).sort((a, b) => a[1] - b[1]);
+      const kind = kindOfName(g.of[0][0]), n = g.of.reduce((a, q) => a + q[1], 0), l = small.filter((D) => D.of.includes(kind) && (D.least ?? 1) <= n && plays(D.what, g.of) && !((D.what === "suckle" || D.what === "chase of the young") && g.of.every(([k]) => k === "stag"))).map((D) => [D, (seen.get(D.what) ?? 0) * (0.5 + r()) + r()] as const).sort((a, b) => a[1] - b[1]);
       let put = false;
       for (let k = 0; k < l.length && !put && left > 0; k++) {
         const [D] = l[k], m: Met = { hour: h, x: x + 20, z: z + 20, who: [g.id], what: D.what, ends: D.ends[Math.floor(r() * D.ends.length)][0], size: "small", face: 6.283 * r(), cast: g.of, at: D.at, awaits: false };
