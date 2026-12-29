@@ -6,6 +6,8 @@ import type { Actor, Place, Planned, Played } from "./kinds";
 import { rng } from "../../concept/models/mesh";
 export const near = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), sm = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 export type P2 = [number, number];
+/** Which way the road lies from a place (radians from north toward east): who wants to be seen turns there. */
+export function toRoad(g: Place, x: number, z: number): number { let sx = 0, sz = 0; for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, d = g.road(x + 6 * Math.sin(a), z + 6 * Math.cos(a)); (sx -= Math.sin(a) * d), (sz -= Math.cos(a) * d); } return Math.atan2(sx, sz); }
 /** What one of a herd wants just now (m/s, world), and how much of its mind it has for the others. */
 export interface Mind { vx: number; vz: number; /** So fast at most. */ most: number; /** How near it keeps to the others, and goes their way (0 to 1). */ herd: number; /** Room it keeps from others (m from middle to middle). */ room: number }
 /** The scenes' common ground: a clock of their own that never runs behind by more than it can catch up with (after a pause they go on where they were), and everybody's steps in it. */
@@ -14,7 +16,7 @@ export abstract class Scene0 implements Played {
   constructor(readonly p: Planned, readonly g: Place) { this.home = { x: p.x, z: p.z }; this.R = rng((p.seed >>> 0) || 1); }
   /** A place of the scene's own: ahead (the way it faces) and to its right (m). */ spot(on: number, right: number): P2 { const s = Math.sin(this.p.face), c = Math.cos(this.p.face); return [this.p.x + s * on + c * right, this.p.z + c * on - s * right]; }
   /** And back: how far ahead and how far right somebody is. */ from(x: number, z: number): P2 { const s = Math.sin(this.p.face), c = Math.cos(this.p.face), dx = x - this.p.x, dz = z - this.p.z; return [s * dx + c * dz, c * dx - s * dz]; }
-  protected add(kind: string, build: Build, size: number, at: P2, yaw: number): Body { const b = new Body(kind, build, size, at[0], at[1], yaw, this.g.height, 1 + this.R() * 99); b.start(); b.lands = (x, z, v) => { if (v > 3.2 && this.R() < 0.55) this.puff(x, z, 0.13 * size * (0.6 + 0.6 * this.R()) * (0.5 + v / 12), 0.35 + v / 22); }; this.bodies.push(b); this.animals.push({ kind, size, at: (t) => b.at(this.own(t) - 0.05), end: b.end }); return b; }
+  protected add(kind: string, build: Build, size: number, at: P2, yaw: number): Body { const b = new Body(kind, build, size, at[0], at[1], yaw, (x, z) => { const d = this.g.deep(x, z); return this.g.height(x, z) - Math.min(d > 0 ? d : 0, 0.74 * build.hind.at[1] * size); }, 1 + this.R() * 99); b.start(); b.lands = (x, z, v) => { if (v > 3.2 && this.R() < 0.55) this.puff(x, z, 0.13 * size * (0.6 + 0.6 * this.R()) * (0.5 + v / 12), 0.35 + v / 22); }; this.bodies.push(b); this.animals.push({ kind, size, at: (t) => b.at(this.own(t) - 0.05), end: b.end }); return b; }
   /** From the page's time to the scene's. */ private own(t: number) { return t - (this.shift ?? t); }
   live(now: number) { this.shift ??= now; let to = this.own(now); if (to - this.t > 0.5) (this.shift += to - this.t - 0.05), (to = this.own(now)); while (this.t < to) { this.t += TICK; if (this.b >= 0) this.b += TICK; this.step(TICK); this.feel(now); for (const b of this.bodies) b.step(); this.part(); } }
   /** What stands in the way of somebody who goes: a tree, a rock, deep water, or one of us. Each feels a second and more ahead, ten times a second, and bends to where it is free, or slows down. */ private cells = new Map<number, boolean>(); private bent = new Map<Body, { by: number; slow: number }>(); /** They may go so deep (m). */ wades = 0.12; private n = 0;
@@ -24,10 +26,11 @@ export abstract class Scene0 implements Played {
   abstract step(dt: number): void; abstract long: number;
   done(_now: number) { return this.b < 0 ? 0 : clamp(this.b / this.long); }
   leave(now: number) { this.gone = true; return now + (this.left ||= 12); }
-  /** What is thrown up here: snow, or dust. */ throws: "snow" | "dust" = "snow"; private puffs: { t: number; x: number; z: number; r: number; much: number }[] = []; protected lying: ReturnType<NonNullable<Played["marks"]>> = [];
+  /** What is thrown up here: snow, or dust. */ throws: "snow" | "dust" = "snow"; private puffs: { t: number; x: number; z: number; r: number; much: number; up: number; is?: "splash" }[] = []; protected lying: ReturnType<NonNullable<Played["marks"]>> = [];
   /** Something is thrown up: so wide at first (m), and so much of it (0 to 1). It spreads and settles within two seconds. */
-  puff(x: number, z: number, r: number, much: number) { this.puffs.push({ t: this.t, x, z, r, much }); if (this.puffs.length > 90) this.puffs.shift(); }
-  marks(now: number) { const t = this.own(now); this.puffs = this.puffs.filter((q) => t - q.t < 2); return [...this.lying, ...this.puffs.filter((q) => q.t <= t).map((q) => { const u = (t - q.t) / 2; return { is: this.throws, x: q.x, z: q.z, r: q.r * (1 + 1.9 * Math.sqrt(u)), much: q.much * (1 - u) ** 1.6 * sm(0, 0.04, u) }; })]; }
+  puff(x: number, z: number, r: number, much: number, up = 0) { this.puffs.push({ t: this.t, x, z, r, much, up }); if (this.puffs.length > 90) this.puffs.shift(); }
+  /** The same of water. */ splash(x: number, z: number, r: number, much: number, up = 0) { this.puffs.push({ t: this.t, x, z, r, much, up, is: "splash" }); if (this.puffs.length > 90) this.puffs.shift(); }
+  marks(now: number) { const t = this.own(now); this.puffs = this.puffs.filter((q) => t - q.t < 2); return [...this.lying, ...this.puffs.filter((q) => q.t <= t).map((q) => { const u = (t - q.t) / 2; const wet = q.is === "splash"; return { is: q.is ?? this.throws, x: q.x, z: q.z, r: q.r * (1 + (wet ? 1.1 : 1.9) * Math.sqrt(u)), much: q.much * (1 - u) ** (wet ? 2.6 : 1.6) * sm(0, 0.04, u), ...(q.up ? { up: Math.max(0, q.up - (wet ? 9 : 1.2) * u * u) } : {}) }; })]; }
   /** Two bodies are not in one place: whoever comes too near another is pushed off it, a little in each step, so that they shoulder past each other. */
   private part() { const B = this.bodies; for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) { const a = B[i], b = B[j]; if (a.passes === b || b.passes === a) continue; const A = a.mid, C = b.mid, dx = C.x - A.x, dz = C.z - A.z; if (dx * dx + dz * dz > 25) continue;
     // (each a line from hips to shoulders with some breadth: where the two lines are nearest)
