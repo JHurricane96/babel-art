@@ -106,7 +106,9 @@ export class Stage {
   private placed = new WeakSet<Planned>();
   get all(): readonly Planned[] { return this.planned; }
   /** We are somewhere else: whoever stood there is gone, and may stand there again. */
-  clear() { (this.on = []), (this.mown = []), this.had.clear(), (this.search = undefined); }
+  clear() { (this.on = []), (this.mown = []), this.had.clear(), (this.search = this.next = undefined); }
+  /** Who is put there next, and is not ready yet. */
+  private next?: { p: Planned; o: Show };
   /** Whether a scene has that place for itself: no herd is put there, and none runs there. */
   holds(x: number, z: number, r: number, but?: Planned) {
     if (this.off) return false;
@@ -132,7 +134,7 @@ export class Stage {
     if (w.long > 60) this.searching(w), this.byHand(w);
     const v = Math.max(w.going, w.want ?? 0), quick = v > FASTEST;
     // -- who is put there
-    if (w.long > 60) for (const p of this.planned) {
+    if (w.long > 60 && !this.next) for (const p of this.planned) {
       const scene = this.of(p), s = this.metre(p.s, w);
       if (!scene || (this.had.get(p) ?? -1e9) > w.now - 1.5 || s < w.along + 25) continue;
       if (s > w.along + 1200) break;
@@ -152,10 +154,13 @@ export class Stage {
       let play: Played;
       // (a scene that cannot be made with these: then without it, and the walk goes on)
       try { play = scene.make(of, this.house.place, w.now); } catch (e) { console.warn(`${p.scene} at ${Math.round(p.s)} m:`, e); continue; }
-      const o: Show = { p: of, scene, play, id: `scene:${p.scene}:${Math.round(p.s)}`, since: w.now, stood: 0 };
-      this.on.push(o), this.house.bring(o, Math.hypot(p.x - w.x, p.z - w.z) > 40);
-      if (mows(p)) this.mow(), this.bares(p, scene, w);
+      this.next = { p, o: { p: of, scene, play, id: `scene:${p.scene}:${Math.round(p.s)}`, since: w.now, stood: 0 } };
       break; // (one a step)
+    }
+    // (far off they get ready a little in every step; near by, after a jump, at once)
+    if (this.next) {
+      const { p, o } = this.next, d = Math.hypot(p.x - w.x, p.z - w.z);
+      if (!o.play.readies || o.play.readies(d < 220 ? 1e9 : 0.7)) (this.next = undefined), (o.since = w.now), this.on.push(o), this.house.bring(o, d > 40), mows(p) && (this.mow(), this.bares(p, o.scene, w));
     }
     // (where to look, `about`: it leaps from the whole herd to the one that is run down; the eye goes over)
     for (const o of this.on) {
@@ -281,6 +286,7 @@ export class Stage {
   private *rehearsed(p: Planned, scene: Scene, w: Goer): Generator<undefined, { p: Planned; worth: number; by: number; right: [number, number] } | undefined> {
     const { sees, open } = this.house, place: Place = { ...this.house.place, ours: undefined }, m = w.mark ?? ((q: number) => q), s0 = this.metre(p.s, w); let play: Played;
     try { play = scene.make(this.fitted(p, scene), place, 0); } catch { return undefined; }
+    while (play.readies && !play.readies(0.3)) yield;
     let t = 0; for (; clockOf(play) < WAIT && t < 3 * WAIT; t += 1 / 60, yield) play.live(t);
     play.begin(t);
     for (const t0 = t; t < t0 + scene.best; t += 1 / 30, yield) play.live(t);
