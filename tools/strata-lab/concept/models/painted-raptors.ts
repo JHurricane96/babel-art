@@ -175,4 +175,86 @@ const ostrich = (cock: boolean): Wader => {
     },
   };
 };
-export const GREAT_BIRDS: Record<string, Wader> = { vulture: VULTURE, eagle: EAGLE, ostrich: ostrich(true), "ostrich-hen": ostrich(false) };
+// ---- The great owl, 0.65 m: a barrel with a round head set straight on it, two tufts, barred brown. It sits; it hardly walks.
+const OW = { coat: hex("#806a50"), dark: hex("#46382c"), pale: hex("#a8957a"), bill: hex("#2f2a26") };
+const OWL: Wader = {
+  ...EAGLE,
+  body: EAGLE.body.map(([x, y, w, a, b], i) => [x * 0.72, y * 0.74, w * 0.86, a * 0.84, b * 0.84, i > 3 ? OW.pale : OW.coat]),
+  wing: EAGLE.wing.map(([x, y, w, a, b], i) => [x * 0.72, y * 0.72, w * 0.8, a * 0.8, b * 0.8, i < 2 ? OW.dark : OW.coat]),
+  out: 0.085,
+  hip: 0.21,
+  side: 0.055,
+  leg: [0.11, 0.12],
+  thin: [0.05, 0.034, 0.028, 0.02],
+  toe: 0.07,
+  legs: OW.pale,
+  neck: { at: [0.18, 0.11], long: 0.1, w: (s) => lerp(0.098, 0.088, s), col: () => OW.coat },
+  head: [
+    [-0.09, 0, 0.055, 0.06, 0.06, OW.dark],
+    [-0.04, 0.012, 0.102, 0.088, 0.088, OW.coat],
+    [0.02, 0.012, 0.108, 0.088, 0.092, OW.coat],
+    [0.055, 0.006, 0.09, 0.07, 0.078, OW.pale],
+    [0.075, 0, 0.045, 0.036, 0.042, OW.pale],
+    [0.09, -0.012, 0.014, 0.016, 0.022, OW.bill],
+    [0.098, -0.028, 0.005, 0.008, 0.01, OW.bill],
+  ],
+  walk: { stride: 0.2, lift: 0.04, seconds: 0.7 },
+  run: { stride: 0.4, lift: 0.08, seconds: 0.45 },
+  hold: {
+    walk: { neck: [60, 74, 78, 70, 40], bill: -6, tilt: 46 },
+    run: { neck: [44, 60, 62, 50, 20], bill: -6, tilt: 32 },
+    look: { neck: [76, 88, 88, 84, 60], bill: -2, tilt: 62 },
+    feed: { neck: [70, 84, 84, 78, 50], bill: -12, tilt: 58 },
+    strike: { neck: [66, 80, 80, 70, 40], bill: -22, tilt: 56 },
+  },
+  // (its head goes far round to either side)
+  sweep: 72,
+  pecks: 1,
+  fan: { at: [-0.2, -0.02], long: 0.16, shut: 10, open: 40, col: [OW.coat, OW.dark] },
+  open: undefined,
+  more(k) {
+    for (const s of [1, -1]) k.rod([k.H(-0.005, 0.082, 0.05 * s), k.H(-0.015, 0.125, 0.066 * s), k.H(-0.03, 0.168, 0.078 * s)], [0.02, 0.016, 0.003], (i) => tone(OW.dark, i ? 1 : 1.2));
+    feathers(k, { x: [0.14, -0.2], y: (x) => 0.05 + 0.26 * x, z: 0.118, tall: 0.14, long: 0.09, a: OW.dark, b: OW.pale, n: 14 });
+  },
+};
+
+// ---- The pelican, 1.3 m tall, 2.7 m from wing to wing: white, heavy, on short legs, its neck in an S, a bill as long as its neck with a yellow bag beneath.
+const PE = { white: hex("#c9c4b8"), shade: hex("#aaa598"), dark: hex("#35302e"), bill: hex("#a9925f"), bag: hex("#b58a45"), leg: hex("#a87a55") };
+const PELICAN: Wader = {
+  body: VULTURE.body.map(([x, y, w, a, b]) => [x * 1.2, y * 1.1, w * 1.2, a * 1.15, b * 1.2, PE.white]),
+  wing: VULTURE.wing.map(([x, y, w, a, b], i) => [x * 1.16, y * 1.1 + 0.02, w * 1.2, a * 1.1, b * 1.1, i < 2 ? PE.dark : i < 3 ? PE.shade : PE.white]),
+  out: 0.135,
+  hip: 0.32,
+  side: 0.09,
+  leg: [0.18, 0.18],
+  thin: [0.062, 0.026, 0.02, 0.022],
+  toe: 0.13,
+  legs: PE.leg,
+  neck: { at: [0.33, 0.17], long: 0.66, w: (s) => lerp(0.08, 0.036, smooth(0, 0.4, s)), col: () => PE.white },
+  head: [
+    [-0.06, 0, 0.022, 0.024, 0.024, PE.white],
+    [0, 0.006, 0.046, 0.044, 0.044, PE.white],
+    [0.06, 0.002, 0.038, 0.032, 0.044, mix(PE.white, PE.bill, 0.6)],
+    [0.13, -0.004, 0.03, 0.018, 0.062, PE.bag],
+    [0.26, -0.01, 0.027, 0.013, 0.05, PE.bag],
+    [0.38, -0.014, 0.024, 0.011, 0.02, PE.bill],
+    [0.43, -0.02, 0.009, 0.007, 0.012, tone(PE.bill, 0.8)],
+  ],
+  walk: { stride: 0.42, lift: 0.07, seconds: 0.8 },
+  run: { stride: 0.75, lift: 0.12, seconds: 0.5 },
+  hold: {
+    walk: { neck: [26, 96, 118, 88, 20], bill: -34, tilt: 14 },
+    run: { neck: [20, 74, 92, 66, 8], bill: -22, tilt: 8 },
+    look: { neck: [30, 92, 112, 92, 26], bill: -26, tilt: 20 },
+    feed: { neck: [18, 100, 140, 110, 10], bill: -52, tilt: 12 },
+    strike: { neck: [0, 10, -20, -48, -60], bill: -64, tilt: 0 },
+  },
+  sweep: 10,
+  fan: { at: [-0.34, -0.03], long: 0.16, shut: 14, open: 40, col: [PE.white, PE.shade] },
+  open: { span: 1.34, chord: 0.46, at: [0.14, 0.15, 0.08], top: [PE.white, PE.dark], under: [PE.white, PE.dark] },
+  more(k) {
+    if (k.shut) feathers(k, { x: [0.22, -0.3], y: (x) => 0.09 + 0.28 * x, z: 0.185, tall: 0.2, long: 0.16, a: PE.shade, b: PE.white, n: 12 });
+    each([2, 5, 10][k.detail], (t, i) => k.lock(k.H(-0.04, 0.02, 0.02 * (t - 0.5)), sub(k.H(-1, -0.5 - 0.5 * h1(i), 0.4 * (t - 0.5)), k.H(0, 0)), 0.08, [0.02, 0.014, 0.01][k.detail], PE.white, 0.02));
+  },
+};
+export const GREAT_BIRDS: Record<string, Wader> = { vulture: VULTURE, eagle: EAGLE, ostrich: ostrich(true), "ostrich-hen": ostrich(false), owl: OWL, pelican: PELICAN };

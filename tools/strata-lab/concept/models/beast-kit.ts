@@ -75,8 +75,8 @@ export interface Build {
   rests?: boolean;
   /** It lies as a cat does, its forelegs stretched out before it, and gets up fore end first. */
   lies?: "sphinx";
-  /** Where the others look up, it sits up on its hind legs, straight as a post, its forelegs hanging before it. */
-  sits?: boolean;
+  /** Where the others look up, it sits up on its hind legs, straight as a post, its forelegs hanging before it; how high its hips are then, of what they are standing (0.62). */
+  sits?: boolean | number;
   /** A long tail (`longTail` draws it): where it begins, how long it is, and how thick at places along it (0 to 1). */
   tail?: { at: [number, number]; long: number; r: [number, number][] };
   /** Degrees its trunk can bend from end to end, sideways and up or down. */
@@ -275,7 +275,7 @@ export function poseAt(b: Build, clip: ClipName, u: number): Pose {
       half = (b.fore.at[0] - b.hind.at[0]) / 2,
       mid = (b.hind.at[1] + b.fore.at[1]) / 2 + 0.1,
       // (the trunk turns about a point over its middle; `rise` puts the hips where they should be)
-      hipY = b.hind.at[1] * lerp(1, 0.62, t),
+      hipY = b.hind.at[1] * lerp(1, b.sits === true ? 0.62 : b.sits, t),
       dy = b.hind.at[1] - mid,
       rise = hipY - (mid - half * Math.sin(a) + dy * Math.cos(a)),
       hipX = (b.hind.at[0] + b.fore.at[0]) / 2 - half * Math.cos(a) - dy * Math.sin(a) - b.hind.at[0],
@@ -285,7 +285,9 @@ export function poseAt(b: Build, clip: ClipName, u: number): Pose {
     return {
       pitch: lerp(down.pitch, up, t), rise: lerp(down.rise, rise, t), bow: 0, neck: lerp(down.neck, 78, t), nose: lerp(down.nose, 2, late), turn: 0, tail: 0, feed: 1 - t, bring: 0,
       feet: feet.map((f, i) => i < 2
-        ? { ...f, x: lerp(f.x, hipX + 0.16 * leg, t), fold: 0 }
+        ? b.sits === true ? { ...f, x: lerp(f.x, hipX + 0.16 * leg, t), fold: 0 }
+          // (right down: thigh and shin folded together, the foot flat before it, as when it lies)
+          : { x: lerp(f.x, hipX + 0.62 * b.hind.len[0] + b.hind.len[3], t), y: 1.05 * b.hind.r[4][1] * smooth(0.1, 0.8, u), lean: lerp(f.lean, 90 / (b.hind.lean ?? 1), t), fold: ((30 - (b.hind.hock ?? -22)) / 20) * t, out: 0.03 * t }
         : { ...f, x: lerp(f.x, sh[0] - b.fore.at[0] + 0.3 * hang, lift), y: lerp(0, sh[1] - hang, lift), lean: lerp(f.lean, -10, lift), fold: 0.25 * lift }),
     };
   }

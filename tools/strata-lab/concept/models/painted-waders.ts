@@ -416,4 +416,5 @@ export const WADING: Record<string, Beast4> = {
   ...Object.fromEntries(Object.entries({ ...WADERS, ...GREAT_BIRDS }).map(([name, b]) => [name, beast(b, (clip, u, detail) => wade(b, clip, u, detail))])),
   "vulture-flying": flying(GREAT_BIRDS.vulture, { beat: 0.5, speed: 11, neck: { neck: [-6, 4, 2, -8, -16], bill: -22, tilt: 0 }, up: 9 }),
   "eagle-flying": flying(GREAT_BIRDS.eagle, { beat: 0.42, speed: 12, neck: soar(0), up: 13 }),
+  "pelican-flying": flying(GREAT_BIRDS.pelican, { beat: 0.6, speed: 11, neck: { neck: [60, 128, 120, 40, 0], bill: -10, tilt: 0 }, up: 4 }),
 };
