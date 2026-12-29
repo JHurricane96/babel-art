@@ -221,6 +221,8 @@ export function live(R: Range, H: Hours, weather: Weather[], seed: number, { bus
       if (g.due && hour >= g.due.hour - 0.02 && g.doing !== "flee") { const l = pathLong(g, g.due.way); be(g, "trek", hour, l / (w.walk * 3600) + 0.05, g.due.way), (g.home = [...g.due.way[g.due.way.length - 1]]), fords(g, hour), (g.due = undefined), note(g, hour); continue; }
       // what it does by itself, now and then
       for (const D of DOING[g.kind] ?? []) {
+        // (stags by themselves have no young with them)
+        if ((D.what === "suckle" || D.what === "chase of the young") && g.of.every(([k]) => k === "stag")) continue;
         if (!D.doing.includes(g.doing) || (D.least ?? 1) > g.n || (D.rain !== undefined && D.rain !== !!wet) || (D.warm ?? -99) > temp || (D.hours && (hour < D.hours[0] || hour > D.hours[1]))) continue;
         if (r() > D.per * dt * (g.goes.length && D.what !== "in file" && D.what !== "howl" ? 0.4 : 1)) continue;
         const cell = level(g.x, g.z)!;

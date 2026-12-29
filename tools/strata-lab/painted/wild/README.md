@@ -23,7 +23,6 @@ The plan and who does what: [`docs/strata-animals.md`](../../../../docs/strata-a
 | `npx tsx sums/rig.ts [KIND ...]` | How far the skeleton is off the artists' own poses (mean / most, cm). |
 | `npx tsx sums/four.ts [KIND ...]` | Steered at random and through all acts: do feet stand, does nothing jump. |
 | `npx tsx sums/planned.ts DAY.bin [--most=150 --only=NAME]` | The scenes a real day plans, each played where it is planned, on that day's land (`worlds.mjs` makes the file, with `LANDS=new`): which are missing, which do not fit, who ends up on a wall. |
-| `npx tsx wild/plays.mjs` | Not a check: tells the scout which scenes there are and who can play them. After every new scene or kind. |
 | `npx tsx sums/scenes.ts NAME [--n=6 --from=1 --ends=caught --say]` | A scene played through day after day: how it goes and ends, bodies in each other, who leaves the room, what it costs. |
 | `node motion/view.mjs OUT --of=../wild/view.ts --js=FILE.js --part=...` | Strips and films of the plain stage, in this container. |
 
