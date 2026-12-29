@@ -78,7 +78,7 @@ export const WAYS: Record<string, Way> = {
   crocodile: w(0.3, 5, 6, 60, 9, 0, 34, "day", 3, 999, 0.3, { wet: "edge", rain: true, awaits: true }),
 };
 /** The kind behind a name of herds.ts: "horse-bay" and "horse-dun" are horses, stag and hind are deer. */
-const SAME: Record<string, string> = { stag: "deer", hind: "deer", piglet: "boar", "seal-pale": "seal", "cow-pied": "cow", "goat-tawny": "goat", "bear-white-cub": "bear-white", "buffalo-egret": "buffalo", "buffalo-lying": "buffalo", lioness: "lion", "lion-cub": "lion", "lion-lying": "lion", "lioness-lying": "lion", "caribou-calf": "caribou", "muskox-calf": "muskox", peahen: "peacock", moose: "deer", "moose-cow": "deer", "horse-bay": "horse", "horse-dun": "horse", "horse-grey": "horse", "horse-black": "horse" };
+const SAME: Record<string, string> = { stag: "deer", hind: "deer", piglet: "boar", "seal-pale": "seal", "cow-pied": "cow", "goat-tawny": "goat", "bear-white-cub": "bear-white", "buffalo-egret": "buffalo", "buffalo-lying": "buffalo", lioness: "lion", "lion-cub": "lion", "lion-lying": "lion", "lioness-lying": "lion", "caribou-calf": "caribou", "muskox-calf": "muskox", peahen: "peacock", "monkey-sitting": "monkey", moose: "deer", "moose-cow": "deer", "horse-bay": "horse", "horse-dun": "horse", "horse-grey": "horse", "horse-black": "horse" };
 export const kindOfName = (name: string) => SAME[name] ?? name;
 export const wayOf = (name: string): Way | undefined => WAYS[kindOfName(name)];
 
