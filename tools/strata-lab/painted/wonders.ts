@@ -20,7 +20,7 @@ import { bridgeFoot, bridgePlan, pileFoot } from "../concept/models/painted-ston
 export interface Piece { model: string; seed: number; params?: Params; u: number; v: number; turn?: number; r: number; up?: number; size?: number; sink?: number; /** It may stand in water. */ wet?: boolean; /** Its foot is at the water's level, as that is so many metres on along its front; `deep`: and it is only there where the water is so deep (from, to). */ level?: number; deep?: [number, number]; /** In how much detail near by (2 for the first, 1 for the others). */ fine?: number; /** It stands by its middle and not by the lowest of its ground. */ mid?: boolean }
 /** One of them, made: how far all of it reaches (m), how high it is, its pieces; what smokes or steams (metres of its first piece, up from its ground); who is about and what they keep, as in sites.ts. */
 export interface Made {
-  r: number; tall: number; pieces: Piece[]; /** Its front edge, on which it stands at the water (m from its middle). */ front?: number; /** It has an opening so wide (m) along its front, large enough for the way itself to go through. */ through?: number; smoke?: [number, number, number][];
+  r: number; tall: number; pieces: Piece[]; /** Its front edge, on which it stands at the water (m from its middle). */ front?: number; /** It has an opening so wide (m) along its front, large enough for the way itself to go through. */ through?: number; smoke?: [number, number, number][]; /** It is steam. */ steam?: boolean;
   folk?: { kind: string; u: number; v: number; turn: number }[]; flocks?: { group: [string, number, number][]; u: number; v: number; room: number }[];
 }
 export interface Wonder {
@@ -49,7 +49,7 @@ const any = (R: Rnd, k: number) => Math.floor(9000 * R(k));
 export const WONDERS: Record<string, Wonder[]> = {
   "Fire land": [{ name: "springs", up: 9, off: [14, 90], lie: "level", make(R) {
     const seed = any(R, 1), foot = springFoot(seed), r = foot.r, lived = R(2) < 0.7;
-    return { r, tall: foot.h, smoke: springSteam(seed), pieces: [
+    return { r, tall: foot.h, smoke: springSteam(seed), steam: true, pieces: [
       { model: "springs", seed, u: 0, v: 0, r, fine: 1 },
       ...round(R, 100, some(R, 3, 2, 4), r + 9, r + 34, (k) => ({ model: "firevent", seed: any(R, k), r: 3, up: 2.5, turn: 6.283 * R(k + 1) })),
       ...(lived ? round(R, 200, some(R, 4, 1, 3), r + 10, r + 40, (k) => ({ model: "warmhouse", seed: any(R, k), params: { lit: 0.8 }, r: 6, up: 1.8, turn: 1.2 * (R(k + 1) - 0.5) })) : []),
