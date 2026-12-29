@@ -3,7 +3,7 @@
 const o = { n: 8, warm: 60, each: 90, pace: 1, from: 0.03, to: 0.97, ...O }, R = P.renderer, gl = R.getContext(), px = new Uint8Array(4), end = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), rest = (t = 4) => new Promise((f) => setTimeout(f, t)), at = (l, k) => [...l].sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(k * l.length))], rows = [], land = P.countries(), long = land[land.length - 1].to;
 for (let i = 0; i < o.n; i++) {
   const m = long * (o.from + ((o.to - o.from) * (i + 0.5)) / o.n); o.say?.(`${i + 1} of ${o.n}`); P.walk(false, o.pace); await P.stand(m); for (let k = 0; P.busy() && k < 9000; k++) P.step(0), await rest(1); P.settle?.(); P.walk(true, o.pace);
-  const t = [], js = []; for (let k = 0; k < o.warm + o.each; k++) { await rest(1); end(); const a = performance.now(); P.step(1 / 30); P.set({ time: P.time() + 1 / 30 }); P.draw(1 / 30); const b = performance.now(); end(); if (k >= o.warm) t.push(performance.now() - a), js.push(b - a); }
+  const t = [], js = []; for (let k = 0; k < o.warm + o.each; k++) { await rest(1); end(); const a = performance.now(); P.onward(1 / 30); P.set({ time: P.time() + 1 / 30 }); P.draw(1 / 30); const b = performance.now(); end(); if (k >= o.warm) t.push(performance.now() - a), js.push(b - a); }
   rows.push({ km: +(m / 1000).toFixed(1), name: land.find((c) => m >= c.from && m < c.to)?.name, mid: +at(t, 0.5).toFixed(1), late: +at(t, 0.95).toFixed(1), page: +at(js, 0.5).toFixed(1), triangles: R.info.render.triangles });
 }
 P.walk(false, o.pace);

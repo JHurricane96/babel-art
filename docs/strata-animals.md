@@ -148,3 +148,9 @@ Side by side, not one after the other. Each part can be tried without the others
 `npx tsx painted/wild/check.ts DAY` (arithmetic): nobody in deep water or on a wall, nobody faster than it can run, both sides agree how it ends, the road is clear, enough and not too much by land.
 In the page: `blinks`, `mingle.js` and `meets.js` with scenes on; and a new one, `caught.js`: is a planned scene's best moment in the picture, how large, at 1x and at 6x?
 Then the owner's eye: first single films, then the trial page.
+
+### A day that does not turn over
+
+Today one row of chances serves the whole day, so a stone moved beside the road changes nearly every scene of it (`sums/upset.ts`: 0 to 7% stay). The lands' session proposed that each group has its own, by its place and the minute, and the scout by the meeting (`strata-animals-steady.md`). Built, and **not switched on**: `STEADY.on` in `wild/range.ts`. With it 88 to 100% stay when 200 m of land are barred.
+What it does not hold: a road that becomes longer. The day is as long as before, so one is everywhere at another hour, and of the scenes after the change only some 5% stay, before it about half. Marks by the square of land instead of by the metre of the road did not help; the hour is the cause.
+It changes every day's animals once: switch it on right after a batch, then `wild/check.ts`, `sums/planned.ts`, `tester/alive.js` and the owner's eye.

@@ -47,10 +47,14 @@ export const cellOf = (R: Range, x: number, z: number) => {
 export const middle = (R: Range, c: number): [number, number] => [R.x0 + ((c % R.w) + 0.5) * CELL, R.z0 + (Math.floor(c / R.w) + 0.5) * CELL];
 
 /** `at(s)`: the road, by the metre. */
+/** Whether each group of animals has its own row of chances, by its place and the minute, and the scout by the meeting (docs/strata-animals-steady.md): then a small change of the land changes the day only near it (`sums/upset.ts`), and not for everybody. Not yet switched on: it changes every day's animals once, and wants a quiet moment. */
+export const STEADY = { on: false };
 export function range(at: (s: number) => [number, number], end: number, reach = 3000): Range {
   const pts: [number, number, number][] = [];
   for (let s = 0; s <= end; s += CELL) pts.push([...at(s), s]);
-  const x0 = Math.min(...pts.map((p) => p[0])) - reach, z0 = Math.min(...pts.map((p) => p[1])) - reach,
+  // (its squares lie where they lie, wherever the road's furthest bend is)
+  const from = (k: 0 | 1) => { const v = Math.min(...pts.map((p) => p[k])) - reach; return STEADY.on ? 625 * Math.floor(v / 625) : v; },
+    x0 = from(0), z0 = from(1),
     w = Math.ceil((Math.max(...pts.map((p) => p[0])) + reach - x0) / CELL), h = Math.ceil((Math.max(...pts.map((p) => p[1])) + reach - z0) / CELL), n = w * h,
     F = () => new Float32Array(n),
     R: Range = { x0, z0, w, h, high: F(), steep: F(), deep: F(), biome: new Uint8Array(n).fill(255), grass: F(), wood: F(), is: new Uint8Array(n), water: F().fill(1e9), toWater: new Int32Array(n).fill(-1), off: F().fill(1e9), near: F(), cells: 0, at };

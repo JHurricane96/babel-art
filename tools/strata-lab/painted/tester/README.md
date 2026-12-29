@@ -7,6 +7,8 @@ node tools/strata-lab/painted/tester/run.mjs sweep '{"at":[14.5],"pace":6}' --w=
 node tools/strata-lab/painted/tester/run.mjs sweep '{"at":[1.7,5,10.2]}' --pack=JOB.txt --w=960 --h=540 "--with=&further=1" --out=x   # a job for the render desk
 ```
 
+**To time the page, step with `P.onward(dt)`, not `P.step(dt)`.** The page has the cloaks of the three worked out by a worker, ahead of the picture; `P.step` works them out at once, so that a check sees them where they are, and that takes 4 to 7 ms a picture that nobody pays on the page. (Until 29 December `whole.js`, `census.js`, `steps.js` and `place-time.js` had it in all they told.)
+
 | | |
 | --- | --- |
 | `sweep.js` | walks on at places, with the camera held still a few frames at a time; what changes at once (`spikes`), what has changed most within one stand of the camera (`slow`), and small pictures of the way (`stills`) |
@@ -22,6 +24,10 @@ node tools/strata-lab/painted/tester/run.mjs sweep '{"at":[1.7,5,10.2]}' --pack=
 | `scenes-cost.js` | what the animals' scenes cost the page's own thread: every step of a stretch timed, with them and without (`off`), the middle and the worst, and what went on in the worst ones: `{"at":[[24,6,1800]]}` |
 | `hills.js` | does the hills' shadow jump when land is laid anew: before, after, and after with the sun where it stood for the shadows before; and how far behind the sun they were. Two pictures of a walk that lie more than half a per cent apart at a laying are a jump. On the desk: here a walk drawn at every step takes too long |
 | `whole.js` | what a whole picture costs at ten places along the day, walking: for one version against another, by turns |
+| `census.js` | when `whole.js` says a version is dearer: what is drawn for one picture, by kind and into which picture, and with `each` what every one of them costs, waited for one by one |
+| `after.js` | the seconds after one comes somewhere, 30 pictures at a time: a whole picture, the page's own part, what is drawn on the side, what is still being laid. The same place in the same version goes from 39 to 27 ms on the laptop as its card changes its speed: believe `whole.js` for a single place only when the two versions were asked twice, the other way round the second time |
+| `versus.mjs` | (makes a page) the same question asked of two versions by turns, each in a frame of its own, for the owner's phone; with `--then=` a trial of the new one after it. Try it in a closed frame (`sandbox="allow-scripts"`) first: so it is shown on claude.ai |
+| `posed.js` | `--lite`: do both ways of working out the poses come to the same, for travelers and animals with bones and without? After any change to what bends a body in `beasts.ts`: one way does it in a fragment shader, where `gl_InstanceID` is not known |
 | `feet.js` | one animal of a herd from near by, its sharp shadow drawn as it is, without bias, and finer: where a gap between feet and shadow comes from |
 | `arriving.js` | herds that have just come, at a quarter, a half, three quarters of their coming, large: solid or hollow, and whether they come in view |
 | `turn.js` | the view turned quickly: what comes into it late |
