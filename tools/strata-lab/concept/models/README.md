@@ -359,6 +359,8 @@ pace does not skate. Every pose has the same points in the same order at one det
 | `bear` | dark brown, grizzled over hump and back, low headed | 1.15 m | 970 / 2,910 / 6,630 | conifer woods, river banks, tundra, alpine meadow; alone, or with one or two young |
 | `bear-white`, `bear-white-cub` | the white bear, cream where the sun is on it: long low neck, narrow head, small ears, heavy behind; its cub, not half as long | 1.4 m, 0.6 m | 990 / 3,570 / 8,510 | bare blue ice, best where it is dark (on snow it is lost): one alone, or one with one or two cubs a few metres behind it; well away (100 m and more) from seals, sleds and houses |
 | `wolf` | grey, dark over the back, pale legs and cheeks, a brush; `graze` is following a scent | 0.8 m | 1,070 / 3,120 / 7,210 | woods, tundra, steppe; 3 to 8 in a file, far from the grazers |
+| `lion`, `lioness`, `lion-cub`, `tiger`, `leopard`, `jaguar`, `snow-leopard`, `puma`, `cheetah`, `lynx`, `caracal` (`painted-cats.ts`), each also `-lying` | the cats, one maker with measures and coats (`KINDS`): long low trunk, round head with a short muzzle, soft paws, a tail that hangs in a curve and turns up. Manes are locks over a dark ruff; spots, rosettes and stripes are dabs of paint on the skin (`Build.dabs`). `graze` is standing with the head low, watching; `-lying` lies with its forelegs out and gets up fore end first | 1.18, 1.02, 0.44, 1.0, 0.66, 0.72, 0.6, 0.7, 0.82, 0.64, 0.47 m | 1,350 / 3,940 / 8,940 at most (lion); the plain ones 980 / 2,810 / 5,580 | lions, cheetah: golden plains; leopard: plains, jungle; jaguar: jungle, flooded forest; tiger: bamboo, jungle; snow leopard: high peaks; puma: red rocks, canyon; lynx: conifer and maple woods; caracal: dunes, dry scrub |
+| `caribou-calf`, `muskox-calf` (`painted-young.ts`) | long legs, slight body, short head, no horns; the second a ball of dark wool on pale legs | 0.72, 0.7 m | 910 / 2,350 / 4,450; 1,030 / 3,670 / 8,910 | in the middle of their herds |
 | `sheep`, `sheep-brown` | a deep fleece that hangs in locks, dark bare face and legs | 0.7 m | 1,040 / 3,860 / 8,760 | the walled fields and short grass round a hamlet; 8 to 20, one in ten or so brown |
 | `goat`, `goat-tawny` | dark in front and white behind, or tawny with a dark back; horns back in one curve, beard, a fringe of long hair | 0.75 m | 1,140 / 3,040 / 6,340 | dry hamlets, scree and scrub near one; 3 to 12, the coats mixed |
 | `cow`, `cow-pied` | red with a white face, or black and white; short horns, udder | 1.32 m | 1,140 / 3,020 / 7,330 | river meadow and pasture by a hamlet; 1 to 6 |
@@ -388,6 +390,7 @@ b.front, rear: b.rear, middle: b.middle, head: b.head, tints, at })`. The colour
 sizes 0.92 to 1.06, and about one in eight at 0.62 for the young. Leave the stage's pulling out of shape (`AIR.deform`) off at a walk: it dissolves the legs of
 anything slow and heavy.
 
+`studio/family.ts OUT.png lion tiger ... --outline` puts a whole family side by side at one scale beside a person, standing, running and at rest.
 `studio/poses.ts OUT.png bison` draws every clip in strips in Node, and checks what a picture does not show: the same points in every
 pose, no foot off its place or under the ground, near, middle and far one outline, triangles.
 
