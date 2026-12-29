@@ -9,7 +9,7 @@ import { KIND, fbm, hash2, hypot2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
 import { Top } from "../vista/aloft";
 import { CAVE, caveIn, caves } from "./caves";
-import { aloft, ALOFT, canyon, COAST, coast, coastEdge, flood, DROWNS, floodIn, floodYoung, floodStands, floodWood, isleLand, isleOutline, ISLES, isleTop, LONG, moor, type NewShape, openSide, pass, PASS, passRock, shoreAt, aloftWay, springGreen } from "./newlands";
+import { aloft, ALOFT, canyon, COAST, coast, coastEdge, flood, floodIn, floodYoung, floodStands, floodWood, isleLand, isleOutline, ISLES, isleTop, LONG, moor, type NewShape, openSide, pass, PASS, passRock, shoreAt, aloftWay, springGreen } from "./newlands";
 import { G, type LandData, RIVER, type Shaper, WANDER, baseAt, baseRound, ground, landFromWorld, setLand, shaped, tops, wander } from "../vista/land";
 import { STEP, bankOf, edgeOf } from "./wade";
 
@@ -944,6 +944,11 @@ class Along {
   private P: [number, number][];
   private near: Int16Array;
   private box: [number, number, number, number];
+  /** Its pieces, each: where it begins, how far it goes to the east and north, and the square of its length. */
+  private legs: Float64Array;
+  /** The place asked for last: several ask for the same one after another. */
+  private lastX = NaN;
+  private lastZ = NaN;
   s = 0;
   d = 0;
   /** What the shape is told: from its beginning to its end (0 to 5000) between the borders, where one country goes over into the next (`EDGE` m on either side): a fjord told for the last kilometre was lost in that. */
@@ -957,6 +962,10 @@ class Along {
       w = Math.ceil((Math.max(...P.map((p) => p[0])) + 3600 - x0) / 100),
       h = Math.ceil((Math.max(...P.map((p) => p[1])) + 3600 - z0) / 100);
     this.box = [x0, z0, w, h];
+    this.legs = Float64Array.from({ length: n * 5 }, (_, q) => {
+      const [a, b] = [P[Math.floor(q / 5)], P[Math.floor(q / 5) + 1]], vx = b[0] - a[0], vz = b[1] - a[1];
+      return [a[0], a[1], vx, vz, vx * vx + vz * vz || 1][q % 5];
+    });
     this.near = new Int16Array(w * h);
     for (let j = 0; j < h; j++)
       for (let i = 0; i < w; i++) {
@@ -973,16 +982,20 @@ class Along {
     return [a[0] + (b[0] - a[0]) * (t - i), a[1] + (b[1] - a[1]) * (t - i), (q[0] - p[0]) / l, (q[1] - p[1]) / l];
   }
   ask(x: number, z: number) {
+    if (x === this.lastX && z === this.lastZ) return;
+    (this.lastX = x), (this.lastZ = z);
     const [x0, z0, w, h] = this.box,
-      P = this.P,
-      n = P.length - 1,
+      L = this.legs,
+      n = L.length / 5,
       c = this.near[Math.min(h - 1, Math.max(0, Math.floor((z - z0) / 100))) * w + Math.min(w - 1, Math.max(0, Math.floor((x - x0) / 100)))];
     let best = 1e18;
     for (let i = Math.max(1, c - 7); i <= Math.min(n, c + 8); i++) {
-      const [ax, az] = P[i - 1],
-        vx = P[i][0] - ax,
-        vz = P[i][1] - az,
-        l2 = vx * vx + vz * vz || 1;
+      const o = (i - 1) * 5,
+        ax = L[o],
+        az = L[o + 1],
+        vx = L[o + 2],
+        vz = L[o + 3],
+        l2 = L[o + 4];
       let t = ((x - ax) * vx + (z - az) * vz) / l2;
       // (before its beginning and beyond its end it goes straight on)
       t = Math.max(i === 1 ? -200 : 0, Math.min(i === n ? 200 : 1, t));
@@ -1090,16 +1103,8 @@ export function floodedAt(x: number, z: number) {
   const s = o.way.in(o.way.s);
   return s < -400 || s > LONG + 400 || Math.abs(o.way.d) > 2600 ? -1 : floodStands({ x, z, s, d: o.way.d * o.side }) * smooth(s > 880 && s < 1620 ? 8.5 : 10.5, s > 880 && s < 1620 ? 11 : 15, Math.abs(o.way.d));
 }
-/** Whether a place lies at one of the flooded forest's two ends, or beyond them. */
-export function floodEnd(x: number, z: number) {
-  const o = ways.get(FLOODED);
-  if (!o) return false;
-  o.way.ask(x, z);
-  const s = o.way.in(o.way.s);
-  return !DROWNS && (s < 40 || s > LONG - 40);
-}
 /** Whether half-grown trees may stand there. */
-export function floodHalf(x: number, z: number) { const o = ways.get(FLOODED); if (!o || !DROWNS) return true; o.way.ask(x, z); return floodYoung(o.way.in(o.way.s)); }
+export function floodHalf(x: number, z: number) { const o = ways.get(FLOODED); if (!o) return true; o.way.ask(x, z); return floodYoung(o.way.in(o.way.s)); }
 /** How high the great canyon's rim lies (m; far below everything where there is none): its rock is coloured in bands from there down (ground.ts). To be asked once the land is set. */
 export function rimOf(route: Route | undefined, ground: (x: number, z: number) => number) {
   let from = 0;
@@ -1489,7 +1494,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         }
       }
       // (the meadows at the flooded forest's two ends)
-      if (DROWNS && region[c] === FLOODED && depth[c] >= 1) {
+      if (region[c] === FLOODED && depth[c] >= 1) {
         const o = ways.get(region[c]);
         if (o && (o.way.ask(x, z), floodIn(o.way.in(o.way.s)) + 120 * (vnoise(x / 70, z / 70, 593) - 0.5) < 740)) return IDS[FLOODED - 1][1];
       }

@@ -10,18 +10,20 @@ import { ALOFT } from "../vista/aloft";
 import { biomeAt, land, landFromWorld, onTop, setLand, shaped, tops } from "../vista/land";
 import { grove } from "./groves";
 import { aloftAt, roomAloft } from "./island";
-import { begin, spot, spots } from "./survey";
+import { type Spot, begin, spot, spots } from "./survey";
 import { landsIn, native } from "./lands";
 import { lowIn } from "./low";
 import { pack, settled, unpack } from "./pack";
 import { climbs } from "./climb";
 import { eased } from "./eased";
 import { type Road, dams, dayOf, firstTo, gorge, plots, road, spur } from "./road";
+import { sewn } from "./motion/cloth";
 import { posesOf } from "./poses";
 import { REGIONS, countries as laid, placed, shapeOf, withTables } from "./regions";
 import { LONG } from "./newlands";
 import { countries, show } from "./show";
 import { WAITING, site } from "./sites";
+import { lasting, plainerOf } from "./plainer";
 import { grown } from "./trees";
 import { WADE, coarser, farther } from "./wade";
 import { filler } from "../concept/stage/stormfill";
@@ -109,7 +111,22 @@ function work(job: any) {
       parts = job.land.route?.parts,
       last = parts && placed(REGIONS[parts[parts.length - 1].region].name, LONG, 0),
       done = last ? coarseAt.reduce((a, s, i) => (Math.hypot(coarse[i][0] - last.x, coarse[i][1] - last.z) < a[0] ? [Math.hypot(coarse[i][0] - last.x, coarse[i][1] - last.z), s] : a), [1e9, 1e9])[1] - 1700 : 1e9;
-    post({ coarse, coarseAt, from, spots: job.spots ?? onTop(() => spots((s) => pointAt(coarse, coarseAt, s), Math.min(job.km * 1000, all - from, parts ? parts[parts.length - 1].to : 1e9, done))) });
+    const point = (s: number) => pointAt(coarse, coarseAt, s) as [number, number],
+      // (the day ends where its last country does. It ended 2 km beyond the last place that was found, and places were looked for as far as 40 km only: with the new countries, which are twice as long, a day has 43, and the last one or two of them were cut off.
+      // On 27 December 2026 that was the whole of the flooded forest and of the golden plains)
+      ends = parts ? Math.min(all - from, parts[parts.length - 1].to, done + 2000) : 0,
+      chosen = (): Spot[] => {
+        const l = spots(point, Math.min(job.km * 1000, all - from, parts ? parts[parts.length - 1].to : 1e9, done));
+        // (and each of the long ones has a place on the bar, also one without a grand view, such as a wood in the water: the best of its middle half)
+        parts?.forEach((q: { to: number }, i: number) => {
+          const a = i ? parts[i - 1].to : 0, long = Math.min(q.to, ends) - a;
+          if (long < 4000 || l.some((o) => o.at > a && o.at < q.to)) return;
+          const all: Spot[] = []; for (let s = a + long / 4; s < a + (3 * long) / 4; s += 200) all.push(spot(point, s));
+          l.push(all.reduce((o, p) => (p.score > o.score ? p : o)));
+        });
+        return l.sort((a, b) => a.at - b.at);
+      };
+    post({ coarse, coarseAt, from, ends, spots: job.spots ?? onTop(chosen) });
   } else if (job.type === "spot") {
     post({ spot: onTop(() => spot((s) => pointAt(job.coarse, job.coarseAt, s), job.at, job.built)) });
   } else if (job.type === "show") {
@@ -198,7 +215,13 @@ function work(job: any) {
     // (a house on a floating island stands on that; the island itself, and a bridge, over the land)
     const make = () => site(job.way, job.seed, job.kind, false, job.nth, job.lane),
       o = /^(isle|ropes|stones)\b/.test(job.kind ?? "") ? make() : onTop(make);
-    post({ site: o }, o ? [o.near, o.far, ...o.turns.map((t) => t.built)].flatMap((b) => [b.pos.buffer, b.nor.buffer, b.col.buffer, b.more.buffer, b.idx.buffer]) : []);
+    // (what is seen from kilometres off, once more with fewer triangles: works.ts)
+    if (o && lasting(o)) o.plainer = plainerOf(o.near);
+    post({ site: o }, o ? [o.near, o.far, ...(o.plainer ?? []).map((p) => p.built), ...o.turns.map((t) => t.built)].flatMap((b) => [b.pos.buffer, b.nor.buffer, b.col.buffer, b.more.buffer, b.idx.buffer]) : []);
+  } else if (job.type === "cloth" && !job.parts) post({ ok: true });
+  else if (job.type === "cloth") {
+    const d = sewn(job);
+    post({ sewn: d }, [d.Q.buffer, d.is.buffer, ...d.kept.map((k) => k.P.buffer)] as ArrayBuffer[]);
   } else if (job.type === "beast") {
     const b = posesOf(job.kind, job.detail);
     post({ beast: b }, [b.p.buffer, b.f.buffer, b.pos.buffer, b.col.buffer, b.flow.buffer, b.idx.buffer]);

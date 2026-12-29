@@ -6,6 +6,8 @@ import { clamp, lerp, soft } from "./gaits";
 import { over, reaches, upward } from "./leap";
 import { Mover, turned } from "./mover";
 type M3 = [V3, V3, V3];
+/** So far before and after a place it is asked which way the way goes there (m of the body). */
+const TURN = 2.2;
 const TICK = 1 / 60, RAD = Math.PI / 180, add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k], dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (a: V3): V3 => mul(a, 1 / (Math.hypot(...a) || 1)), cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], near = (a: number, b: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const by = (r: M3, v: V3): V3 => [0, 1, 2].map((i) => r[0][i] * v[0] + r[1][i] * v[1] + r[2][i] * v[2]) as V3, blend = (a: M3, b: M3, k: number): M3 => { const x = add(mul(a[0], 1 - k), mul(b[0], k)), y = unit(add(mul(a[1], 1 - k), mul(b[1], k))), u = unit(sub(x, mul(y, dot(x, y)))); return [u, y, cross(u, y)]; };
 /** How strong a leap a gap takes, and how fast one has to be for it (m/s). */
@@ -27,7 +29,12 @@ export class Guide {
   get v() { return this.m.v; }
   /** They stand, and are not about to go. */
   get still() { return this.m.rests && !this.m.leaping && this.asks < 0.06; }
-  private place(s: number): { x: number; z: number; yaw: number } { const [ax, az] = this.at(s - 0.5), [bx, bz] = this.at(s + 0.5), [x, z] = this.at(s), yaw = Math.atan2(bx - ax + 1e-9, bz - az), l = this.lane(s), turn = Math.atan2(this.lane(s + 0.4) - this.lane(s - 0.4), 0.8); return { x: x + Math.cos(yaw) * l, z: z - Math.sin(yaw) * l, yaw: yaw + turn }; }
+  /** Where they are to be at a metre of the way, and which way they go there. (Beside the way round a sharp bend the next place lay behind them, on the inner side of it, for what is beside turned within a metre: one of the three went round and round it, we waited for him, and the walk
+   * crawled for as long as one looked on: the tester, 2026-12-27, great canyon of 31 December. So the side turns over some metres, but not by a gap, where every step counts.) */
+  private place(s: number): { x: number; z: number; yaw: number } {
+    const g = this.gaps[0], l = this.lane(s), r = !g || this.over ? (this.over ? 0.5 : TURN) : clamp(g.s0 - s - 3, 0.5, TURN), [ax, az] = this.at(s - r), [bx, bz] = this.at(s + r), [x, z] = this.at(s), yaw = Math.atan2(bx - ax + 1e-9, bz - az), turn = Math.atan2(this.lane(s + 0.4) - this.lane(s - 0.4), 0.8);
+    return { x: x + Math.cos(yaw) * l, z: z - Math.sin(yaw) * l, yaw: yaw + turn };
+  }
   /** So far before a gap one stands who is to leap over it. */
   runUp(g: Gap) { return clamp(0.62 * asks(g, this.m.pull).need, 0.35, Math.max(0.35, g.before - 0.35)); }
   /** They are there at once (a moment of the world, `t`), and stand. */
@@ -65,7 +72,7 @@ export class Guide {
     for (const f of [0, 1] as const) if (m.feet[f].down && !was[f]) {
       this.contacts.push({ x: m.feet[f].x, z: m.feet[f].z, yaw: m.feet[f].yaw, foot: f }); if (this.set === f && this.leaping && !this.over) this.go(this.leaping.g, this.leaping.much); }
     if (this.set !== undefined && this.over && m.leaping) this.set = undefined;
-    { const c = Math.cos(p.yaw), s = Math.sin(p.yaw); void x, z; this.s += clamp((m.x - p.x) * s + (m.z - p.z) * c, -0.1, 0.4); } this.metres.push({ t: this.t0 + m.t * this.slow, s: this.s });
+    { const c = Math.cos(p.yaw), s = Math.sin(p.yaw); void x, z; /* (whoever goes gets on, whichever way they are turned: nobody goes round and round a place) */ const least = !g && !this.over && m.v > 0.4 && v > 0.4 && Math.hypot(m.x - p.x, m.z - p.z) < 2.5 ? 0.2 * m.v * TICK : -0.1; this.s += clamp((m.x - p.x) * s + (m.z - p.z) * c, least, 0.4); } this.metres.push({ t: this.t0 + m.t * this.slow, s: this.s });
   }
   /** A gap they will leap over whatever comes. */ private sure?: Gap;
   private toEdge(g: Gap) { const x = g.a.x - this.m.x, z = g.a.z - this.m.z, d = Math.hypot(x, z), on = Math.sin(g.yaw) * x + Math.cos(g.yaw) * z; return on < 0 ? on : lerp(on, d, soft(0.5, 1.6, d)); }

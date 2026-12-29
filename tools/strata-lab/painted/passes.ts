@@ -69,7 +69,7 @@ export async function passes(r: THREE.WebGLRenderer, world: THREE.Scene, draw: (
       let n = names.get(s);
       if (n === undefined) {
         const text = ((s.children[0] as THREE.Mesh)?.material as THREE.ShaderMaterial | undefined)?.fragmentShader ?? "";
-        names.set(s, (n = KNOWN.find(([k]) => text.includes(k))?.[1] ?? (s.children.length > 1 ? "far woods' shadows" : `? ${text.slice(0, 60)}`)));
+        names.set(s, (n = s.name || (KNOWN.find(([k]) => text.includes(k))?.[1] ?? (s.children.length > 1 ? "far woods' shadows" : `? ${text.slice(0, 60)}`))));
       }
       return n;
     };
