@@ -14,7 +14,7 @@ class Wings {
   x = 0; y = 0; z = 0; yaw = 0; tip = 0; lean = 0; v = 0; t = 0; does: Does = "circles"; since = 0; /** What it circles round, how wide, how high, which way. */ round = { x: 0, z: 0, r: 18, h: 26, way: 1 as 1 | -1 }; /** Where it is to come down, or whom it is after. */ to = { x: 0, y: 0, z: 0 }; k = 0; next = 0;
   /** What it has caught, and comes down upon. */ prey?: Body; private clip: number = CLIP.graze; private u = 0; private from: number = CLIP.graze; private fu = 0; private w = 0; private kept: Was[] = []; readonly end = { x: 0, z: 0 }; readonly how; readonly size: number; up = true; private vy = 0;
   constructor(readonly kind: string, size: number, readonly high: (x: number, z: number) => number, readonly seed: number) { this.how = BIRD[kind]; this.size = this.how.size * size; }
-  set(x: number, y: number, z: number, yaw: number) { (this.x = x), (this.y = y), (this.z = z), (this.yaw = yaw); this.v = this.how.soar; this.kept = []; for (let i = 5; i > 0; i--) this.keep(-i * TICK); }
+  set(x: number, y: number, z: number, yaw: number) { (this.x = x), (this.y = y), (this.z = z), (this.yaw = yaw); this.v = this.how.soar; this.end.x = x; this.end.z = z; this.kept = []; for (let i = 5; i > 0; i--) this.keep(-i * TICK); }
   is(d: Does) { if (this.does !== d) (this.does = d), (this.since = this.t); }
   private go(clip: number, u: number) { if (clip !== this.clip) (this.from = this.clip), (this.fu = this.u), (this.w = 1), (this.clip = clip), (this.u = u); }
   /** Flies on at that pace, toward that way and slope, as sharp as it can. */

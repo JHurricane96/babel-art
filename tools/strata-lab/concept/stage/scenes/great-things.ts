@@ -43,9 +43,11 @@ export default (view: string): Stage => {
     // the back row stands on a rise, so that it is seen over the front one
     y = (_x: number, z: number) => { const t = Math.min(1, Math.max(0, (-z - gap * 0.02) / (gap * 0.42))); return rows < 2 ? 0 : up * t * t * (3 - 2 * t); },
     fov = 26, need = Math.max(wide / (16 / 9), (up + tall) * 1.25) * (one ? 0.85 : 1.02), dist = need / 2 / Math.tan((fov * Math.PI) / 360) + gap * 0.5;
+  // (--view=NAME:SEED:near : by itself as somebody passing sees it, from 3 m above the ground, a little to one side)
+  const near = view.split(":")[2] === "near", from = near ? F[0].r + Math.max(9, tall * 0.55) : 0;
   return {
     name,
-    camera: { at: [0, up * 0.5 + tall * (one || rows < 2 ? 0.55 : 1.15) + dist * (K.up ?? 0.12), dist * (K.tight ?? 1)], look: [0, (rows < 2 ? 0 : up * 0.35) + tall * 0.42, 0], fov, near: 2 },
+    camera: near ? { at: [from * 0.42, 3, from * 0.91], look: [0, Math.min(tall * 0.42, from * 0.42), 0], fov: 55, near: 0.5 } : { at: [0, up * 0.5 + tall * (one || rows < 2 ? 0.55 : 1.15) + dist * (K.up ?? 0.12), dist * (K.tight ?? 1)], look: [0, (rows < 2 ? 0 : up * 0.35) + tall * 0.42, 0], fov, near: 2 },
     sun: { az: K.az, el: K.el, color: "#ffeccb", power: 4, reach: Math.max(wide, gap * 2) * 0.75, centre: [0, 0, 0] },
     sky: { top: "#6a9cd4", low: "#e4e6e0", clouds: 0.3 },
     ambient: { sky: "#b4cdf0", ground: K.ground[0], power: 1.5 },
