@@ -28,6 +28,8 @@ export const bridgeFoot = (seed: number, P: Params = {}) => { const S = bridgePl
 
 const rockbridge: Model = (seed, P) => {
   const Y = yard(seed, P), D = Y.detail, m = Y.m, S = bridgePlan(seed, P), { span, high, wide, side, cut, ph, big, small, tower, sag, bend, holes, beds, bed } = S, L = span / 2;
+  // (x, z, half its length and breadth, how high it shows, how it is turned, how it leans)
+  const fell = Array.from({ length: 5 + Math.floor(5 * h1(ph)) }, (_, i): number[] => { const e = i % 3 ? side : -side, own = e === side ? big : small, front = h1(i * 5.1 + ph) < 0.6 ? 1 : -1, k = 0.5 + 0.9 * h1(i * 7.3 + ph) ** 2, a = h1(i * 3.7 + ph) * TAU; return [front * (wide * (e === side ? 2.9 : 2.4) + 0.7 + 1.5 * h1(i * 2.9 + ph)), e * (L + own * (0.05 + 0.95 * h1(i * 4.3 + ph))), k * 1.25, k * 0.85, k * (0.7 + 0.5 * h1(i * 9.7 + ph)), Math.cos(a), Math.sin(a), 0.5 * (h1(i * 6.1 + ph) - 0.5)]; });
   const top = (z: number) => {
       const t = z / L, b = z * side; // (b > 0: the great pier's side)
       return high + sag * (1 - Math.min(1, t * t)) + tower * smooth(L * 0.95, L + big * 0.45, b) - 0.05 * high * smooth(L, L + small, -b) + 0.9 * Math.sin(z * 0.31 + ph) + 0.5 * Math.sin(z * 0.83 + ph * 2);
@@ -41,39 +43,35 @@ const rockbridge: Model = (seed, P) => {
       f = -join(-f, -(Math.abs(x - bend * (1 - (z / L) ** 2) * 0.6) - half(z, y) - l), 1.4);
       // the openings, worn rounder than wide, each bed its own way
       for (const [c, a, h] of holes) { const q = Math.hypot(Math.abs((z - c) / (a - 0.35 * l - 0.1 * a * smooth(h * 0.5, 0, y))) ** 1.25, (Math.max(0, y) / h) ** 1.35) ** 0.77; f = -join(-f, -(1 - q) * Math.min(a, h) * 0.8, 0.9); }
+      // it stands in what has crumbled off it: a skirt of sand and grit; and whole blocks lie there, half sunk, as they fell
+      f -= 1.5 * smooth(1.7, -0.6, y) ** 2;
+      for (const [cx, cz, a, b, h, c, s, tip] of fell) { const u = (x - cx) * c + (z - cz) * s, v = (z - cz) * c - (x - cx) * s, d = Math.max(Math.abs(u) - a, Math.abs(v) - b, y + tip * u - h, (Math.abs(u) + Math.abs(v)) * 0.707 - 0.58 * (a + b), (y + tip * u + Math.abs(v)) * 0.707 - 0.66 * (h + b * 0.8)); if (d < f) f = d; }
       return f;
     },
     f: Field = ([x, y, z]) => rough(x, y, z) + 0.34 * chips([x / 1.9, y / 1.5, z / 1.9], seed % 97) + 0.5 * (drift([x / 5, y / 7, z / 5], ph) - 0.5);
-  const r = L + Math.max(big, small) * 1.25 + 1.5, X = wide * 3.6 + Math.abs(bend) + 1;
+  // (enough rock is left over each opening, wherever its back dips: no bridge is broken through)
+  for (const o of holes) { let low = 99; for (let k = -8; k <= 8; k++) low = Math.min(low, top(o[0] + (k / 8) * 0.75 * o[1])); o[2] = Math.min(o[2], low - Math.max(S.thick, 2)); }
+  const r = L + Math.max(big, small) * 1.25 + 1.5, X = Math.max(wide * 3.6 + Math.abs(bend) + 1, wide * 2.9 + 4.4);
   carve(m, f, [-X, -2.6, -r], [X, high * 1.2 + Math.max(0, tower) + 2, r], RED_BUDGET.rockbridge[D] * 0.86, {
-    soft: [0.35, 0.5, 0.6][D], play: 0.05, shut: 1.6, dim: 0.42, rough: ([x, y, z]) => rough(x, y, z),
-    look: (p, n, _t, open, k) => {
+    soft: [0.4, 0.65, 0.7][D], play: 0.015, shut: 1.6, dim: 0.42, rough: ([x, y, z]) => rough(x, y, z),
+    look: (p, n, _t, open) => {
       const w = p[1] + 0.35 * Math.sin(p[2] * 0.16 + ph) + 0.25 * Math.sin(p[0] * 0.4), i = bed(w), c = beds[i].c, side_ = 1 - Math.abs(n[1]),
         // dark runs where rain comes down over the edge, and pale sand on what is level
         run = smooth(0.62, 0.9, 0.5 + 0.5 * Math.sin((p[0] + p[2] * 1.3) * 1.9 + 2 * Math.sin(p[2] * 0.7 + ph))) * smooth(0.1, 0.5, h1(Math.floor((p[2] + p[0]) * 0.6 + ph))) * side_ * smooth(0, high * 0.7, p[1]);
-      return tone(mix(mix(tone(c, 0.92 + 0.16 * h1(k * 1.7 + ph)), RED[0], 0.62 * run), RED[4], 0.5 * smooth(0.55, 0.95, n[1])), 0.8 + 0.2 * open);
+      return tone(mix(mix(tone(c, 0.9 + 0.2 * drift([p[0] / 2.3, p[1] / 1.4, p[2] / 2.3], ph)), RED[0], 0.62 * run), RED[4], 0.5 * smooth(0.55, 0.95, n[1])), 0.8 + 0.2 * open);
     },
   });
-  // ---- Steps cut up the face of the great pier, back and forth, to its back
-  const F: Field = ([x, y, z]) => rough(x, y, z), face = (z: number, y: number) => meet(F, [X + 2, y, z], [-1, 0, 0], X * 2 + 2), legs = Math.max(2, Math.round(high / 6)), n = Math.round(high / [0.95, 0.5, 0.3][D]), z0 = side * (L + big * 0.12), z1 = side * (L + big * 0.82);
-  const at = (t: number) => { const q = clamp(t, 0, 0.9999) * legs, e = q - Math.floor(q); return Math.floor(q) % 2 ? lerp(z1, z0, e) : lerp(z0, z1, e); };
-  let last: V3 | undefined; for (let i = 0; i < n; i++) {
-    const t = (i + 0.5) / n, y = (high + 0.3 * Math.min(0, sag)) * (i + 1) / n, z = at(t), p = face(z, Math.max(0.3, y - 0.2)); if (!p) continue;
-    const dz = Math.max(0.36, (Math.abs(z1 - z0) * legs) / n) * 0.56, c = tone(beds[bed(y)].c, 1.12 + 0.12 * h1(i)), o = p[0] + 0.95, q = (x: number, yy: number, e: number): V3 => [x, yy, z + e * dz], low = y - 0.75;
-    quad(m, [q(p[0] - 1.2, y, -1), q(o, y, -1), q(o, y, 1), q(p[0] - 1.2, y, 1)], UP, mix(c, RED[4], 0.45), 1); quad(m, [q(o, y, -1), q(o, y, 1), q(o - 0.5, low, 1), q(o - 0.5, low, -1)], [1, -0.2, 0], [c, c, tone(c, 0.72), tone(c, 0.72)], 0.8);
-    for (const e of [-1, 1]) quad(m, [q(o, y, e), q(p[0] - 1.2, y, e), q(p[0] - 1.2, low, e), q(o - 0.5, low, e)], [0, 0, e], tone(c, 0.86), 0.8);
-    last = p;
-  }
+  const face = (z: number, y: number) => meet(f, [X + 2, y, z], [-1, 0, 0], X * 2 + 2);
   // ---- Homes cut into its foot: a door or a window in a wall of laid stone, with the dark behind it
   if (cut) for (let i = 0; i < Math.round(cut); i++) {
-    const up = i % 3 === 2 ? r_(S.R, 3.4, 5) : i % 3 === 1 ? 2.1 : 0.1, z = side * (L + big * (0.05 + 0.86 * ((i * 0.618 + 0.2) % 1))), p = face(z, up + 0.8); if (!p) continue;
-    const w = up < 1 ? 0.62 : 0.5, h = up < 1 ? 2 : 1.05, x = p[0] + 0.28, c = RED[3], y = up < 1 ? -0.2 : up;
+    const up = i % 3 === 2 ? r_(S.R, 3.4, 5) : i % 3 === 1 ? 2.1 : 0.1, z = side * (L + big * (0.05 + 0.86 * ((i * 0.618 + 0.2) % 1))), w = up < 1 ? 0.62 : 0.5, h = up < 1 ? 2 : 1.05, at = [[-0.8, 0.3], [0.8, 0.3], [-0.6, 0.9], [0.6, 0.9], [0, 0.6]].map(([a, b]) => face(z + a * w, up + b * h)?.[0] ?? -99); if (Math.min(...at) < Math.max(...at) - 1.1) continue; // (only where the rock is flat enough for a wall)
+    const x = lerp(Math.max(...at), at[4], 0.35) + 0.04, c = RED[3], y = up < 1 ? -0.2 : up;
     quad(m, [[x, y, z - w], [x, y, z + w], [x, y + h, z + w * 0.86], [x, y + h, z - w * 0.86]], [1, 0, 0], hex("#241612"), 0.35); for (const e of [-1, 1]) timber(Y, [x, y, z + e * (w + 0.12)], [x, y + h, z + e * (w * 0.86 + 0.12)], 0.26, 0.5, tone(c, 0.9 + 0.1 * h1(i + e))); timber(Y, [x, y + h + 0.1, z - w - 0.35], [x, y + h + 0.1, z + w + 0.35], 0.24, 0.55, hex("#6e4c34"));
     if (Y.lit) quad(Y.glow, [[x + 0.02, y + 0.1, z - w * 0.7], [x + 0.02, y + 0.1, z + w * 0.7], [x + 0.02, y + h * 0.8, z + w * 0.6], [x + 0.02, y + h * 0.8, z - w * 0.6]], [1, 0, 0], tone(hex("#e09a4a"), Y.lit), 1);
   }
-  // what has come down from it
-  for (let i = 0; i < [6, 16, 34][D]; i++) { const a = h1(i * 3.3 + ph) * TAU, e = i % 2 ? side : -side, s = 0.25 + 1.1 * h1(i * 7.1 + ph) ** 3, z = e * (L + (e === side ? big : small) * 0.5) + Math.cos(a) * (big * 0.9 + 2), x = Math.sin(a) * (wide * 2.6 + 1.5 + 2 * h1(i)); if (Math.abs(z) < L * 0.8 && s > 0.7) continue; chunk(m, [x, s * 0.25, z], [s * 1.15, s * 0.75, s], i + ph, ramp(RED, 0.2 + 0.6 * h1(i * 1.7)), D < 2); }
-  void last; return built(Y, [0, 0], 2.5);
+  // the small of what has come down from it, half in the sand and most of it close in
+  for (let i = 0; i < [6, 22, 48][D]; i++) { const [cx, cz, a, b] = fell[i % fell.length], t = h1(i * 3.3 + ph) * TAU, q = 1.1 + 1.6 * h1(i * 5.9 + ph) ** 2, s = 0.12 + 0.3 * h1(i * 7.1 + ph) ** 2; chunk(m, [cx + Math.cos(t) * a * q, s * 0.1, cz + Math.sin(t) * b * q], [s * 1.15, s * 0.8, s], i + ph, ramp(RED, 0.12 + 0.35 * h1(i * 1.7)), D < 2); }
+  return built(Y, [0, 0], 2.5);
 };
 
 // ------------------------------------------------------------ the boulders
@@ -109,7 +107,14 @@ export function pilePlan(seed: number, P: Params = {}) {
       const over = Math.max(0, y + b.r[1] * 0.8 - cap - (last ? 0.9 * size : 0)), cost = v + 4 * over + 0.8 * sink; if (over > size) held = false; if (!best || (held && !best.held) || (held === best.held && cost < best.v)) best = { y, v: cost, c: [x, y - sink, z], held };
     }
     if (!best!.held) continue;
-    b.c = best!.c; balls.push(b); const H0 = H.slice();
+    b.c = best!.c;
+    // (what lies high up lies well over what holds it, and does not lean out half its breadth: it is moved in over its hold, and let down again)
+    if (b.c[1] - b.r[1] > 1.2) for (let t = 0; t < 4; t++) {
+      let e0 = 0, g0 = 0, on = 0; for (const [e, g, lo] of q) { const I = Math.round((b.c[0] + e) / G) + half, J = Math.round((b.c[2] + g) / G) + half; if (I < 0 || J < 0 || I >= W || J >= W || b.c[1] + lo - H[I * W + J] > 0.1 + 0.07 * b.r[0]) continue; (e0 += e), (g0 += g), on++; }
+      if (!on || Math.hypot(e0 / on, g0 / on) < 0.12 * b.r[0]) break; const x = b.c[0] + (0.8 * e0) / on, z = b.c[2] + (0.8 * g0) / on; let y = -9; for (const [e, g, lo] of q) { const I = Math.round((x + e) / G) + half, J = Math.round((z + g) / G) + half; if (I >= 0 && J >= 0 && I < W && J < W) y = Math.max(y, H[I * W + J] - lo); }
+      y -= 0.3 * b.r[1]; if (y > b.c[1] + 0.6 * b.r[1] || !lies(q, x, y, z, b.r[0], H)) break; b.c = [x, y, z];
+    }
+    balls.push(b); const H0 = H.slice();
     const settle = (b: Ball) => { for (const [e, g, , hi] of q) { const I = Math.round((b.c[0] + e) / G) + half, J = Math.round((b.c[2] + g) / G) + half; if (I >= 0 && J >= 0 && I < W && J < W) H[I * W + J] = Math.max(H[I * W + J], b.c[1] + hi); } };
     settle(b);
     // the frost has split some: two halves, face to face, a hand or a man's breadth apart
