@@ -29,6 +29,8 @@ export interface Leg {
   hock?: number;
   /** How far its last bone leans, of what a hoofed foot's does (1); a paw or a column's foot also stays flat on the ground. */
   lean?: number;
+  /** Knee and hock stand out as knobs, as a foal's: how much thinner the leg is close above and below them (0.8). */
+  knob?: number;
   /** A paw that hangs from the wrist when it is lifted, and does not stay level. */
   soft?: boolean;
   /** How far the shoulder blade stands up over the back while this foot carries weight (m). For the skeleton. */
@@ -707,9 +709,10 @@ export function build(b: Build, p: Pose, detail: number): Posed {
         ring(P(0), 0, mus, b.coat),
         ring(mix(P(0), P(1), 0.55), 0, half(mus, r1, 1.04), b.coat),
         ring(P(1), 1, r1, b.coat),
-        ring(mix(P(1), P(2), 0.5), 1, half(r1, r2, 0.92), mix(b.coat, l.low, 0.2), true),
+        // (always twelve rings: the skeleton counts them, painted/wild/rig.ts. With knobs the two next to the joint lie close to it)
+        l.knob ? ring(mix(P(1), P(2), 0.8), 1, [r2[0] * l.knob * 1.06, r2[1] * l.knob * 1.06], mix(b.coat, l.low, 0.35), true) : ring(mix(P(1), P(2), 0.5), 1, half(r1, r2, 0.92), mix(b.coat, l.low, 0.2), true),
         ring(P(2), 2, r2, knee),
-        ring(mix(P(2), P(3), 0.35), 2, r3, l.low, true),
+        l.knob ? ring(mix(P(2), P(3), 0.19), 2, [lerp(r2[0], r3[0], 0.6) * l.knob, lerp(r2[1], r3[1], 0.6) * l.knob], l.low, true) : ring(mix(P(2), P(3), 0.35), 2, r3, l.low, true),
         ring(mix(P(2), P(3), 0.75), 2, r3, l.low, true),
         ring(P(3), 3, r4, l.low),
         ring(mix(P(3), P(4), 0.55), 3, half(r4, r5, 0.88), l.low, l.lean === undefined),
