@@ -20,6 +20,7 @@ HUNTERS["red-fox"] = HUNTERS.fox;
 const HERD_FIRST = /^(caribou|stag|hind)$/;
 type Mood = "grazes" | "looks" | "flees" | "settles";
 class Hunt extends Scene0 {
+  shy = 8;
   long: number; prey: Body[] = []; wolves: Body[] = []; private mood: { is: Mood; since: number; fear: number; next: number; /** When it takes fright. */ alarm: number; slow: number; jink: number; way: number; home: P2 }[] = []; private role: { side: number; lag: number; tired: number; tried: number; done: boolean }[] = [];
   private caught: boolean; private told = -1; private bolted = -1; private one?: Body; private split = 0; private over = -1; private tries = 0; private last = -9; private readonly most: number; private readonly how: (typeof HUNTERS)[string]; private kill?: Body;
   constructor(p: Planned, g: Place) {
