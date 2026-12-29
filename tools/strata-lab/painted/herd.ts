@@ -388,11 +388,15 @@ export class Herd {
     return true;
   };
   live(now: number) {
-    // (called away: one of them a time decides how)
-    const next = this.called?.left.shift();
-    if (this.called && !next) this.called = undefined;
-    if (next) this.away(next, now);
-    for (const a of this.animals) if (!this.called?.left.includes(a)) a.live(now, this.spot, this.clear);
+    // (called away: one of them a time decides how; and a few ways a step, for each is gone through among all the others: fourteen of them at once were a step of ten milliseconds)
+    if (this.called && !this.called.now && !this.called.left.length) this.called = undefined;
+    if (this.called) this.away(this.called, now);
+    // (what next: it is asked half a second before it is due, and only one is told in a step, unless it is due)
+    let told = false;
+    for (const a of this.animals) {
+      if (a.last.t1 >= now + 0.5 || (told && a.last.t1 > now + 0.2) || a === this.called?.now?.a || this.called?.left.includes(a)) continue;
+      (told = true), a.live(now, this.spot, this.clear);
+    }
     // (it drifts as it grazes, a few metres a minute)
     if (now > this.restless) {
       this.restless = now + 35 + 60 * this.R();
@@ -403,7 +407,7 @@ export class Herd {
       if (this.land.free(x, z)) (this.home = { x, z }), (this.drift = w);
     }
   }
-  private called?: { dx: number; dz: number; at: number; front: number; left: Animal[]; gone: Animal[] };
+  private called?: { dx: number; dz: number; at: number; front: number; left: Animal[]; gone: Animal[]; /** Who decides just now, what it did before, and how many ways it has tried. */ now?: { a: Animal; was: ReturnType<Animal["kept"]>; back: number; k: number } };
   /** All of them off, by so much, those in front first: each keeps about its place among the others. False if the land does not allow it, or they are off already. */
   run(dx: number, dz: number, now: number) {
     if (this.called) return false;
@@ -417,27 +421,32 @@ export class Herd {
     this.drift = Math.atan2(dx, dz);
     return true;
   }
-  private away(a: Animal, now: number) {
-    const { dx, dz, at, front, gone, left } = this.called!,
-      l = Math.hypot(dx, dz) || 1,
-      back = front - (a.end.x * dx + a.end.z * dz) / l,
-      was = a.kept(),
+  private away(called: NonNullable<Herd["called"]>, now: number) {
+    const { dx, dz, at, front, gone, left } = called,
+      l = Math.hypot(dx, dz) || 1;
+    if (!called.now) {
+      const a = left.shift()!;
+      called.now = { a, was: a.kept(), back: front - (a.end.x * dx + a.end.z * dz) / l, k: 0 };
+    }
+    const c = called.now,
+      { a, was, back } = c,
       stay = [...gone, ...left];
     // (a little later, or a little to the side, until its way is clear of all of them)
-    for (let k = 0; k < 14; k++) {
-      const side = (k % 2 ? 1 : -1) * Math.ceil((k % 5) / 2) * this.apart * 0.8,
+    for (let n = 0; n < 3 && c.k < 14; n++, c.k++) {
+      const { k } = c,
+        side = (k % 2 ? 1 : -1) * Math.ceil((k % 5) / 2) * this.apart * 0.8,
         x = was.end.x + dx + (dz / l) * side,
         z = was.end.z + dz - (dx / l) * side,
         from = Math.max(now + 0.05, at + Math.min(3, back * 0.1) + 0.5 * a.R() + Math.floor(k / 5) * 1.1);
       if (!this.open(was.end.x, was.end.z, x, z, this.land.over) || !this.land.free(x, z)) continue;
       a.go(x, z, l > 25, from);
-      if (this.clear(a, stay, from, 0.45)) return void gone.push(a);
+      if (this.clear(a, stay, from, 0.45)) return gone.push(a), void (called.now = undefined);
       a.back(was);
       was.acts = was.acts.map((q) => ({ ...q }));
       was.end = { ...was.end };
     }
     // (it stays, then, and comes after them by and by, grazing)
-    gone.push(a);
+    if (c.k >= 14) gone.push(a), (called.now = undefined);
   }
   /** It comes running to where it is at home, from `dx`, `dz` metres off. */
   arrive(dx: number, dz: number, now: number) {

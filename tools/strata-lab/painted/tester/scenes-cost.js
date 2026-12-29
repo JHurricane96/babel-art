@@ -9,7 +9,7 @@ for (const [km, pace = 1, metres = 1000] of o.at) for (const off of o.off ? [fal
   S.off = off; P.walk(false, pace); P.eye.up = 1.7; const t0 = performance.now(); void P.seek((km + 6) * 1000); await rest(1500); void P.seek(km * 1000); let there = false; for (let k = 0; performance.now() - t0 < o.wait * 1000; k++) { await rest(5); if (k > 4 && P.ready() && P.aim() === undefined && Math.abs(P.where().day - km * 1000) < 250) { there = true; break; } }
   if (!there) { out.push(`${km} km: NOT there`); continue; }
   P.walk(true, pace); const from = P.where().day, all = []; for (let k = 0; k < 30 * 600 && P.where().day < from + metres; k++) {
-    for (const n in now) delete now[n]; const t = performance.now(); P.step(1 / 30); const step = performance.now() - t; P.set({ time: P.time() + 1 / 30 }); if (k > 30) all.push({ step, on: S.on.length, ...now, s: P.where().day }); if (k % 4 === 0) await rest(); if (k % 30 === 0 && P.busy() && !P.ready()) await rest(20);
+    for (const n in now) delete now[n]; const t = performance.now(); P.onward(1 / 30); const step = performance.now() - t; P.set({ time: P.time() + 1 / 30 }); if (k > 30) all.push({ step, on: S.on.length, ...now, s: P.where().day }); if (k % 4 === 0) await rest(); if (k % 30 === 0 && P.busy() && !P.ready()) await rest(20);
   }
   P.walk(false); const q = (n) => { const l = all.map((a) => a[n] ?? 0); return `${n} ${f1(of(l, 0.5))} / ${f1(of(l, 0.95))} / ${f1(of(l, 0.999))} / ${f1(Math.max(...l))}`; };
   out.push(`${km} km, ${pace}x, ${metres} m, ${off ? "WITHOUT the scenes" : "with the scenes"}: ${all.length} steps; ms, middle / 95 % / 99.9 % / most: ${["step", "herds", "stage", "search", "play"].map(q).join("; ")}`);

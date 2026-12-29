@@ -175,6 +175,10 @@ export class Band implements Figure {
     for (let i = 0; i < o.pos.length; i += 3) this.large = Math.max(this.large, 1.25 * Math.hypot(o.pos[i], o.pos[i + 1], o.pos[i + 2]));
     this.u.form.value.copy(c.form);
   }
+  /** None of them is anywhere near the picture: nothing of them is worked out, nor drawn (posed.ts goes by how many there are). */
+  rest() { this.g.instanceCount = 0; this.mesh.visible = this.mirror.visible = false; if (this.pools.length) this.pools = []; }
+  /** How far one of such a size reaches from where it stands (m). */
+  reach(size: number) { return this.large * size; }
   private M = new THREE.Matrix4();
   private Q = new THREE.Quaternion();
   private X = new THREE.Vector3();

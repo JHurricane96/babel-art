@@ -69,6 +69,8 @@ export interface Show {
   awake?: boolean;
   /** Where to look: `about`, followed softly. */
   eye?: { x: number; z: number; vx: number; vz: number };
+  /** How far from there nine of ten are (m), and when that was asked. */
+  wide?: { at: number; m: number };
   /** It has been gone through beforehand: then they live for as long before it begins as they did there (s), or it goes another way. */
   as?: number;
   /** The road and ourselves, as they were when it was gone through beforehand. */
@@ -82,7 +84,7 @@ export interface Show {
 }
 /** What the camera and the three are told of a scene: where it is now (`y` over the ground there), what it is worth (0 to 1), whether one should stop for it, and by the page's clock when it began, when its best moment is and when it is over. `view`: the metre of
  * the way from which it is seen best. Not begun: `best` is when it would be if we went on so. */
-export interface Sight { id: string; scene: string; size: Planned["size"]; x: number; y: number; z: number; worth: number; stop: boolean; view: number; begun?: number; best: number; ends: number; /** From its beginning to its best (s). */ lead: number }
+export interface Sight { id: string; scene: string; size: Planned["size"]; x: number; y: number; z: number; worth: number; stop: boolean; view: number; begun?: number; best: number; ends: number; /** From its beginning to its best (s). */ lead: number; /** How far from there those are who take part (m; nine of ten), once it has begun. */ wide: number }
 const turned = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** The scenes call them by the names they had before the artist made them anew (builds.ts knows both). */
@@ -227,6 +229,7 @@ export class Stage {
     for (const o of this.on) {
       const a = o.play.about?.() ?? o.play.home, e = (o.eye ??= { x: a.x, z: a.z, vx: 0, vz: 0 }), t = Math.min(dt, 0.1), W = 2.4;
       for (const [q, vq] of [["x", "vx"], ["z", "vz"]] as const) { const to = e[q] + e[vq] * t, far = clamp(a[q] - to, -14, 14); (e[q] = to + far * Math.min(1, 2 * W * t)), (e[vq] += far * W * W * t); }
+      if (o.begun !== undefined && !(w.now - (o.wide?.at ?? -1e9) < 0.25 && w.now >= o.wide!.at)) { const l = o.play.animals.map((b) => Math.hypot(b.end.x - e.x, b.end.z - e.z)).sort((p, q) => p - q); o.wide = { at: w.now, m: l[Math.ceil(0.9 * l.length) - 1] ?? 0 }; }
     }
     for (const o of this.on) if (!o.awake) {
       const d = Math.hypot(o.p.x - w.x, o.p.z - w.z);
@@ -305,7 +308,7 @@ export class Stage {
     const v = Math.max(0.3, w.going, w.want ?? 0);
     return this.on.filter((o) => !o.over && !o.missed && (o.begun !== undefined || v < FASTEST) && o.play.done(w.now) < 1).map((o): Sight => {
       const { on } = this.view(o.p, w), home = o.eye ?? o.play.home, begun = o.begun, best = begun !== undefined ? begun + o.scene.best : w.now + Math.max(o.scene.best, (on - w.along) / v);
-      return { id: o.id, scene: o.scene.name, lead: o.scene.best, size: o.scene.size, x: home.x, y: this.house.place.height(home.x, home.z), z: home.z, worth: o.p.worth, stop: !!o.p.stop, view: on, begun, best, ends: best - o.scene.best + (o.scene.long[0] + o.scene.long[1]) / 2 };
+      return { id: o.id, scene: o.scene.name, lead: o.scene.best, size: o.scene.size, x: home.x, y: this.house.place.height(home.x, home.z), z: home.z, worth: o.p.worth, stop: !!o.p.stop, view: on, begun, best, ends: best - o.scene.best + (o.scene.long[0] + o.scene.long[1]) / 2, wide: o.wide?.m ?? 0 };
     }).sort((a, b) => a.best - b.best);
   }
   private larger(p: Planned, scene: Scene): Planned {

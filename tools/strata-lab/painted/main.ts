@@ -517,6 +517,7 @@ function* shades(at: { x: number; z: number }, range: 0 | 1, box: Box) {
 }
 /** Where we were when the sharp shadows were last laid, and how high they lay (m). */
 let lain = { x: NaN, y: 0, z: 0 };
+const SIDES = new THREE.Frustum(), SEEN = new THREE.Matrix4(), MID = new THREE.Vector3();
 function draw(dt: number) {
   time += dt;
   frames++;
@@ -531,7 +532,9 @@ function draw(dt: number) {
   EYE.value.copy(cam.position);
   if (dev) works.points = dev.main.height / (2 * Math.tan((cam.fov * deg) / 2));
   caveGlow(cavern, AIR.here.value, eye.x + origin.x, eye.z + origin.z, calm ?? time, cam);
-  herds.tell(time);
+  // (whoever is far beside the picture, or behind us, rests)
+  cam.updateMatrixWorld(); const [right1, left1, , , , back1] = SIDES.setFromProjectionMatrix(SEEN.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)).planes;
+  herds.tell(time, (x, y, z, r) => (MID.set(x - origin.x, y, origin.z - z), [right1, left1, back1].every((p) => p.distanceToPoint(MID) > -r)));
   // (what stands where something is being built goes in some 2.5 s)
   wood.leave(dt / 2.5), low.leave(dt / 2.5);
   {

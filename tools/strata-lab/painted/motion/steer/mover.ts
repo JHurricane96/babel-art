@@ -6,8 +6,8 @@ import { BODY, type Joint, type Pose, type V3 } from "../stride";
 import { type Gait, RAD, type S3, above, bump, clamp, clears, fades, gait, lerp, rolled, soft, stands, standsIn, tilts, toesUp, wave, way } from "./gaits";
 import { type Foot5, Hop, Leap, SETTLES, along, carries, pushing, reaches, settles, strength, over, upward } from "./leap";
 type M3 = [V3, V3, V3];
-const G = 9.81, LEG = BODY.thigh + BODY.shin, add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k], dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (a: V3): V3 => mul(a, 1 / (Math.hypot(...a) || 1)), cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const by = (r: M3, v: V3): V3 => [0, 1, 2].map((i) => r[0][i] * v[0] + r[1][i] * v[1] + r[2][i] * v[2]) as V3;
+const G = 9.81, LEG = BODY.thigh + BODY.shin, add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k], dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (a: V3): V3 => mul(a, 1 / (Math.hypot(a[0], a[1], a[2]) || 1)), cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const by = (r: M3, v: V3): V3 => [r[0][0] * v[0] + r[1][0] * v[1] + r[2][0] * v[2], r[0][1] * v[0] + r[1][1] * v[1] + r[2][1] * v[2], r[0][2] * v[0] + r[1][2] * v[1] + r[2][2] * v[2]];
 /** Where x, y and z go for a part that is turned to the right, leans ahead and tips to the right (degrees). */
 export const turned = (yaw: number, lean: number, roll: number): M3 => { const y = unit([Math.sin(lean * RAD), 1, Math.sin(roll * RAD)]), f: V3 = [Math.cos(yaw * RAD), 0, Math.sin(yaw * RAD)], x = unit(sub(f, mul(y, dot(f, y)))); return [x, y, cross(x, y)]; };
 /** A bone that points along `d`, its x toward `f`. */

@@ -8,8 +8,8 @@ import { Mover, turned } from "./mover";
 type M3 = [V3, V3, V3];
 /** So far before and after a place it is asked which way the way goes there (m of the body). */
 const TURN = 2.2;
-const TICK = 1 / 60, RAD = Math.PI / 180, add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k], dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (a: V3): V3 => mul(a, 1 / (Math.hypot(...a) || 1)), cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], near = (a: number, b: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a));
-const by = (r: M3, v: V3): V3 => [0, 1, 2].map((i) => r[0][i] * v[0] + r[1][i] * v[1] + r[2][i] * v[2]) as V3, blend = (a: M3, b: M3, k: number): M3 => { const x = add(mul(a[0], 1 - k), mul(b[0], k)), y = unit(add(mul(a[1], 1 - k), mul(b[1], k))), u = unit(sub(x, mul(y, dot(x, y)))); return [u, y, cross(u, y)]; };
+const TICK = 1 / 60, RAD = Math.PI / 180, add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k], dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (a: V3): V3 => mul(a, 1 / (Math.hypot(a[0], a[1], a[2]) || 1)), cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], near = (a: number, b: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a));
+const by = (r: M3, v: V3): V3 => [r[0][0] * v[0] + r[1][0] * v[1] + r[2][0] * v[2], r[0][1] * v[0] + r[1][1] * v[1] + r[2][1] * v[2], r[0][2] * v[0] + r[1][2] * v[1] + r[2][2] * v[2]], blend = (a: M3, b: M3, k: number): M3 => { const x = add(mul(a[0], 1 - k), mul(b[0], k)), y = unit(add(mul(a[1], 1 - k), mul(b[1], k))), u = unit(sub(x, mul(y, dot(x, y)))); return [u, y, cross(u, y)]; };
 /** How strong a leap a gap takes, and how fast one has to be for it (m/s). */
 const asks = (g: Gap, pull: number) => { const D = Math.hypot(g.b.x - g.a.x, g.b.z - g.a.z), much = clamp((D - 0.8) / 1.7, 0.1, 1), rise = g.b.y - g.a.y, up = over(upward(much, pull), rise, pull), F = (1.04 * up + Math.sqrt(Math.max(0.5, up * up - 2 * pull * rise))) / pull; /* (the push itself adds to the speed) */ return { D, much, need: clamp((D - 0.42 - reaches(3, much)) / F - 0.3 - 0.6 * much, 1, 4.6) }; };
 export class Guide {
@@ -84,7 +84,7 @@ export class Guide {
   /** Toward the way a little ahead of them. */
   private ahead() { const m = this.m, q = this.place(this.s + 0.6 + 0.4 * m.v), dx = q.x - m.x, dz = q.z - m.z; return Math.hypot(dx, dz) > 0.2 ? Math.atan2(dx, dz) : q.yaw; }
   /** Where the hips are; which way they go. */
-  hips(t: number): V3 { const o = this.raw(t); return [o.at[0], o.at[1] + BODY.stand, o.at[2]]; }
+  hips(t: number): V3 { const at = this.kept.find((q) => q.t === t)?.o.at ?? this.shown.where(this.own(t)); return [at[0], at[1] + BODY.stand, at[2]]; }
   heading(t: number) { return this.raw(t).yaw; }
   private kept: { t: number; o: Pose }[] = [];
   private raw(t: number): Pose { const was = this.kept.find((q) => q.t === t); if (was) return was.o; const o = this.shown.pose(this.own(t)); if (this.own(t) > this.shown.known + 1e-6) return o; this.kept.push({ t, o }); if (this.kept.length > 12) this.kept.shift(); return o; }
