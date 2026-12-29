@@ -63,7 +63,7 @@ export class Body {
     // (a giraffe's neck swung at the other: `swing` -1 drawn back, 1 against it; `beside`: on which side that one stands)
     else if (I === "necks") { const q = this.swing, back = clamp(-q), hit = clamp(q); say({ much: 1, neck: 60 - 16 * back - 38 * hit, nose: -20 + 10 * back - 22 * hit, turn: this.beside * (72 * hit - 62 * back), tilt: this.beside * (18 * hit - 10 * back), roll: this.beside * (-3 * back - 4 * hit), lowF: 0.03 * L * hit, tail: 0.3, tailMuch: 1 }); }
     // (its muzzle up under its mother, butting now and then, the tail going)
-    else if (I === "suckles") { const q = Math.max(0, Math.sin(this.t * 2.3 + this.seed)) ** 6; say({ much: 1, lowF: 0.06 * L, neck: 6 + 9 * q, nose: 26 + 10 * q, turn, tail: 0.3 + 0.3 * Math.sin(this.t * 19), tailMuch: 1 }); }
+    else if (I === "suckles") { const q = Math.max(0, Math.sin(this.t * 2.3 + this.seed)) ** 6, trunk = /elephant/.test(this.kind); /* (an elephant's drinks with its mouth, the trunk up out of the way) */ if (trunk) this.nosing = [30, 88, 142, 176 + 10 * q]; say({ much: 1, lowF: trunk ? 0 : 0.06 * L, neck: trunk ? c.look[0] + 5 * q : 6 + 9 * q, nose: trunk ? c.look[1] + 16 + 7 * q : 26 + 10 * q, turn: trunk ? 0.4 * turn : turn, tail: 0.3 + 0.3 * Math.sin(this.t * 19), tailMuch: 1 }); }
     // (flat on the ground, ears back: it hopes nobody has seen it)
     else if (I === "crouches") say({ much: 1, lowH: 0.36 * L, lowF: 0.42 * L, bow: 6, neck: -4, nose: -8, tail: 0, tailMuch: 1 });
     // (against a trunk: up and down, side to side)
