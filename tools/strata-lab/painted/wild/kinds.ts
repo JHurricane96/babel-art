@@ -45,6 +45,8 @@ export interface Planned {
   seed: number;
   /** From which metre of the road to which it can be seen, nothing standing in between. */
   seen: [from: number, to: number];
+  /** So far from the road it is at its best moment (m), if that has been tried (stage.ts); else as far as its middle. */
+  off?: number;
   /** How much it is worth looking at (0 to 1): the camera and the three go by it. */
   worth: number;
   /** The three stop and watch, at a pace at which they can. */

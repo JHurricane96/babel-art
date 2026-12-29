@@ -242,8 +242,9 @@ export class Herds {
   stage: Stage = new Stage(SCENES, {
     place: {
       height: (x, z) => this.g.height(x, z),
-      deep: (x, z) => (this.g.kind(x, z) === 255 ? this.g.deep(x, z) : 0),
-      free: (x, z, r) => this.free(x, z) && !(r > 2.2 && this.g.crowns(x, z, r)) && !(this.g.low(x, z, 0.4) > this.g.height(x, z) + 0.7) && !this.g.homes().some((o) => Math.hypot(o.x - x, o.z - z) < 24 + r),
+      // (a rice field or a flat is a hand deep, whatever the land has under it: peacocks and herons stood five metres down in there, 20261229, 23.75 km)
+      deep: (x, z) => (this.g.kind(x, z) !== 255 ? 0 : this.g.film(x, z) ? 0.1 : this.g.deep(x, z)),
+      free: (x, z, r) => this.free(x, z) && !this.g.field(x, z) && !(r > 2.2 && this.g.crowns(x, z, r)) && !(this.g.low(x, z, 0.4) > this.g.height(x, z) + 0.7) && !this.g.homes().some((o) => Math.hypot(o.x - x, o.z - z) < 24 + r),
       // (`Lane` knows it for some hundred metres before us, and to 16 m from it)
       road: (x, z) => { const s = this.lane.by(x, z, 16); if (s === undefined || !this.way) return 40; let d = 40; for (let q = s - 6; q <= s + 6; q += 1.5) { const [a, b] = this.way.at(q); d = Math.min(d, Math.hypot(a - x, b - z)); } return d; },
       ours: (x, z, r, t) => this.lane.ours(x, z, r, t),

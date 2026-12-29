@@ -180,3 +180,16 @@ test("vista saved land: only a record made by the same code, for the same day an
   const a = new Uint8Array(10);
   assert.equal(bytesOf({ a, b: { c: new Float32Array(5), again: a }, n: 3 }), 30);
 });
+
+test("the three stop for what the animals play: once, a little before its best moment, never on a bridge, and go on when it is over", async () => {
+  const { Watch } = await import("../tools/strata-lab/painted/shots.ts"), s = { id: "hunt/1", stop: true, begun: 100, best: 112, ends: 130 }, stands = (w, of, free = () => true, seen = () => true) => { const out = []; let was = false; for (let t = 95; t < 150; t += 1 / 30) { const now = w.step(t, 1.4, t >= 100 && seen(t) ? of : { ...of, begun: undefined }, free(t)); if (now !== was) out.push([now, t]), (was = now); } return out; };
+  const w = new Watch(), a = stands(w, s);
+  assert.equal(a.length, 2); assert.ok(a[0][0] && a[0][1] > 106 && a[0][1] < 111, `stood at ${a[0][1]}`); assert.ok(a[1][1] - a[0][1] <= Watch.HOLD + 0.1 && a[1][1] > 115, `on again at ${a[1][1]}`);
+  assert.equal(stands(w, s).length, 0, "not twice for the same");
+  assert.equal(stands(new Watch(), { ...s, stop: false }).length, 0);
+  assert.equal(stands(new Watch(), s, () => false).length, 0, "not on a bridge");
+  // (over early: they do not stand till the longest time is up)
+  const e = stands(new Watch(), { ...s, ends: 118 }); assert.ok(e[1][1] < 115.2 && e[1][1] > 112);
+  // (somebody else to look at, or it is gone for a second: they stand; for longer: they go on)
+  const w2 = new Watch(); let on = 0; for (let t = 105; t < 125; t += 1 / 30) on += w2.step(t, 1.4, t > 112.5 && t < 113.3 ? undefined : s, true) ? 1 / 30 : 0; assert.ok(on > 11);
+});
