@@ -43,11 +43,11 @@ export function caveIn(s: number, d: number, C = CAVE): number {
 }
 /** The ridge's own surface over the way (m): steep where the road goes in, with a broad shelf over the mouth; no roof is thinner than its rock. */
 export function ridgeAt(s: number, d: number, x: number, z: number): number {
-  const on = Math.abs(d), bow = 70 * (fbm(d / 640 + 3, 1.5, 723 + CAVE.n, 2) - 0.5) + 26 * (vnoise(d / 120, 2.5, 724 + CAVE.n) - 0.5), a = s - CAVE.mouth - bow * smooth(20, 160, on), b = CAVE.out - s - 0.7 * bow * smooth(20, 160, on),
+  const on = Math.abs(d), bow = 70 * (fbm(d / 640 + 3, 1.5, 723 + CAVE.n, 2) - 0.5) + 26 * (vnoise(d / 120, 2.5, 724 + CAVE.n) - 0.5), a = s - CAVE.mouth - bow * smooth(46, 170, on), b = CAVE.out - s - 0.7 * bow * smooth(46, 170, on),
     rough = 1 - Math.abs(2 * vnoise(x / 58, z / 58, 725) - 1), top = CAVE.ridge * (0.62 + 0.7 * fbm(x / 520, z / 520, 726, 3)) + 24 * rough,
     // (a foot of what has fallen down, which leaves the road and the river free; walls with ledges between them, that come and go along it; ribs)
     foot = smooth(24, 74, on), rib = 26 * (vnoise(d / 46, 6.5, 741 + CAVE.n) - 0.5) + 11 * (vnoise(x / 17, z / 17, 727) - 0.5), ledge = 0.5 + 0.5 * smooth(0.35, 0.7, vnoise(d / 150, 9.5, 742 + CAVE.n)), l1 = 58 + 50 * vnoise(d / 190, 4.5, 743 + CAVE.n), l2 = l1 + 34 + 60 * vnoise(d / 230, 7.5, 744 + CAVE.n),
-    face = (q0: number) => { const q = q0 + rib * smooth(6, 40, on + Math.max(0, q0)); return line([[-150, 0], [-30, 11 * foot], [-2, 26 * foot], [2, 40], [12, l1], [12 + 34 * ledge, l1 + 9], [22 + 34 * ledge, l2], [60 + 40 * ledge, l2 + 16], [200, 236], [430, 300]], q); };
+    face = (q0: number) => { const q = q0 + rib * smooth(6, 40, Math.max(0, on - 40) + Math.max(0, q0)); return line([[-150, 0], [-30, 11 * foot], [-2, 26 * foot], [2, 40], [12, l1], [12 + 34 * ledge, l1 + 9], [22 + 34 * ledge, l2], [60 + 40 * ledge, l2 + 16], [200, 236], [430, 300]], q); };
   // (the lesser of its front, its back and its top)
   const h = Math.min(face(a), face(b)); return Math.min(h, lerp(h, top, 0.8));
 }
