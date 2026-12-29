@@ -15,9 +15,11 @@ import { TEAMS } from "./painted-team";
 import { CARAVAN } from "./painted-caravan";
 import { TAME_BEASTS } from "./painted-tame";
 import { CATS } from "./painted-cats";
+import { SMALL_BEASTS } from "./painted-beasts-small";
 import { WARM_BEASTS } from "./painted-beasts-warm";
 import { MORE_BEASTS } from "./painted-beasts-more";
 import { YOUNG } from "./painted-young";
+import { SWIMMERS } from "./painted-swimmers";
 import { SEALING } from "./painted-seals";
 import { WADING } from "./painted-waders";
 import { PEAFOWL } from "./painted-peafowl";
@@ -295,9 +297,9 @@ export interface Beast {
   budget?: number[];
   pose(clip: ClipName, u: number, detail: number): Posed;
 }
-export const STANDING: Record<string, Build> = { bison: BISON, pronghorn: PRONGHORN, gazelle: GAZELLE, wildebeest: WILDEBEEST, zebra: ZEBRA, ...HORSES, ...FAR_BEASTS, ...WASTE_BEASTS, ...GREAT_BEASTS, ...TAME_BEASTS, ...WET_BEASTS, ...CARAVAN, ...YOUNG, ...CATS, ...MORE_BEASTS, ...WARM_BEASTS };
+export const STANDING: Record<string, Build> = { bison: BISON, pronghorn: PRONGHORN, gazelle: GAZELLE, wildebeest: WILDEBEEST, zebra: ZEBRA, ...HORSES, ...FAR_BEASTS, ...WASTE_BEASTS, ...GREAT_BEASTS, ...TAME_BEASTS, ...WET_BEASTS, ...CARAVAN, ...YOUNG, ...CATS, ...MORE_BEASTS, ...WARM_BEASTS, ...SMALL_BEASTS };
 /** Those that lie down where the others graze. */
-const RESTING = ["camel", "camel-pale", "camel-pack", "camel-pack-pale", "camel-pack-dark", "cow", "cow-pied", "sheep", "bison", "wildebeest", "hind", "caribou", "oryx", "muskox", "buffalo", "hyena", "moose-cow", ...Object.keys(CATS)];
+const RESTING = ["camel", "camel-pale", "camel-pack", "camel-pack-pale", "camel-pack-dark", "cow", "cow-pied", "sheep", "bison", "wildebeest", "hind", "caribou", "oryx", "muskox", "buffalo", "hyena", "moose-cow", "yak", ...Object.keys(CATS)];
 const BUILDS: Record<string, Build> = { ...STANDING, ...Object.fromEntries(RESTING.map((name) => [name + "-lying", { ...STANDING[name], rests: true }])) };
 export const BEASTS: Record<string, Beast> = Object.fromEntries(
   Object.entries(BUILDS).map(([name, b]) => {
@@ -307,4 +309,4 @@ export const BEASTS: Record<string, Beast> = Object.fromEntries(
     return [name, { walk: b.walk, run: b.run, front: nose[0], rear: b.trunk[0][0], middle: (b.trunk[3][1] + b.trunk[4][1]) / 2, head: F.H(0, 0)[0], top: Math.max(up.H(0, 0.3)[1], ...b.trunk.map((r) => r[1] + r[3])), pose: (clip: ClipName, u: number, detail: number) => build(b, poseAt(b, clip, u), detail) }];
   }),
 );
-Object.assign(BEASTS, WADING, PEAFOWL, FOLK, FAR_FOLK, LAND_FOLK, WELL_FOLK, SEALING, TEAMS);
+Object.assign(BEASTS, WADING, PEAFOWL, FOLK, FAR_FOLK, LAND_FOLK, WELL_FOLK, SEALING, TEAMS, SWIMMERS);
