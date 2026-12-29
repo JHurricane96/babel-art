@@ -14,7 +14,7 @@ import { append, pointAt } from "../vista/journey";
 import { G, biomeAt, type LandData, ground, onTop, setLand, shaped, tops, worldSize } from "../vista/land";
 import { caveGlow, caveLight } from "./cavelight";
 import { REGIONS, regionOf, rimOf, opensTo, shapeOf, cloudUnder, placed } from "./regions";
-import { TOWN } from "./newlands";
+import { CAN } from "./lands/canyon";
 import { EYE } from "../concept/stage/flow";
 import { BRUSH, FINE, Styler } from "../concept/stage/looks";
 import { AIR, rough } from "../concept/stage/wind";
@@ -35,6 +35,7 @@ import { type Asked, MIDDLE, PARTY, Party, type Stones } from "./party";
 import { Apart, Aside, Scout, Shots, Vistas, held as within } from "./shots";
 import type { Shown, Wanted } from "./show";
 import { Horizon } from "./horizon";
+import { Drift } from "./drift";
 import { Motes } from "./motes";
 import { Struck } from "./struck";
 import { Squall, under as darkened } from "./squall";
@@ -177,6 +178,7 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
     (at) => { const seen = $("loading").hidden; wood.clearing(at, seen); low.clearing(at.map(([x, z, r]) => [x, z, r + 0.4]), seen); light.stale = true; grass.fresh(); },
   ),
   motes = new Motes(),
+  drift = new Drift(),
   struck = new Struck(),
   /** The thunderstorm. */
   squall: Squall = new Squall(renderer, lite, 1200, (t, sun, stale) => ask({ type: "squall", t, sun }, stale).then((d) => d.squall)),
@@ -188,6 +190,7 @@ works.on = !without("works");
 works.changed = life.changed = () => grass.mow([...works.all.flatMap((w) => w.site.mown), ...life.grazed].map((m) => ({ m, d: Math.hypot(m[0] - eye.x - origin.x, m[1] - eye.z - origin.z) })).sort((a, b) => a.d - b.d).map((q) => q.m));
 works.wet = (x, z) => grids.kind(x, z) === 255 && !grids.film(x, z) && !spanned(road1, x, z) && Math.abs(x - origin.x - eye.x) < 900 && Math.abs(z - origin.z - eye.z) < 900;
 motes.on = !without("motes");
+drift.on = !without("drift");
 OWN.floors.value = without("floors") ? 0 : 1;
 let horizonOf = -1;
 wood.sun = low.sun = works.sun = light.dir;
@@ -209,7 +212,7 @@ if (poses) for (const b of herds.bands) b.single(true);
 if (lite) land.tell.px = Number(Q.get("px")) || 2;
 light.storm = squall;
 SKY.stormView.value = squall.view;
-scene.add(struck.mesh, squall.group, light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, kites.group, ...life.meshes, ...herds.bands.flatMap((b) => [b.mesh, b.mirror]), works.group, motes.mesh, sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
+scene.add(struck.mesh, squall.group, light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, kites.group, ...life.meshes, ...herds.bands.flatMap((b) => [b.mesh, b.mirror]), works.group, drift.mesh, motes.mesh, sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
 
 let origin = { x: 0, z: 0 },
   places: Spot[] = [],
@@ -426,6 +429,8 @@ function storms(anew = false) {
 let icy = 0;
 let time = 0,
   frames = 0,
+  dunes = false,
+  dunesAt = -1e9,
   /** Do in every frame what else is done in some (to time it). */
   steadily = false,
   /** We have just been put somewhere else: stand there at once. */
@@ -511,6 +516,9 @@ function draw(dt: number) {
     const x = eye.x + origin.x,
       z = eye.z + origin.z;
     motes.step(dt, grids.kind(x, z), moment.hour, moment.storm, grids.height(x, z), cam.position.y, frames < 3);
+    // (are there dunes in sight? A few places are asked, now and then)
+    if (frames < 3 || time > dunesAt + 0.7) (dunesAt = time), (dunes = [0, 60, 250, 700].some((d) => [0, 1, 2, 3, 4, 5].some((k) => BIOMES[grids.kind(x + Math.sin(k * 1.047) * d, z + Math.cos(k * 1.047) * d)]?.name === "Sand dunes"))), dunes && drift.about(works.all.flatMap((w) => (w.site.floats ? [] : w.site.clear)).sort((a, b) => Math.hypot(a[0] - x, a[1] - z) - Math.hypot(b[0] - x, b[1] - z)));
+    drift.step(dt, dunes, frames < 3, x, z, origin, { height: (a, b) => grids.height(a, b), dune: (a, b) => (BIOMES[grids.kind(a, b)]?.name ?? "Sand dunes") === "Sand dunes", fine: (a, b) => grids.kind(a, b) !== 255 });
   }
   const at = { x: eye.x, y: cam.position.y, z: eye.z, yaw: eye.yaw };
   horizon.look(at.x + origin.x, cam.position.y, at.z + origin.z, at.yaw, half(), grids.land, horizonOf !== grids.changes && !(patient && frames > 3));
@@ -554,6 +562,7 @@ function draw(dt: number) {
   // (on a phone every other frame: leaves sway so little in between that their shadows can wait)
   const anew = !lite || steadily || frames % 2 === 0 || frames < 5 || shifted;
   light.follow(cam.position, fwd.setY(0).normalize(), level, true, (range, box) => shades(at, range, box), patient && frames > 3, dt / Math.min(1.6, 10 / Math.max(0.1, going)), anew);
+  grass.shine(renderer, cam.position);
   renderer.shadowMap.needsUpdate = anew;
   shifted = false;
   // (for a check: seen from where somebody stood a while ago, all else being as it is for us here. What changes in that picture as we go on is not the view: it is what comes, goes, or takes another shape)
@@ -1097,7 +1106,7 @@ async function foresee() {
     gust = AIR.gust.value;
   AIR.gust.value = Math.max(0.3, gust);
   works.warm(true);
-  motes.warm(true), squall.warm(true), edges.warm(true);
+  motes.warm(true), squall.warm(true), edges.warm(true), drift.warm(true);
   scene.add(...strange);
   scene.traverse((o) => o.userData.moves && !o.visible && (hid.push(o), (o.visible = true)));
   // (of the scene itself, what is not to be seen just now, too)
@@ -1120,7 +1129,7 @@ async function foresee() {
     for (const o of hid) o.visible = false;
     AIR.gust.value = gust;
     works.warm(false);
-    motes.warm(false), squall.warm(false), edges.warm(false);
+    motes.warm(false), squall.warm(false), edges.warm(false), drift.warm(false);
   }
   for (const { o, m, s, c, to } of noted) {
     await new Promise((f) => setTimeout(f, 0));
@@ -1371,7 +1380,7 @@ async function travel(p: Spot, i: number): Promise<boolean> {
     warmed = true;
     herds.warm(cast!);
     ready(works.warm(true));
-    motes.warm(true), squall.warm(true), edges.warm(true);
+    motes.warm(true), squall.warm(true), edges.warm(true), drift.warm(true);
     for (const m of [wood.flatMesh, low.flatMesh]) if (m) ready(m);
     const hid = [land.water, wood.leaves!.mesh, ...life.meshes].map((m) => [m, m.visible] as const);
     for (const f of life.flocks) (f.g.instanceCount = 1), (f.u.more.value.w = 1);
@@ -1383,7 +1392,7 @@ async function travel(p: Spot, i: number): Promise<boolean> {
     life.ground.warm(false), life.gulls.warm(false), kites.warm(false);
     herds.warm();
     works.warm(false);
-    motes.warm(false), squall.warm(false), edges.warm(false);
+    motes.warm(false), squall.warm(false), edges.warm(false), drift.warm(false);
     draw(1 / 60);
     const px = new Uint8Array(4),
       done = () => renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, px);
@@ -1676,8 +1685,8 @@ const PARTYING = WITH_PARTY,
   mates: Mate[] = PARTY.map((o, i) => ({ kind: o.kind, size: party.all[i].size, at: (t) => party.one(i, t) }));
 /** Whether a place lies in the town in the canyon's own wall, or just before its houses. */
 function inTown(x: number, z: number) {
-  const o = placed("Great canyon", TOWN.s, -14);
-  return !!o && Math.hypot(x - o.x, z - o.z) < TOWN.half + 12;
+  const t = CAN?.town, o = t && placed("Great canyon", t.at, -14 * t.hand);
+  return !!t && !!o && Math.hypot(x - o.x, z - o.z) < t.half + 12;
 }
 /** How far to a side of a place of the road (m along it) the camera may go, as high as it is now: well over the ground, and into no tree. */
 function free(m: number, side: number, most: number, /** So much higher than now it may go. */ lift = 0) {
@@ -2110,6 +2119,7 @@ if (typeof TRYING !== "undefined" && TRYING) {
       ["Houses, floating rocks", () => works.on, (on) => ((works.on = on), (works.group.visible = on))],
       ["Light by country", () => clime.on, (on) => ((clime.on = on), light2())],
       ["Snow, dust, rain", () => motes.on, (on) => (motes.on = on)],
+      ["Sand on the wind", () => drift.on, (on) => (drift.on = on)],
       ["Sea of cloud", () => sea.on, (on) => ((sea.on = on), clouds(0, true))],
       ["Ground by country", () => OWN.floors.value > 0, (on) => ((OWN.floors.value = on ? 1 : 0), grass.again())],
     ];
@@ -2624,11 +2634,14 @@ async function tryOut(run: NonNullable<typeof trial>) {
 press("test", () => void (trial ? tryOut(trial) : test()).catch(fail));
 
 /** For a check of whether a cheaper way draws the same: each can be put back to how it was. */
-function tune(o: { once?: boolean; poses?: boolean; over?: number; samples?: number; laid?: number; clear?: number; flat?: number; finer?: number; harder?: number; px?: number; rings?: number }) {
+function tune(o: { once?: boolean; poses?: boolean; byPoint?: boolean; tufts?: boolean; nearFirst?: boolean; over?: number; samples?: number; laid?: number; clear?: number; flat?: number; finer?: number; harder?: number; px?: number; rings?: number }) {
   if (o.rings !== undefined) BRUSH.rings = o.rings;
   if (o.flat !== undefined) wood.flatly(!!o.flat), low.flatly(!!o.flat);
   land.tell.px = o.px ?? land.tell.px;
   if (o.once !== undefined) land.single(o.once);
+  if (o.tufts !== undefined) grass.single(o.tufts);
+  if (o.nearFirst !== undefined) (grass.nearFirst = o.nearFirst), grass.anew();
+  if (o.byPoint !== undefined) posed.byPoint = o.byPoint;
   if (o.poses !== undefined) for (const b of ((poses = o.poses), herds.bands)) b.single(poses);
   CRISP.value.set(o.finer ?? CRISP.value.x, o.harder ?? CRISP.value.y);
   if (o.clear !== undefined) clear = !!o.clear;
@@ -2701,7 +2714,7 @@ function tune(o: { once?: boolean; poses?: boolean; over?: number; samples?: num
   sea,
   walker,
   about,
-  parts: { light, land, grass, grids, sky, cam, herds, posed, dev: () => dev },
+  parts: { light, land, drift, grass, grids, sky, cam, herds, posed, dev: () => dev },
   /** To try: how blades are shaded (plants.ts). */
   blade: BLADE.value,
   blade2: LEAN.value,
@@ -2806,6 +2819,8 @@ function tune(o: { once?: boolean; poses?: boolean; over?: number; samples?: num
   height: (x: number, z: number) => grids.height(x, z),
   way: (s: number) => { const [x, z] = onWay(s); return { x, z, y: under(s)(x, z) }; },
   /** Where a place of a country lies in the world: metres into it, metres to the side of the way (newlands.ts), and how high the land is there. */
+  /** The day's canyon, as it was laid out (lands/canyon.ts). */
+  get canyon() { return CAN; },
   place: (land: string, s: number, d: number) => { const o = placed(land, s, d); return o && { x: o.x, z: o.z, y: grids.height(o.x, o.z) }; },
   /** How far along the way the middle of the party is, waits on the stones and all; and one of them at this moment. */
   mid: () => party.mid(),

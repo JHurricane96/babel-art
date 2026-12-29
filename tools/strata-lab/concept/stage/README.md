@@ -42,6 +42,10 @@ node tools/strata-lab/concept/stage/film.mjs SCENE.ts OUT.mp4 --look=ink --draft
   (`sprung`) and are thrown about by them. `loads(t)` says how many times its own weight its feet carry: 4 to 6 at most for a goat, and sideways no more than about as much as down.
   **What is drawn too large or filmed too slowly falls too slowly, and looks light:** give `g` = 9.8 x (how much too large) / (how much slowed)^2. `knocks` (`flow.ts`) is the dust a landing throws up; `strides` and `strideOf` walk. Bake it as one clip for `beasts`, and pass into the walk only where the two are the same.
   `npx tsx smooth.ts scenes/NAME.ts` then moves every beast as the card would and names any that snaps: run it before every film. `strip.ts` draws an act from the side in a second.
+- `hops.ts`: small animals that hop, written down as a row of doings: `new Hops(...).feed(2).shuffle(0.2).sit().wait(1).run([[4.4, 0.17], ...])` (each bound: how fast, how long in the air), and `climb`, off a
+  branch and up a trunk. `leaper` also starts from standing (`stands`), comes up to its leap in any way (`into`), stops where it lands (`after: 0`) and can shake a paw (`paws`); `HOOVES`, `PAWS`, `LONGFEET` say how
+  a foot lies. For one quick bound use `toss` (one push, as hard as the next leap needs): asking for a height and a speed at once in a tenth of a second took 18 times a rabbit's weight. Look at `loads`:
+  5 to 8 weights at most, and never under 0 (a leg cannot pull). A run at 7 m/s jerks a body 0.055 m in `smooth.ts`, a fish that hits a rock 0.08: those are not snaps.
 - **Trails go by speed:** `beasts({ wet: [from, to] })` gives none under the first speed and a full one at the second (m/s); `pull` is how much its shape is drawn out. A goat has `wet: [1.8, 6.6], pull: 0.7`.
 - `lizard.ts`: `basker`, a lizard that lies, looks, dashes, freezes and drapes over edges; show it from above its back, on a rock that leans towards us. `paced` puts its poses where it moves.
 - `wild.ts`: the animals of an ordinary day, for `beasts`: `goat`, `hind`, `fox`, `rabbit`, `squirrel` (clips `WILD`: run, leap, walk, stand and look about, feed), `fish`,
@@ -58,10 +62,18 @@ node tools/strata-lab/concept/stage/film.mjs SCENE.ts OUT.mp4 --look=ink --draft
 - `water.breeze` (about 1) and `water.rings` (about 0.3): no water should be quite still.
 - `flock.ts`: `flock` (hundreds of birds along a way made with `along`) and `lifted` (leaves that go up as something passes). `film.wind` may change by the second.
 - `river.ts`: `spray`, `wakes`, `mist` from a list of `Hit`s (where and when the water was struck), and `fall`. `water.river` makes the water run.
+- `billows.ts`: cloud that boils, from hundreds of round heaps, each born somewhere, thrown some way, that swell, roll and fall to pieces: an avalanche's powder; with `pull` (gravity) white water. `gathered` takes out
+  those that would ever be seen alone. Many small ones near us (15 to 35 m for a cloud 100 m off), or each reads as a ball.
+- `sea.ts`: an open sea with foam, surge on rock and light through its tops; `height` and `crests` tell the scene where and when. `cloudsea.ts`: a sea of cloud from above, that pours over passes (`runs`).
+- `rig.ts`: large things on bones, on the card (`rigged`): the giant (`giant.ts`, with `walks`: where each foot falls, and when), a whale (`whale.ts`, `breach`), rays (`ray.ts`, `flight`). `gannet.ts`: white birds that wheel and dive.
+  `trout.ts`: a shoal that swims. `yak.ts`: shaggy beasts with loads.
+- `ground.wide`: land made farther round, for a camera that turns; without it a mountain can end in a straight edge.
 - `sun.gates`: sun only in the places given, slanting up from them, with shafts if `air.shafts`. `film.clock`: slow motion. `beds.wild`: rock without even joints.
 - `recipes/`: what each film needs of the land, for the simulator, and a count of the places.
 - `scenes/real.ts`: a day's real land from the generator, painted, with the storm scene's things placed by rule
   (`--view=YYYYMMDD:X:Z:AZ`); `../views.ts` finds places to try.
+- `stormbody.ts`: a thunderstorm that stands in the world and goes over it, with the white clouds round it (`sky.body`; `scenes/squall.ts`, [recipe](recipes/thunderstorm.md)): its shadow lies on the land; with `rainWalls`,
+  `downpour`, `stroke` (lightning), `rainbow`. `film.light` changes the light by the second.
 - `storm.ts`: a thunderstorm as a lit body of cloud (`sky.storm`; `loose: 1` where it is seen from any side, or its lesser towers show straight joins), with `flash` for lightning. `sun.patches` lets the sun through in moving
   patches. `scenes/storm.ts` uses all of these; `scenes/storm-sky.ts` is its sky alone.
 - **Films:** a scene says how its camera goes in `film`, and builds what moves by itself in `moving(s, t)`
@@ -71,7 +83,7 @@ node tools/strata-lab/concept/stage/film.mjs SCENE.ts OUT.mp4 --look=ink --draft
   how much still flickers. A film of any length belongs on [the drawing machine](../../../render-machine/README.md):
   8 s at 1080p take 30 to 40 s there. In software count 5 to 10 s a frame at 1080p. Models with a `phase` are made in 16 poses
   and blended. Don't film through Playwright: it copies every frame a page sends, 14 times slower.
-- `at.mjs SCENE.ts OUT 0,4.4,8`: single moments of a film, to compose by. `jumps.py FILM.mp4 [SHEET.png]`: does a film jump, and nine moments
+- `at.mjs SCENE.ts OUT 0,4.4,8`: single moments of a film, to compose by. `pops.py FILM.mp4 [SHEET.png]`: does any corner of it change all at once. `jumps.py FILM.mp4 [SHEET.png]`: does a film jump, and nine moments
   of it on a sheet. `../../../render-machine/card.sh do NAME SAVE_AS tools/strata-lab/concept/stage/film.mjs ...`: film on the drawing machine.
 - `live.mjs`: how fast a scene draws live in each style, at one screen's pixels and at four, and what its style,
   shadows and air cost. Time every new scene with it, on the drawing machine.
@@ -96,3 +108,7 @@ node tools/strata-lab/concept/stage/film.mjs SCENE.ts OUT.mp4 --look=ink --draft
   `emissive` is light itself, and glows; `water` is for falls (still water is the stage's `water`).
 - Colours are sRGB. The camera looks along -z if you put it at positive z looking at the origin.
 - Anything with a `tag` is counted: the render prints how many pixels of it show.
+- `sand.ts`: dunes along a line with a sharp crest (`ridge`), a great dune with arms (`star`), what the wind draws on them (`drawn`), sand off a crest (`streaming`). `camel.ts`. `ice.ts`: clear ice to see into (`clearIce`), slabs. `flames.ts`: a line of fire. Used in
+  `scenes/dunes.ts`, `ice.ts`, `plains.ts` and `borders.ts`: stills, a view for each idea; draw one with `at.mjs SCENE OUT 1 --view=NAME --w=1920 --h=1080 --final`. `ground.paint` is how a scene draws finer things on its ground than its mesh can hold.
+- `isles.ts`: hills loose in the air, each of its own shape (`isle`), what stands on them set with `topOf` and `edgeOf`, rows of loose stones to walk on (`steps`), a rope to hold (`handrail`). `streams.ts`: a stream that runs from a source over pools to an edge (`rill`) and a waterfall
+  that reads as one from far off (`plunge`); where a high one strikes: the boiling water (`churn`), what it throws up (`spray`), the cloud it makes (`billow`). `hills.ts`: the loose hills as a place, with the way over them. `mill.ts`: a windmill, and its sails by themselves. Used in `scenes/aloft.ts`.

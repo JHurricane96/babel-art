@@ -55,6 +55,8 @@ export interface LandData {
   gorge?: Gorge;
   /** Where its road goes through the rice (world metres, piece by piece): a dry bank lies under it there (../painted/regions.ts, `cutInto`). */
   dams?: [number, number][][];
+  /** Which of its tries the layout of a land is that is made anew each day, by the land's name (../painted/lands/score.ts). */
+  scores?: Record<string, number>;
   /** What setLand works out from the rest (kept with the land once worked out, so the threads it
    * is sent to need not work it out again). */
   derived?: { terr: Float32Array; mesa: Float32Array; bucketN: number; bucketStart: Int32Array; bucketList: Int32Array };
