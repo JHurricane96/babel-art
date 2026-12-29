@@ -18,12 +18,19 @@ Two clocks, therefore: **the day's hour** (by the place: where a herd is, whethe
 | | What it does | When | Where |
 | --- | --- | --- | --- |
 | **1. The day's life** | Groups live through the whole day on the land within some 3 km of the road. Needs drive them: hunger, thirst, heat, tiredness, fear; for some hours rivals. They go to water, shade, grass, look-outs; hunters go where prey is. Who meets whom, and how it ends, follows from that and from chance | beforehand | `painted/wild/day.ts` |
-| **2. The scout** | Goes the road through that day, each metre at its hour. Notes what happens within sight, and how well it would be seen: how far, how open, which side, how much light. Several days are lived, the one with the most to see is kept. Then it plans: which meeting becomes a scene, where exactly, from which side we come | beforehand | `painted/wild/scout.ts` |
+| **2. The scout** | Goes the road through that day, each metre at its hour. Notes what happens within sight, and how well it would be seen: how far, how open, which side, how much light. Then it plans: which meeting becomes a scene, where exactly, from which side we come | beforehand | `painted/wild/scout.ts` |
 | **3. The scene** | Plays it, near us: parts for each animal, a beginning, a turn, an end, and what comes after. Every animal is steered, not a film played off, so the same scene is never the same twice | while one walks | `painted/wild/scenes/*.ts` |
 | **4. The stage** | Begins a scene so that its best moment falls when we have it in view, at 1x sooner or later than at 6x. Brings everybody on from cover or from far off, and lets them go. Tells the camera and the three | while one walks | `painted/wild/stage.ts` |
 
 **Simulation says what and where, staging says when and how it is seen.** The scout never invents a meeting: it chooses among those that came about. So a waterhole is busy because it is hot
 and the only water about, and wolves are near it for that reason.
+
+**One day is lived, once.** (The owner, 2026-12-29, on the first plan, which lived several and kept the best: "Don't like the idea of multiple scouting days, there's going to be lots of simulation so this seems like a cheap shortcut that could get expensive.")
+So the one day has to be rich by how it is begun, not by luck: the road and its hours are known before the first herd is set down.
+- *Who lives where:* ranges are laid so that their water, their pass, their shade and their crossing lie where the road goes by, at the hour at which the need for it is greatest. The day itself then runs freely.
+- *Weather is laid the same way:* the shower goes over the jungle at the hour we are there.
+- *Close by it is reckoned finely, far off coarsely:* who can be seen from the road in the next hour by groups and single animals, the others by groups in long steps.
+- *A stretch where nothing came about* gets small scenes of those who do live there. Nothing is reckoned again for it.
 
 ### How often
 
@@ -89,6 +96,22 @@ One number (`BUSY`) turns all of it up or down. Quiet stretches stay: after a gr
 | **Crocodile** (new) | a log that is none; slides in | a river crossed |
 | **A whale** (new) | blows, shows its tail, leaps once a day off the sea cliffs | gulls over it |
 
+### Many more kinds, hunters first
+
+The owner, 2026-12-29: "Will we not need many more predators?" and "Probably many more animals in general". Today only wolves, bears and foxes hunt; savanna, jungles, deserts and high mountains have nobody to be afraid of.
+Bodies are built in families, one maker with measures and coats for each, since all on four legs share one skeleton. In this order, a family at a time:
+
+| | Family | Kinds | Lands that gain |
+| --- | --- | --- | --- |
+| 1 | Cats | lion (with mane, lioness, cubs), cheetah, leopard, jaguar, tiger, snow leopard, puma, lynx, caracal | plains, jungles, bamboo, peaks, red rocks, dunes, woods |
+| 2 | Dogs and hyenas | jackal, coyote, hyena | plains, dunes, prairie |
+| 3 | Great birds | vulture, eagle that sits and strikes, owl, ostrich, pelican (peacock: the asset artist, already begun with) | everywhere |
+| 4 | Heavy ones | rhino, hippo, moose, yak, tapir, warthog, panda | plains, flooded forest, peaks, woods, bamboo |
+| 5 | Of the water | crocodile, otter, beaver, orca, whale, turtle, salmon | rivers, coast, maple lakes |
+| 6 | Small ones in groups | meerkat, marmot, prairie dog, monkeys | dunes, peaks, prairie, jungles |
+
+Rough and a whole family together first, then fine. **More of them about, too:** herds larger and closer together where the land is open; how many can be near us is measured on the phone and the laptop (below), and what lies beyond is drawn simply.
+
 ## Who does what
 
 Side by side, not one after the other. Each part can be tried without the others.
@@ -98,7 +121,8 @@ Side by side, not one after the other. Each part can be tried without the others
 | Movements and scenes (3): one skeleton for all four-legged animals, sized to each, as the three have theirs; so what one learns all can do | concept session | films: wolves hunt caribou; musk oxen close a ring |
 | The day's life and the scout (1, 2) | speed programmer | a day as a film on a map; how much one meets, by land and km |
 | The stage (4): beginnings and ends, cost, shadows, mirrors, nothing pops | second programmer ("Details") | stags that lock antlers beside the road, on the trial page |
-| New bodies, peacock first; then lion, vulture | asset artist, beside the things for the lands | the peacock, train down and up |
+| New bodies, a family at a time, hunters first | the animal maker (new) | all the cats side by side |
+| The peacock | asset artist, beside the things for the lands | train down and up |
 | Camera and the three, what is worth a stop; putting it together | lead | |
 | Does it pop, does anybody go through anybody, is it seen, is it too much | tester | |
 
