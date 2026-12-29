@@ -5,9 +5,9 @@ import type { Moment } from "../herd";
 import { clamp, lerp } from "../motion/steer/gaits";
 import { Four, STANCE, Soft } from "./four";
 import { COUNT, type V3, matrices, rigOf } from "./rig";
-const G = 9.81, DEG = Math.PI / 180, sm = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, near = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+const G = 9.81, DEG = Math.PI / 180, TAU2 = 2 * Math.PI, sm = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, near = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 /** What it is at while it goes or stands. */
-export type Is = "goes" | "grazes" | "looks" | "stalks" | "charges" | "howls" | "feeds" | "pants" | "sniffs" | "butts" | "drinks" | "roars" | "shakes" | "proud";
+export type Is = "goes" | "grazes" | "looks" | "stalks" | "charges" | "howls" | "feeds" | "pants" | "sniffs" | "butts" | "drinks" | "roars" | "shakes" | "proud" | "sits" | "grooms";
 /** Neck and nose of one who stands brow to brow (degrees up from level). */
 export const BUTTS: Record<string, [number, number]> = { stag: [-14, -84], caribou: [-20, -80], oryx: [-18, -92], bison: [-42, -84], muskox: [-22, -74], ibex: [4, -72], bighorn: [2, -66], buffalo: [-24, -78], cow: [-26, -80], wildebeest: [-28, -84], gazelle: [-16, -84], pronghorn: [-16, -84], goat: [0, -70] };
 /** The steps a scene is worked out in (s), and every how many of them its bones are kept. */
@@ -53,6 +53,10 @@ export class Body {
     else if (I === "roars") say({ much: 1, neck: c.look[0] * 0.4 + 6, nose: 24 + 5 * Math.sin(this.t * 17), turn, lowH: 0.03 * L, bow: 5, tail: 0.3, tailMuch: 1 });
     else if (I === "proud") say({ much: 1, neck: c.look[0] + 9, nose: c.look[1] - 10, turn, tail: 0.45, tailMuch: 1 });
     else if (I === "shakes") { const q = Math.sin(this.t * 27); say({ much: 1, neck: c.walk[0], nose: c.walk[1], roll: 9 * q, tilt: 30 * Math.sin(this.t * 27 - 1.2), tail: 0.3 + 0.2 * q, tailMuch: 1 }); }
+    // (its chin over the other's back, nibbling)
+    else if (I === "grooms") say({ much: 1, neck: 14 + 3 * slow, nose: -44 + 7 * Math.sin(this.t * 13) * Math.max(0, Math.sin(this.t * 1.1 + this.seed)), turn: turn * 0.45, tail: 0.1 + 0.06 * slow, tailMuch: 1 });
+    // (on its haunches: the hind legs folded under it, the fore legs straight; `howling`: head thrown back)
+    else if (I === "sits") { const q = this.howling ? 1 : 0; say({ lowH: 0.5 * L, lowF: -0.015 * L, bow: 16, much: 1, neck: lerp(c.look[0] - 6, 66 + 3 * slow, q), nose: lerp(c.look[1], 60, q), turn: q ? 0 : turn, tail: 0.95, tailMuch: 1, brace: -0.27 * L }); }
     else if (I === "drinks") { const d = this.drinking(); say({ pitch: d.pitch, lowF: d.low, lowH: 0.02 * L, bow: 2, much: 1, neck: d.neck + 1.2 * Math.sin(this.t * 6), nose: d.nose, tail: 0.1 + 0.1 * slow, tailMuch: 1 }); }
     else say(this.eyes ? { much: 0.55, neck: lerp(c.walk[0], c.run[0], u), nose: lerp(c.walk[1], c.run[1], u), turn } : {});
     if (this.deed && this.deed.step((this.deed.t += dt), dt)) this.deed = undefined;
@@ -70,14 +74,17 @@ export class Body {
     f.feet.forEach((q, i) => { const l = i < 2 ? b.hind : b.fore, s = i % 2 ? -1 : 1, at = (k: (typeof p.feet)[0]): V3 => [l.at[0] + k.x + (i < 2 ? -0.04 : 0.03) * l.at[1], k.y, (l.z + (k.out ?? 0)) * s], [g, h] = [at(p.feet[i]), at(q0.feet[i])], w = sm(0.55, 1, e), m = this.from![i]; q.held = [g[0] + (m[0] - h[0]) * w, g[1], g[2] + (m[2] - h[2]) * w]; q.lean = p.feet[i].lean; q.fold = p.feet[i].fold; if (out) { q.held = undefined; } });
     const o = f.over, k = 1 - sm(0.9, 1, e); o.pitch = lerp(o.pitch, p.pitch, k); o.low[0] = o.low[1] = lerp(o.low[0], -p.rise, k); o.bow = lerp(o.bow, p.bow - 1, k); if (this.is === "goes" && !this.eyes) (o.neck = p.neck), (o.nose = p.nose), (o.much = Math.max(o.much, k)); if (out) this.from = undefined;
   }
+  /** Head thrown back, as it sits or stands. */ howling = false;
   /** How hard it pushes, head to head (0 to 1). */ strain = 0;
   /** Muzzle down to the water (m under or over the ground it stands on, its own size): the neck as far down as it goes, and the shoulders for the rest. */ water = 0; private drinks?: { pitch: number; low: number; neck: number; nose: number };
   private drinking() { if (this.drinks) return this.drinks; const { b } = this.four.rig, L = this.four.rig.leg, h = b.head[b.head.length - 1], q = poseAt({ ...b, rests: false }, "graze", 0), long = this.kind === "giraffe" || this.kind === "elephant"; let low = 0, neck = q.neck, y = 1; const nose = long ? q.nose : Math.max(-85, q.nose - 6); for (let i = 0; i < 60 && y > this.water; i++) { if (this.kind === "giraffe") neck = Math.max(-62, 60 - i * 6); else neck = Math.max(-118, neck - 1); if (i > 8) low += 0.012 * L; const H = frame(b, { ...q, neck, nose, pitch: q.pitch - ((Math.atan2(low, this.four.D) / DEG) as number), rise: q.rise - low / 2 }).H; y = H(h[0], h[1])[1]; if (low > 0.42 * L) break; } return (this.drinks = { pitch: q.pitch, low: low - q.rise, neck, nose }); }
   /** It rises on its hind legs, stands there, and comes down again: so many degrees, for so long (s of the world), going on so far meanwhile (m); `then` as its fore feet, or its brow, come down. */
-  rears(angle: number, hold: number, on = 0, then?: () => void) {
-    if (this.deed || this.lying) return false; const f = this.four, L = f.rig.leg, b = f.rig.b, up = 0.42, h = hold / this.root, down = 0.3; let own: Soft[][] | undefined, told = false; const yaw = f.yaw;
+  rears(angle: number, hold: number, on = 0, then?: () => void, /** How far it steps in on its hind legs meanwhile (m). */ closer = 0) {
+    if (this.deed || this.lying) return false; const f = this.four, L = f.rig.leg, b = f.rig.b, up = 0.42, h = hold / this.root, down = 0.3; let own: Soft[][] | undefined, told = false, hops = 0; const yaw = f.yaw, near1 = closer / this.size, W = 0.24, first = up * 0.75;
     this.deed = { name: "rears", t: 0, step: (t, dt) => {
       const s = t < up ? sm(0, up, t) : t < up + h ? 1 : 1 - ((t - up - h) / down) ** 1.7, e = Math.max(0, s), fall = clamp((t - up - h) / down); f.wish.v = 0; f.held = true; own ??= this.own(); if (on && fall > 0 && fall < 1) { const v = on / this.size / down; f.x += Math.sin(yaw) * v * dt; f.z += Math.cos(yaw) * v * dt; }
+      // (one hind foot after the other, half the way each time)
+      if (near1 > 0.05) { if (t > first && t < first + 4 * W) { const v = near1 / (4 * W); f.x += Math.sin(yaw) * v * dt; f.z += Math.cos(yaw) * v * dt; } if (hops < 4 && t > first + hops * W) { const q = f.feet[hops % 2], k = hops < 2 ? 0.55 : 0.45; Object.assign(q, { down: false, from: f.t, until: f.t + W * 0.95, to: { x: q.x[0] + Math.sin(yaw) * near1 * k, z: q.z[0] + Math.cos(yaw) * near1 * k }, high: 0.09 * L, stiff: true }); hops++; } }
       this.extra = (o) => { o.rear += angle * e; o.low[0] += 0.16 * L * Math.sin(Math.PI * clamp(t / up)) + 0.05 * L * e; o.low[1] += 0; o.neck = lerp(o.neck, on ? 34 - 60 * fall : 48, e > 0 ? sm(0, 0.5, e + fall) : 0); o.nose = lerp(o.nose, on ? -48 - 26 * fall : -28, sm(0, 0.5, e + fall)); o.much = Math.max(o.much, sm(0, 0.3, e + fall)); o.tail = 0.5; o.tailMuch = 1; };
       // the hind feet stay; the fore feet go up with the chest, folded, and paw the air
       const a = angle * e * DEG, half = f.D, at = f.at, C = Math.cos(at.yaw), S = Math.sin(at.yaw); f.feet.forEach((q, i) => { if (i < 2) { if (on && fall > 0) { const g = this.own()[i]; void g; } return; } const l = b.fore, side = (i % 2 ? -1 : 1) * l.z * 0.8, paw = Math.sin(t * 9 + i * 2.2) * e, x = f.rig.at[0] + Math.cos(a) * half + Math.sin(a) * 0.05 * L + (0.3 + 0.12 * paw) * L * e + 0.03 * L, y = Math.max(0, Math.sin(a) * half + (1 - 0.55 * e) * 0 + 0.28 * L * e * (1 + 0.3 * paw)), w = 13; if (e <= 0.02 && t > up) { q.held = undefined; return; } q.held = [own![i][0].to(x, dt, w), Math.max(0, own![i][1].to(y, dt, w + 8 * fall)), own![i][2].to(side, dt, w)]; q.lean += ((-50 * e + 24 * (1 - e)) - q.lean) * (1 - Math.exp(-dt * 16)); q.fold += (0.62 * e - q.fold) * (1 - Math.exp(-dt * 16)); }); void C; void S;
@@ -85,10 +92,26 @@ export class Body {
       if (t >= up + h + down) { this.extra = undefined; f.held = false; const g = f.at, c = Math.cos(g.yaw), z = Math.sin(g.yaw); f.feet.forEach((q, i) => { if (i < 2 || !q.held) return; const [x, , r] = q.held, wx = g.x + z * x + c * r, wz = g.z + c * x - z * r; Object.assign(q, { held: undefined, down: true, x: [wx, 0, 0], z: [wz, 0, 0], y: [f.ground(wx, wz), 0, 0], yaw: g.yaw }); }); return true; } return false;
     } }; return true;
   }
+  /** It rolls on its back: down as if to lie, over on that side, all four legs in the air, back again, so many times; then it gets up. */
+  rolls(times: number, side: 1 | -1, dust?: (x: number, z: number) => void) {
+    if (this.deed || this.lying) return false; const f = this.four, L = f.rig.leg, b = f.rig.b, wide = Math.max(...b.trunk.map((q) => q[2])), deep = Math.max(...b.trunk.map((q) => Math.max(q[3], q[4]))), T1 = 1.5, T2 = 1.15 * times, T3 = 1.5, p1 = poseAt({ ...b, rests: true }, "raise", 0); let own: Soft[][] | undefined; const yaw = f.yaw;
+    this.deed = { name: "rolls", t: 0, step: (t, dt) => {
+      f.wish.v = 0; if (!own && (f.v > 0.05 || !f.feet.every((q) => q.down))) { this.deed!.t = 0; return false; } own ??= this.own(); f.held = true; f.v = 0; f.yaw = yaw;
+      const d = sm(0, T1, t) * (1 - sm(T1 + T2, T1 + T2 + T3, t)), u = clamp((t - T1 * 0.8) / T2), on = sm(0, 0.12, u) * (1 - sm(0.88, 1, u)), r = on * (100 + 62 * Math.sin(u * times * TAU2 - 0.9)), a = side * r, up = Math.abs(Math.sin(a * DEG)), over = clamp(r / 180);
+      // (how low its back's line is: lying on its folded legs, on its side, on its back)
+      const low = lerp(-p1.rise, f.rig.back - lerp(wide, deep * 0.55, sm(0.55, 0.9, over)) * 0.96, sm(0.1, 0.45, over));
+      this.extra = (o) => { o.low[0] = lerp(o.low[0], low, sm(0, 1, d)); o.low[1] = lerp(o.low[1], low, sm(0, 1, d * 1.12)); o.roll = a; o.bow += 4 * on * Math.sin(t * 5); o.pitch *= 1 - d; o.neck = lerp(o.neck, 8 + 14 * on * Math.sin(t * 4.2), d); o.nose = lerp(o.nose, -14, d); o.turn = lerp(o.turn, 20 * on * Math.sin(t * 4.2 + 1), d); o.much = Math.max(o.much, d); o.tail = 0.4; o.tailMuch = 1; };
+      const C = Math.cos(a * DEG), S = Math.sin(a * DEG); f.feet.forEach((q, i) => { const hind = i < 2, l = hind ? b.hind : b.fore, s = i % 2 ? -1 : 1, g = p1.feet[i], kick = 0.13 * L * Math.sin(t * 8.5 + i * 1.9) * on, fx = l.at[0] + lerp(g.x + (hind ? -0.04 : 0.03) * l.at[1], (hind ? 0.16 : 0.1) * L + kick, on), fy = -lerp(f.rig.back + p1.rise - g.y, 0.74 * L + kick * 0.5, on), fz = lerp((l.z + (g.out ?? 0)) * s, l.z * s * 0.8, on), y0 = f.rig.back - low, m = own![i];
+        // (its feet turn with the body)
+        const y = y0 + fy * C - fz * -S * 0 + (fz * -S), z = fz * C + fy * S * 1, w = 10; if (d < 0.02 && t > T1) return; const k = sm(0.0, 0.5, d), stand: V3 = [l.at[0] + STANCE[i] * L + (hind ? -0.04 : 0.03) * l.at[1], 0, l.z * s]; q.held = [m[0].to(lerp(stand[0], fx, k), dt, w), Math.max(0, m[1].to(lerp(0, y, k), dt, w)), m[2].to(lerp(stand[2], z, k), dt, w)]; q.lean += (lerp(24, on > 0.3 ? -10 : g.lean, k) - q.lean) * (1 - Math.exp(-dt * 9)); q.fold += (lerp(0, lerp(g.fold, 0.35, on), k) - q.fold) * (1 - Math.exp(-dt * 9)); }); void up;
+      if (on > 0.4 && dust && Math.sin(t * 5) > 0.6) dust(this.mid.x, this.mid.z);
+      if (t >= T1 + T2 + T3 + 0.25) { this.extra = undefined; f.held = false; const g = f.at, c = Math.cos(g.yaw), n = Math.sin(g.yaw); f.feet.forEach((q) => { if (!q.held) return; const [x, , r2] = q.held, wx = g.x + n * x + c * r2, wz = g.z + c * x - n * r2; Object.assign(q, { held: undefined, down: true, x: [wx, 0, 0], z: [wz, 0, 0], y: [f.ground(wx, wz), 0, 0], yaw: g.yaw, lean: 24, fold: 0 }); }); return true; } return false;
+    } }; return true;
+  }
   /** A blow on its brow: head and shoulders give, the whole body with them, and come back. */
   jolt(much = 1) { const A = this.aims; A.neck.v -= 260 * much; A.nose.v -= 200 * much; A.lowF.v += 1.6 * much * this.four.rig.leg; A.bow.v += 60 * much; this.four.v *= 0.2; this.four.a = 0; }
   /** It springs: `far` metres ahead, `high` metres up at the middle of it (its own size's metres times `size`), gathering itself first if it has the time. */
-  leap(far: number, high: number, then?: () => void) {
+  leap(far: number, high: number, then?: () => void, stiff = false) {
     if (this.deed || this.lying) return false; const f = this.four, L = f.rig.leg, h = high / this.size, up = Math.sqrt(2 * G * h), T = (2 * up) / G, v = Math.max(f.v, far / this.size / T), load = f.v > 2 ? 0.1 : 0.24, v0 = f.v; let gone = false, landed = false, x0 = 0, z0 = 0; const yaw = f.yaw;
     this.deed = { name: "leap", t: 0, step: (t) => {
       if (t < load) { this.extra = (o) => { const k = sm(0, load, t); o.low[0] += 0.24 * L * k; o.low[1] += 0.08 * L * k; o.pitch += 0; }; return false; }
@@ -97,8 +120,8 @@ export class Body {
       f.x = x0 + S * v * Math.min(s, T); f.z = z0 + C * v * Math.min(s, T); f.back += near(f.back, yaw) * 0.12; f.yaw = yaw; f.w = 0;
       const y = Math.max(0, up * s - 0.5 * G * s * s), q = clamp(s / T), front = 0.86 * T, hind = T * 1.02 + 0.03;
       // fore feet: up at once, folded, then reached out for the ground; hind feet: they push till they are far behind, then come through under the belly
-      f.feet.forEach((g, i) => { const fore = i > 1, off = fore ? 0 : 0.055 + 0.02 * i, till = fore ? front + 0.05 * (i - 2) : hind + 0.05 * i; if (g.until === undefined && !landed && s >= off && (s < till - 0.05) && g.down) { const l = fore ? this.b.fore : this.b.hind, d = (fore ? 0.42 : 0.3) * L, side = (i % 2 ? -1 : 1) * l.z * 0.8, on = v * till + (fore ? 0 : -f.D) + d, ax = x0 + S * on + C * side, az = z0 + C * on - S * side; Object.assign(g, { down: false, from: f.t, until: f.t + (till - s), to: { x: ax, z: az }, high: h * (fore ? 1.05 : 0.95) + 0.1 * L }); } });
-      this.extra = (o) => { const k = Math.max(0, 1 - q); o.up += y; o.low[0] += 0.24 * L * Math.max(0, 1 - s / 0.09) - 0.05 * L * Math.sin(Math.PI * q); o.low[1] += 0.08 * L * Math.max(0, 1 - s / 0.05); o.pitch += 15 * Math.sin(Math.PI * clamp(q * 1.4)) * k - 9 * sm(0.55, 0.95, q) * sm(1.35, 0.95, s / T); o.bow += -9 * Math.sin(Math.PI * clamp(q * 1.6)) + 14 * sm(0.5, 0.9, q) * sm(1.5, 1, s / T); if (s > T) { const k2 = (s - T) / 0.22; o.low[1] += 0.16 * L * Math.sin(Math.PI * clamp(k2)) * (1 - 0.4 * k2); o.low[0] += 0.1 * L * Math.sin(Math.PI * clamp(k2 - 0.2)); } };
+      f.feet.forEach((g, i) => { const fore = i > 1, off = fore ? 0 : 0.055 + 0.02 * i, till = fore ? front + 0.05 * (i - 2) : hind + 0.05 * i; if (g.until === undefined && !landed && s >= off && (s < till - 0.05) && g.down) { const l = fore ? this.b.fore : this.b.hind, d = (fore ? 0.42 : 0.3) * L, side = (i % 2 ? -1 : 1) * l.z * 0.8, on = v * till + (fore ? 0 : -f.D) + d, ax = x0 + S * on + C * side, az = z0 + C * on - S * side; Object.assign(g, { down: false, stiff: stiff || undefined, from: f.t, until: f.t + (till - s), to: { x: ax, z: az }, high: h * (stiff ? 0.92 : fore ? 1.05 : 0.95) + (stiff ? 0 : 0.1 * L) }); } });
+      this.extra = (o) => { const k = Math.max(0, 1 - q); o.up += y; o.low[0] += 0.24 * L * Math.max(0, 1 - s / 0.09) - 0.05 * L * Math.sin(Math.PI * q); o.low[1] += 0.08 * L * Math.max(0, 1 - s / 0.05); o.pitch += (stiff ? 0 : 15) * Math.sin(Math.PI * clamp(q * 1.4)) * k - (stiff ? 2 : 9) * sm(0.55, 0.95, q) * sm(1.35, 0.95, s / T); o.bow += -9 * Math.sin(Math.PI * clamp(q * 1.6)) + 14 * sm(0.5, 0.9, q) * sm(1.5, 1, s / T); if (s > T) { const k2 = (s - T) / 0.22; o.low[1] += 0.16 * L * Math.sin(Math.PI * clamp(k2)) * (1 - 0.4 * k2); o.low[0] += 0.1 * L * Math.sin(Math.PI * clamp(k2 - 0.2)); } };
       if (s >= T && !landed) { landed = true; f.held = false; f.phase = Math.floor(f.phase) + 0.62; then?.(); }
       if (s >= T + 0.26) { this.extra = undefined; return true; } return false;
     } }; return true;
