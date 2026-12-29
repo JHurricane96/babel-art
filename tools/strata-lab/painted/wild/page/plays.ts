@@ -23,6 +23,7 @@ const moves = (kind: string, title: string, look: Look): Play => ({ id: kind, na
 export const PLAYS: Play[] = [
   scene("hunt-missed", "hunt", "Wolves hunt caribou: it gets away", "snow", [["caribou", 13], ["wolf", 5]], "missed"), scene("hunt-caught", "hunt", "Wolves hunt caribou: they catch one", "snow", [["caribou", 12], ["wolf", 5]], "caught"),
   scene("ring", "ring", "Musk oxen close a ring around their young", "snow", [["muskox", 9], ["muskox-calf", 3], ["wolf", 5]], ""),
+  scene("rivals-stag", "rivals", "Two stags", "grass", [["stag", 2], ["hind", 5]], "first won"), scene("rivals-muskox", "rivals", "Two musk oxen", "snow", [["muskox", 5]], ""), scene("rivals-ibex", "rivals", "Two ibex", "grass", [["ibex", 6]], ""), scene("rivals-horse", "rivals", "Two stallions", "grass", [["horse-black", 1], ["horse-bay", 4]], ""), scene("rivals-bison", "rivals", "Two bison", "grass", [["bison", 5]], ""), scene("rivals-caribou", "rivals", "Two caribou", "snow", [["caribou", 6]], ""),
   moves("wolf", "Wolf", "snow"), moves("caribou", "Caribou", "snow"), moves("muskox", "Musk ox", "snow"), moves("horse-bay", "Horse", "grass"), moves("ibex", "Ibex", "grass"), moves("elephant", "Elephant", "sand"), moves("bear", "Bear", "grass"), moves("giraffe", "Giraffe", "sand"), moves("camel", "Camel", "sand"),
 ];
 /** The one of that number, ready to be asked for a moment: for films and looks. */
