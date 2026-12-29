@@ -102,14 +102,15 @@ export function skinOf(b: Build, detail: number): Skin {
   const R = rigOf(b), parts: Part[] = [], [r0, r1, r2] = R.at, two = (a: number, z: number, k: number): Part => (k <= 0 ? [[a, 1]] : k >= 1 ? [[z, 1]] : [[a, 1 - k], [z, k]]), ease = (k: number) => { const t = clamp(k); return t * t * (3 - 2 * t); };
   // (between two places on the trunk softly; the kit bends it in one curve)
   const trunk = (x: number): Part => (x < r1 ? two(RUMP, LOIN, (x - r0) / (r1 - r0)) : two(LOIN, CHEST, (x - r1) / (r2 - r1))), neck = (s: number): Part => { const u = clamp(s) * 3, i = Math.min(2, Math.floor(u)); return two(NECK + i, NECK + i + 1, u - i); }, head: Part = [[HEAD, 1]], mixed = (a: Part, z: Part, k: number): Part => { const m = new Map<number, number>(); for (const [q, w] of a) m.set(q, (m.get(q) ?? 0) + w * (1 - k)); for (const [q, w] of z) m.set(q, (m.get(q) ?? 0) + w * k); return [...m]; };
-  const /* (as the kit has it: how fine the skin is, whatever is painted on it) */ fine = b.light && detail === 1 ? 0 : detail, SIDES = [7, 11, 16][fine], FINE = [1, 2, 3][fine], hull = (given: Part[], sides: number, fine: number) => { const n = (given.length - 1) * fine; for (let k = 0; k <= n; k++) { const i = Math.min(given.length - 2, Math.floor(k / fine)), w = mixed(given[i], given[i + 1], k / fine - i); for (let j = 0; j < sides; j++) parts.push(w); } parts.push(given[0], given[given.length - 1]); };
-  hull(b.trunk.map((q) => trunk(q[0])), b.round ? b.round[detail].length * 2 : SIDES, (b.fine ?? [1, 2, 4])[fine]);
+  // (the small ones have the far one's few rings in the middle version, too: `light` in the kit, which counts the same way)
+  const thin = b.light && detail === 1 ? 0 : detail, SIDES = [7, 11, 16][thin], FINE = [1, 2, 3][thin], hull = (given: Part[], sides: number, fine: number) => { const n = (given.length - 1) * fine; for (let k = 0; k <= n; k++) { const i = Math.min(given.length - 2, Math.floor(k / fine)), w = mixed(given[i], given[i + 1], k / fine - i); for (let j = 0; j < sides; j++) parts.push(w); } parts.push(given[0], given[given.length - 1]); };
+  hull(b.trunk.map((q) => trunk(q[0])), b.round ? b.round[detail].length * 2 : SIDES, (b.fine ?? [1, 2, 4])[thin]);
   // (where it leaves the trunk the neck goes half with it)
-  hull(b.neck.r.map((q) => (q[0] < 0 ? mixed(neck(0), trunk(b.neck.at[0]), ease(-q[0] / 0.2) * 0.6) : neck(q[0]))), SIDES, b.nape ? (b.fine ?? [1, 2, 4])[fine] : FINE);
-  hull(b.head.map(() => head), Math.max(6, SIDES - 3), b.face ? (fine < detail ? 2 : [1, 3, 6][detail]) : FINE);
+  hull(b.neck.r.map((q) => (q[0] < 0 ? mixed(neck(0), trunk(b.neck.at[0]), ease(-q[0] / 0.2) * 0.6) : neck(q[0]))), SIDES, b.nape ? (b.fine ?? [1, 2, 4])[thin] : FINE);
+  hull(b.head.map(() => head), Math.max(6, SIDES - 3), b.face ? (thin < detail ? 2 : [1, 3, 6][detail]) : FINE);
   for (let i = 0; i < 4; i++) {
     const l = i < 2 ? b.hind : b.fore, B = trunk(l.at[0] + (i < 2 ? -0.03 : -0.05) * l.at[1]), L = LEGS + i * 4, T: Part = [[L, 1]], S: Part = [[L + 1, 1]], C: Part = [[L + 2, 1]], E: Part = [[L + 3, 1]];
-    hull([B, mixed(T, B, 0.35), T, mixed(T, S, 0.5), S, mixed(S, C, 0.5), C, C, mixed(C, E, 0.5), E, E, E], [5, 7, 10][fine], b.limb ? [1, 3, 4][fine] : fine ? 2 : 1);
+    hull([B, mixed(T, B, 0.35), T, mixed(T, S, 0.5), S, mixed(S, C, 0.5), C, C, mixed(C, E, 0.5), E, E, E], [5, 7, 10][thin], b.limb ? [1, 3, 4][thin] : thin ? 2 : 1);
   }
   const J0 = fromKit(R, standing(b));
   // ---- What the artist adds: every point it asks for says what it holds on to.
@@ -119,13 +120,13 @@ export function skinOf(b: Build, detail: number): Skin {
   const held = (p: V3): Part => { const near = nearest(now.length ? now : all, p); if (near.d > 1e-4 && rooted && p[0] < r0 && Math.abs(p[2]) < 0.35 * R.leg && nearest(all, p).d > 1e-4 && Math.hypot(...sub(p, rooted.p)) < Math.max(1.4 * R.leg, 1.15 * (b.tail?.long ?? 0)) && near.best.p[0] < r0) { const w = [...rooted.w]; tails.push({ w, p }); return w; } return near.best?.w ?? trunk(p[0]); };
   const spy = (k: Kit): Kit => ({
     ...k, B: (x, y, z) => { const p = k.B(x, y, z), h = note(p, trunk(x)); if (x < r0 && Math.abs(z ?? 0) < 1e-6) rooted = now[now.length - 1]; return h; }, on: (x, up, side, off) => note(k.on(x, up, side, off), trunk(x)), N: (s, up, z) => note(k.N(s, up, z), neck(s)), H: (f, up, z) => note(k.H(f, up, z), head),
-    rod: (pts, rs, c, swing, sides = [4, 5, 7][fine]) => {
+    rod: (pts, rs, c, swing, sides = [4, 5, 7][thin]) => {
       // (what begins at the head, as thick as an arm, and hangs a metre down from there is a trunk)
       const n = pts.length - 1, H = J0[HEAD]; if (n > 4 && pts[0][1] - pts[n][1] > 1 && rs[0] > 0.12 && Math.hypot(...sub(pts[0], H.p)) < 1.3) { const at = (s: number): V3 => { const u = clamp(s) * n, i = Math.min(n - 1, Math.floor(u)); return add(pts[i], sub(pts[i + 1], pts[i]), u - i); }, q = [0, 0.25, 0.5, 0.75, 1].map(at), d = sub(q[0], H.p), t = (v: V3): V3 => [dot(H.r[0], v), dot(H.r[1], v), dot(H.r[2], v)]; R.nose = { at: t(d), long: [0, 1, 2, 3].map((k) => Math.hypot(...sub(q[k + 1], q[k]))), lean: [0, 1, 2, 3].map((k) => Math.atan2(q[k + 1][1] - q[k][1], q[k + 1][0] - q[k][0])) }; R.rest = fromKit(R, standing(b)); pts.forEach((_p, i) => { const s = (i / n) * 4 - 0.5, k = Math.max(0, Math.min(2, Math.floor(s))), w = i === 0 ? ([[HEAD, 0.5], [TRUNK, 0.5]] as Part) : two(TRUNK + k, TRUNK + k + 1, ease(s - k)); for (let j = 0; j < sides; j++) parts.push(w); }); begun = false; k.rod(pts, rs, c, swing, sides); return; }
       for (const p of pts) { const w = held(p); for (let j = 0; j < sides; j++) parts.push(w); } begun = false; k.rod(pts, rs, c, swing, sides); },
     lock: (root, way, long, thick, c, swing, fall) => {
       // (a lock that falls straight down from the neck goes on hanging; one that lies along it goes with it)
-      const w = held(root), n = [2, 3, 4][fine], up = w[0][0] >= NECK && w[0][0] < HEAD, down = up && -way[1] / Math.hypot(...way) > 0.8 && long > 0.1, h: Part = down ? two(HAIR, HAIR + 1, w.reduce((a, [q, m]) => a + (q - NECK) * m, 0) - 1) : w;
+      const w = held(root), n = [2, 3, 4][thin], up = w[0][0] >= NECK && w[0][0] < HEAD, down = up && -way[1] / Math.hypot(...way) > 0.8 && long > 0.1, h: Part = down ? two(HAIR, HAIR + 1, w.reduce((a, [q, m]) => a + (q - NECK) * m, 0) - 1) : w;
       for (let i = 0; i <= n; i++) { const q = down ? mixed(w, h, ease((i / n) * 1.6)) : w; for (let j = 0; j < 3; j++) parts.push(q); } begun = false; k.lock(root, way, long, thick, c, swing, fall); },
     sheet: (rows, thick, c, swing) => { for (let f = 0; f < 2; f++) for (const row of rows) for (const p of row) parts.push(held(p)); begun = false; k.sheet(rows, thick, c, swing); },
   });
