@@ -1,6 +1,7 @@
 // The stage: it plays, where we walk, what the scout has planned for the day (kinds.ts, `Planned`; scenes/). Everybody who takes part stands there from the time the place is still far off, grazes and lives on; and as we come, the scene
 // begins so much before the place from which it is seen best that its best moment falls there: at 1x some steps before, at 6x a hundred metres or more. Whoever goes faster than `FASTEST` sees only the herds. Once begun it plays on, whatever
 // we do, and ends by itself; not begun, it waits. Nobody is ever taken away in view.
+import { hash2 } from "../../vista/common";
 import { clamp } from "./steered";
 import type { Actor, Place, Planned, Played, Scene } from "./kinds";
 
@@ -61,6 +62,8 @@ export class Stage {
   off = false;
   /** Where the day has none of its own: scenes to be put by hand as we go, by name; and how far apart (m). */
   hand: string[] = [];
+  /** Only where nothing that can be played is planned near by; else beside it, too. */
+  fills = true;
   every = 420 / BUSY;
   private thought = new Set<number>();
   constructor(readonly scenes: Record<string, Scene>, private house: House) {}
@@ -75,7 +78,7 @@ export class Stage {
   private placed = new WeakSet<Planned>();
   get all(): readonly Planned[] { return this.planned; }
   /** We are somewhere else: whoever stood there is gone, and may stand there again. */
-  clear() { (this.on = []), this.had.clear(); }
+  clear() { (this.on = []), this.had.clear(), (this.search = undefined); }
   /** Whether a scene has that place for itself: no herd is put there, and none runs there. */
   holds(x: number, z: number, r: number, but?: Planned) {
     if (this.off) return false;
@@ -92,7 +95,7 @@ export class Stage {
   private metre(m: number, w: Goer) { return w.of ? w.of(m) : m; }
   step(w: Goer, dt: number) {
     if (this.off) return;
-    if (w.long > 60) this.byHand(w), this.searching();
+    if (w.long > 60) this.searching(w), this.byHand(w);
     const v = Math.max(w.going, w.want ?? 0), quick = v > FASTEST;
     // -- who is put there
     if (w.long > 60) for (const p of this.planned) {
@@ -163,7 +166,7 @@ export class Stage {
         face = Math.atan2(vx - x, vz - z) - (scene.from ?? 6.283 * R(k + 300)) + 0.4 * (R(k + 400) - 0.5),
         eyes = [110, 80, 55, 35, 18].map((b) => w.at(Math.max(0, s - b))), see = eyes.filter(([a, b]) => sees(a, b, x, z)).length / eyes.length;
       if (see < 0.6 || this.holds(x, z, 60, was)) continue;
-      const casts = scene.cast.filter((c) => c.some(([q]) => this.house.lives(q, x, z))), who = casts.length ? casts : scene.cast,
+      const casts = scene.cast.filter((c) => c.every(([q]) => this.house.lives(q, x, z))), who = casts.length ? casts : scene.cast,
         cast = was?.cast ?? who[Math.floor(R(1) * who.length)].map(([kind, a, b], i): [string, number] => [kind, a + Math.floor((b - a + 0.99) * R(i + 7))]).filter(([, n]) => n > 0),
         p: Planned = { ends: "", worth: 0.7, seed: seed % 100003, ...was, scene: scene.name, size: scene.size, s: m(s), x, z, face, side: side as 1 | -1, cast, seen: [m(Math.max(0, s - (see > 0.9 ? 130 : 70))), m(Math.min(w.long, s + 20))] },
         v = scene.needs(p, place) * see * (1.25 - Math.abs(off - (great ? 38 : 16)) / 60);
@@ -177,8 +180,11 @@ export class Stage {
     for (let q = g?.next(); q; q = g!.next()) if (q.done) return q.value;
   }
   /** Who is looked for a place now, and what is to be done with it. */
+  private from = "";
   private search?: { g: Generator<undefined, Planned | undefined>; found: (p?: Planned) => void };
-  private searching() {
+  private searching(w: Goer) {
+    // (the way has been laid anew meanwhile, and its metres begin elsewhere: asked again)
+    const [x, z] = w.at(0), from = `${x} ${z}`; if (from !== this.from) (this.from = from), (this.search = undefined);
     for (let i = 0; i < TRIES && this.search; i++) { const q = this.search.g.next(); if (!q.done) continue; const { found } = this.search; (this.search = undefined), found(q.value); }
   }
   private byHand(w: Goer) {
@@ -190,7 +196,8 @@ export class Stage {
       if (s > w.long - 60 || s > w.along + 420) return;
       if (this.thought.has(i)) continue;
       this.thought.add(i);
-      const [x, z] = w.at(s), names = this.hand.filter((n) => this.scenes[n]?.cast.some((c) => c.some(([k]) => this.house.lives(k, x, z)))), name = names[(i * 7) % Math.max(1, names.length)], scene = name ? this.scenes[name] : undefined;
+      if (this.fills && this.planned.some((p) => Math.abs(p.s - m) < 0.6 * this.every && this.of(p))) continue;
+      const [x, z] = w.at(s), names = this.hand.filter((n) => this.scenes[n]?.cast.some((c) => c.every(([k]) => this.house.lives(k, x, z)))), name = names[Math.floor(hash2(i, names.length, 877) * names.length)], scene = name ? this.scenes[name] : undefined;
       if (scene) this.search = { g: this.seek(scene, s, w, 1000 + i), found: (p) => p && this.plan([p], true) };
       return; // (one a step)
     }

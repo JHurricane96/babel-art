@@ -186,7 +186,7 @@ herds.on = !without("herds");
 herds.stage.most = lite ? 24 : 48;
 // (&wild=0: none, to see the page without; &scenes=stags: only these, put by hand where they can be)
 herds.stage.off = Q.get("wild") === "0";
-herds.stage.hand = Q.get("scenes")?.split(",") ?? Object.keys(herds.stage.scenes);
+herds.stage.hand = Q.get("scenes")?.split(",") ?? Object.keys(herds.stage.scenes).filter((n) => n !== "stags");
 if (WITH_PARTY) herds.first = PARTY.map((o) => o.kind);
 works.on = !without("works");
 works.changed = life.changed = () => grass.mow([...works.all.flatMap((w) => w.site.mown), ...life.grazed].map((m) => ({ m, d: Math.hypot(m[0] - eye.x - origin.x, m[1] - eye.z - origin.z) })).sort((a, b) => a.d - b.d).map((q) => q.m));

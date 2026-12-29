@@ -15,7 +15,7 @@ for (const [km, pace = 1, secs = 90] of o.at) {
   if (!there) { out.push(`${km} km: NOT there`); continue; }
   // (whoever stands there is made and put there before we set out: the page's clock goes faster here than its workers)
   for (let k = 0; k < 400 && (P.busy() || k < 40); k++) (P.step(1e-3), await rest(10));
-  if (o.scene) { const w = P.walker(), p = st.find(o.scene, w.along + 170, w); if (p) st.plan([p]); }
+  if (o.scene) { const w = P.walker(), p = st.find(o.scene, w.along + 170, w); if (p) st.plan([p], true); }
   P.walk(true, pace); const all = new Map(), t1 = P.time(), pops = []; let was = new Set();
   for (let k = 0; k < 30 * secs; k++) {
     P.step(1 / 30); P.set({ time: P.time() + 1 / 30 }); if (k % 5 === 0) await rest(); if (k % 6) continue; P.pose(0.2); const t = P.time(), now = new Set();
