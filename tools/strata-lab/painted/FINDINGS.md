@@ -8,7 +8,7 @@ Open faults, worst first; the day is 20261223 unless said. Pictures are in [`fin
 The kilometres are the day's bar. Laptop at 2258x1153, or in software (said so). **Open**, worst first:
 
 1. **A phone held upright: the three walk out of the picture.** d0cd8604, by angles (`inview.js`, 150x310, six walks of 1 to 2.5 minutes, 29 December): none of the three to be seen 14.6% of the time, longest 12.7 s from 37.596 km ([seen in b66264fd, the third picture](findings/phone-three-out-20261229-37.62km-6x-b66264f.jpg)); the same walks in the wall's shape: 0%. Mended for the most part in f016f238 (the same six walks: 1.2%, longest 2.4 s from 24.344 km); **the page of 29 December does not have that yet.**
-2. **A phone, right after a jump on the day's bar:** in the first picture one or two of the three are cut off at the edge (10 of 11 places in b66264fd and d0cd8604); whole within 1.5 s. The same in f016f238 (4 of 4: 12.9, 27.65, 31.75, 36.0 km).
+2. **A phone, right after a jump on the day's bar:** in the first picture one or two of the three are cut off at the edge (12 of 13 places in b66264fd and d0cd8604); mostly whole in the next picture, 1.5 to 5 s later. The same in f016f238 (4 of 4: 12.9, 27.65, 31.75, 36.0 km).
 3. Small: **dark red patches with a hard, cut-out edge on the ground near the camera**, 29 December, 2.957 to 2.980 km, 1x; the like at 38.96 km at the edge of the wet sand (83bf31f5, b66264fd).
 
 **Found and mended before the page went up:**
