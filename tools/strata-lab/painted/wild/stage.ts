@@ -160,7 +160,7 @@ export class Stage {
     // (far off they get ready a little in every step; near by, after a jump, at once)
     if (this.next) {
       const { p, o } = this.next, d = Math.hypot(p.x - w.x, p.z - w.z);
-      if (!o.play.readies || o.play.readies(d < 220 ? 1e9 : 0.7)) (this.next = undefined), (o.since = w.now), this.on.push(o), this.house.bring(o, d > 40), mows(p) && (this.mow(), this.bares(p, o.scene, w));
+      if (!o.play.readies || o.play.readies(d < 220 ? 1e9 : 0.7)) (this.next = undefined), (o.since = w.now), this.on.push(o), this.house.bring(o, d > 40), mows(p) ? (this.mow(), this.bares(p, o.scene, w)) : p.spot && this.bares(p, o.scene, w);
     }
     // (where to look, `about`: it leaps from the whole herd to the one that is run down; the eye goes over)
     for (const o of this.on) {
@@ -205,6 +205,12 @@ export class Stage {
   clears?: (at: [number, number, number][], gently: boolean) => void;
   /** Round about them, and before them as we see them. */
   private bares(p: Planned, scene: Scene, w: Goer) {
+    // (a hunt: all the way it runs, as it was rehearsed, and before that as we see it from where it is at its best. In few pieces, for only so many are kept)
+    if (p.spot) {
+      const [x, z] = p.spot, on = Math.max(0, this.view(p, w).on), l = Math.hypot(x - p.x, z - p.z), at: [number, number, number][] = [], n = Math.min(6, Math.ceil(l / 11)); for (let k = 0; k <= n; k++) at.push([p.x + ((x - p.x) * k) / Math.max(1, n), p.z + ((z - p.z) * k) / Math.max(1, n), 7 + 2 * Math.sin(p.seed + 2.4 * k)]);
+      for (const e of [on - 10, on + 6]) { const [a, b] = w.at(Math.max(0, e)), d = Math.hypot(a - x, b - z); for (let q = 11; q < d - 7; q += 8) at.push([x + ((a - x) * q) / d, z + ((b - z) * q) / d, 4.2]); }
+      return this.clears?.(at.slice(0, 18), Math.hypot(p.x - w.x, p.z - w.z) < 260);
+    }
     const r = Math.min(9, 3 + 0.5 * scene.room), [a, b] = w.at(Math.max(0, this.view(p, w).on)), l = Math.hypot(a - p.x, b - p.z) || 1;
     this.clears?.([[p.x, p.z, r], ...[r + 2, r + 6].filter((d) => d < l - 6).map((d): [number, number, number] => [p.x + ((a - p.x) * d) / l, p.z + ((b - p.z) * d) / l, 2.6])], Math.hypot(p.x - w.x, p.z - w.z) < 260);
   }
@@ -290,15 +296,20 @@ export class Stage {
     let t = 0; for (; clockOf(play) < WAIT && t < 3 * WAIT; t += 1 / 60, yield) play.live(t);
     play.begin(t);
     for (const t0 = t; t < t0 + scene.best; t += 1 / 30, yield) play.live(t);
-    const a = play.about?.() ?? play.home; let s = s0, off = 1e9;
+    const a = { ...(play.about?.() ?? play.home) }, who: [number, number][][] = [play.animals.map((o) => { const m = o.at(t); return [m.x, m.z]; })];
+    // (and a little later, for one looks on)
+    for (const t0 = t; t < t0 + 3; t += 1 / 30, yield) play.live(t);
+    who.push(play.animals.map((o) => { const m = o.at(t); return [m.x, m.z]; })); let s = s0, off = 1e9;
     for (let q = Math.max(0, s0 - 90); q <= Math.min(w.long, s0 + 90); q += 2) { const [x, z] = w.at(q), d = Math.hypot(a.x - x, a.z - z); if (d < off) (off = d), (s = q); }
     const [x0, z0] = w.at(Math.max(0, s - 2)), [x1, z1] = w.at(s + 2), l = Math.hypot(x1 - x0, z1 - z0) || 1, right: [number, number] = [(z1 - z0) / l, -(x1 - x0) / l], side = (a.x - (x0 + x1) / 2) * right[0] + (a.z - (z0 + z1) / 2) * right[1] < 0 ? -1 : 1,
       on = s - this.before(scene, off, p.cast), eyes = [on, on + 7, on - 14].map((q) => w.at(Math.max(0, q))), see = eyes.filter(([x, z]) => sees(x, z, a.x, a.z)).length / 3, free = eyes.reduce((v, [x, z]) => v + open(x, z, a.x, a.z) ** 3 / 3, 0), good = Math.max(18, (scene.near ?? 0) + 2),
       // (and beside the picture nobody sees it, where the way bends off just then)
       [[vx, vz], [ux, uz]] = eyes, aside = Math.abs(turned(Math.atan2(a.x - vx, a.z - vz) - Math.atan2(ux - vx, uz - vz)));
     // (as we want it: on its own side of the way, some twenty metres off)
-    const worth = see * free * clamp(1.35 - Math.abs(off - good) / 40, 0, 1) * clamp((off - 5) / 6, 0, 1) * clamp(1.9 - 1.1 * aside, 0.05, 1);
-    return { p: { ...p, s: m(s), side: side as 1 | -1, off, seen: [m(Math.max(0, s - 130)), m(Math.min(w.long, s + 20))] }, worth, by: p.side * good - side * off, right };
+    // (how many of them are really seen: who has a tree, a bush or the land before them is not, however well the place lies)
+    let shown = 0, all = 0; for (const l of who) { yield; for (const [x, z] of l) for (const [q, r] of eyes.slice(0, 2)) all++, (shown += !sees(q, r, x, z) ? 0 : open(q, r, x, z) > 0.99 ? 1 : 0.25); }
+    const worth = see * free * (0.1 + 0.9 * (shown / Math.max(1, all))) * clamp(1.35 - Math.abs(off - good) / 40, 0, 1) * clamp((off - 5) / 6, 0, 1) * clamp(1.9 - 1.1 * aside, 0.05, 1);
+    return { p: { ...p, s: m(s), side: side as 1 | -1, off, spot: [a.x, a.z], seen: [m(Math.max(0, s - 130)), m(Math.min(w.long, s + 20))] }, worth, by: p.side * good - side * off, right };
   }
   /** The same at once: a scene put by hand; undefined if there is no such place. */
   find(name: string, s0: number, w: Goer, seed = Math.round(s0)): Planned | undefined {
