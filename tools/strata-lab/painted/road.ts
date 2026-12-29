@@ -547,7 +547,7 @@ export function plots(R: Road, places: Spot[], seed: number): Plot[] {
     if (R.decks?.some((d) => d.mid > c.from && d.mid < c.to)) return;
     const best = inSight(R, c);
     const first = Math.floor(4 * hash2(seed, 5, 877));
-    if (best) out.push({ s: c.top, seed: 1 + out.length, nth: 0, kind: "mark", as: `lookout:${((first + k) % 4) + 4 * (k & 1)}:${c.az.toFixed(3)}:${best[0].toFixed(2)}:${best[1].toFixed(2)}`, x: best[0], z: best[1], r: 2.4 });
+    if (best) out.push({ s: c.top, seed: 1 + out.length, nth: 0, kind: "mark", as: `mark:lookout:${((first + k) % 4) + 4 * (k & 1)}:${c.az.toFixed(3)}:${best[0].toFixed(2)}:${best[1].toFixed(2)}`, x: best[0], z: best[1], r: 2.4 });
   });
   // (what one walks on is built too)
   for (const d of R.decks ?? []) {
