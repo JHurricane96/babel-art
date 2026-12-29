@@ -101,6 +101,33 @@ export class Aside {
 }
 /** Where one stops to look out: a place of the road, and to which side (1: right). */
 export interface Vista { m: number; side: 1 | -1 }
+/** When the three stop for something the animals do beside the way (wild/stage.ts, `Sight`; the owner, 2026-12-29: staging "so that interesting things get captured"): only for what is worth it (`stop`) and has begun, a little before its best moment, once for each,
+ * never on a bridge (`free`), and on again when it is over. Seconds of the page's clock. */
+export class Watch {
+  /** No longer than this (s). */
+  static HOLD = 12;
+  /** Since when they stand, and for what. */
+  private at?: number;
+  private of?: string;
+  /** When it was last to be seen: an animal goes behind a tree, and they do not walk on for that. */
+  private seen = -1e9;
+  private had = new Set<string>();
+  /** Somewhere else at once. */
+  land() { (this.at = this.of = undefined), this.had.clear(); }
+  /** `v`: how fast all go (m/s). Whether to stand now. */
+  step(now: number, v: number, s: { id: string; stop: boolean; begun?: number; best: number; ends: number } | undefined, free: boolean): boolean {
+    if (this.at !== undefined) {
+      if (s?.id === this.of) this.seen = now;
+      if (now >= this.at && now - this.at < Watch.HOLD && now - this.seen < 1.2 && !(s && s.id === this.of && now > s.ends - 3)) return true;
+      this.at = this.of = undefined;
+      return false;
+    }
+    if (!s?.stop || s.begun === undefined || !free || this.had.has(s.id) || now < s.best - (1.5 + 4 / (1 + v / 4)) || now > s.best + 1) return false;
+    if (this.had.size > 200) this.had.clear();
+    this.had.add(s.id), (this.at = this.seen = now), (this.of = s.id);
+    return true;
+  }
+}
 /** The viewpoints along the road: where there is far more to see to a side than ahead. Looked for as one goes, some hundred metres and more before one comes there. The three stop at it, stand and look out; the camera goes round behind them, and holds. */
 export class Vistas {
   /** The one they are at, or come to next. */
@@ -120,6 +147,8 @@ export class Vistas {
   constructor(private see: (m: number, off: number) => Generator<unknown, number | undefined> | number | undefined) {}
   /** Somewhere else at once: not there, and not for a while. */
   land() { this.now = this.at = undefined; this.quiet = 0; this.last = -1e9; }
+  /** They have just stood and looked at something else. */
+  rested() { this.quiet = 0; }
   /** The road is another, or goes on further: what was seen from it is asked again. */
   anew() { this.much.clear(), (this.work = undefined); }
   /** How much more there is to a side of a place than ahead: more than 0 on the right, less on the left. */

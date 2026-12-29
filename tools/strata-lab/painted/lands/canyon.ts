@@ -122,7 +122,7 @@ function lay(seed: number, go: number): Canyon {
       const half = D.from(98, 132), back = -D.from(108, 134), n = D.whole(4, 6), k = D.chance(0.5) ? 1 : -1, up = D.from(3.1, 4.3), top = bench + up * n - 0.6, mouth = bench + Math.min(-bench - 40, D.from(48, 70)), gap = (back + 29 + 17) / (n - 1);
       C.spring = add({ name: "spring", at: s, half, hand: hand(s), k, back, top, mouth, pool: [6, back + 18, D.from(14, 21), D.from(7, 10)], steps: Array.from({ length: n }, (_, i): [number, number] => [-17 + gap * i, bench + up * (i + 1) - 0.6]), house: [0, 0], palms: [], brow: { at: [6, back - 5], size: [D.from(32, 44), 13, 13], foot: mouth + 12 }, lit: D.chance(0.75) ? 0.4 : 0, green: D.from(-0.06, 0.1) } as Spring);
     },
-    cave: (s) => { const floor = Math.max(-140, Math.min(-88, bench + D.from(6, 26))), half = D.from(92, 146); C.cave = add({ name: "cave", at: s, half, hand: hand(s), k: D.chance(0.5) ? 1 : -1, back: 30, upto: 50, brow: 67, edge: 82, floor, upper: floor + 6.5, clear: D.from(20, 25), roof: floor + 61, pier: D.from(0.25, 0.5) * half, rim: 0, lived: D.chance(0.6), houses: [] } as Cave); },
+    cave: (s) => { const floor = Math.max(-140, Math.min(-88, bench + D.from(6, 26))), half = great === "cave" ? D.from(118, 150) : D.from(92, 130); C.cave = add({ name: "cave", at: s, half, hand: hand(s), k: D.chance(0.5) ? 1 : -1, back: 30, upto: 50, brow: 67, edge: 82, floor, upper: floor + 6.5, clear: great === "cave" ? D.from(29, 35) : D.from(20, 25), roof: Math.min(-9, floor + (great === "cave" ? 70 : 61)), pier: D.from(0.25, 0.5) * half, rim: 0, lived: great === "cave" || D.chance(0.6), houses: [] } as Cave); },
     bones: (s) => void (C.bones = add({ name: "bones", at: s, half: 60, hand: hand(s), seed: D.whole(0, 5) })),
     green: (s) => void (C.green = add({ name: "green", at: s, half: D.from(200, 330), hand: hand(s), broad: D.from(70, 105), houses: D.whole(2, 5) })),
   };
@@ -147,7 +147,7 @@ function lay(seed: number, go: number): Canyon {
 }
 /** The lines everything goes by. */
 function tables(C: Canyon) {
-  const [a, b] = C.down, [c, e] = C.up, W: Line = [[0, 0], [a, 0], [b, C.bench], [c, C.bench], [e, 0], [LONG, 0]], X = C.crossing, wideAt = (s: number) => C.wide + 110 * (vnoise(s / 900, 3.5, 535 + C.n) - 0.5) + (C.bend ? 250 * smooth(640, 300, Math.abs(s - C.bend.at)) : 0),
+  const [a, b] = C.down, [c, e] = C.up, W: Line = [[0, 0], [a, 0], [b, C.bench], [c, C.bench], [e, 0], [LONG, 0]], X = C.crossing, wideAt = (s: number) => C.wide + 110 * (vnoise(s / 900, 3.5, 535 + C.n) - 0.5) + (C.bend ? 250 * smooth(640, 300, Math.abs(s - C.bend.at)) : 0) /* (where people live in the far wall it comes near: from half a kilometre off they were specks in a shadow, 29 December 2026) */ - (C.cave ? Math.max(0, C.wide - (C.great === "cave" ? 385 : 450)) * smooth(620, 210, Math.abs(s - C.cave.at)) : 0),
     near = (s: number) => {
       const [every, least, more] = C.bays, t = s / every + 0.3 * (vnoise(s / 700, 1.5, 531 + C.n) - 0.5), k = Math.floor(t), bay = 0.5 - 0.5 * Math.cos((t - k) * 6.2832); let on = 15 + (least + more * hash2(k, 1, 532 + C.n)) * bay ** 1.6;
       for (const q of [C.lookout, C.bend]) if (q) on = lerp(on, 15.5 + 1.5 * vnoise(s / 60, 2.5, 533 + C.n), smooth(q.half + 150, q === C.bend ? 180 : (q as Lookout).by + 50, Math.abs(s - q.at)));
