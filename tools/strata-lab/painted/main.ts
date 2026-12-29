@@ -14,7 +14,7 @@ import { append, pointAt } from "../vista/journey";
 import { G, biomeAt, type LandData, ground, onTop, setLand, shaped, tops, worldSize } from "../vista/land";
 import { caveGlow, caveLight } from "./cavelight";
 import { REGIONS, regionOf, rimOf, opensTo, shapeOf, cloudUnder, placed } from "./regions";
-import { TOWN } from "./newlands";
+import { CAN } from "./lands/canyon";
 import { EYE } from "../concept/stage/flow";
 import { BRUSH, FINE, Styler } from "../concept/stage/looks";
 import { AIR, rough } from "../concept/stage/wind";
@@ -562,6 +562,7 @@ function draw(dt: number) {
   // (on a phone every other frame: leaves sway so little in between that their shadows can wait)
   const anew = !lite || steadily || frames % 2 === 0 || frames < 5 || shifted;
   light.follow(cam.position, fwd.setY(0).normalize(), level, true, (range, box) => shades(at, range, box), patient && frames > 3, dt / Math.min(1.6, 10 / Math.max(0.1, going)), anew);
+  grass.shine(renderer, cam.position);
   renderer.shadowMap.needsUpdate = anew;
   shifted = false;
   // (for a check: seen from where somebody stood a while ago, all else being as it is for us here. What changes in that picture as we go on is not the view: it is what comes, goes, or takes another shape)
@@ -1684,8 +1685,8 @@ const PARTYING = WITH_PARTY,
   mates: Mate[] = PARTY.map((o, i) => ({ kind: o.kind, size: party.all[i].size, at: (t) => party.one(i, t) }));
 /** Whether a place lies in the town in the canyon's own wall, or just before its houses. */
 function inTown(x: number, z: number) {
-  const o = placed("Great canyon", TOWN.s, -14);
-  return !!o && Math.hypot(x - o.x, z - o.z) < TOWN.half + 12;
+  const t = CAN?.town, o = t && placed("Great canyon", t.at, -14 * t.hand);
+  return !!t && !!o && Math.hypot(x - o.x, z - o.z) < t.half + 12;
 }
 /** How far to a side of a place of the road (m along it) the camera may go, as high as it is now: well over the ground, and into no tree. */
 function free(m: number, side: number, most: number, /** So much higher than now it may go. */ lift = 0) {
@@ -2633,11 +2634,14 @@ async function tryOut(run: NonNullable<typeof trial>) {
 press("test", () => void (trial ? tryOut(trial) : test()).catch(fail));
 
 /** For a check of whether a cheaper way draws the same: each can be put back to how it was. */
-function tune(o: { once?: boolean; poses?: boolean; over?: number; samples?: number; laid?: number; clear?: number; flat?: number; finer?: number; harder?: number; px?: number; rings?: number }) {
+function tune(o: { once?: boolean; poses?: boolean; byPoint?: boolean; tufts?: boolean; nearFirst?: boolean; over?: number; samples?: number; laid?: number; clear?: number; flat?: number; finer?: number; harder?: number; px?: number; rings?: number }) {
   if (o.rings !== undefined) BRUSH.rings = o.rings;
   if (o.flat !== undefined) wood.flatly(!!o.flat), low.flatly(!!o.flat);
   land.tell.px = o.px ?? land.tell.px;
   if (o.once !== undefined) land.single(o.once);
+  if (o.tufts !== undefined) grass.single(o.tufts);
+  if (o.nearFirst !== undefined) (grass.nearFirst = o.nearFirst), grass.anew();
+  if (o.byPoint !== undefined) posed.byPoint = o.byPoint;
   if (o.poses !== undefined) for (const b of ((poses = o.poses), herds.bands)) b.single(poses);
   CRISP.value.set(o.finer ?? CRISP.value.x, o.harder ?? CRISP.value.y);
   if (o.clear !== undefined) clear = !!o.clear;
@@ -2815,6 +2819,8 @@ function tune(o: { once?: boolean; poses?: boolean; over?: number; samples?: num
   height: (x: number, z: number) => grids.height(x, z),
   way: (s: number) => { const [x, z] = onWay(s); return { x, z, y: under(s)(x, z) }; },
   /** Where a place of a country lies in the world: metres into it, metres to the side of the way (newlands.ts), and how high the land is there. */
+  /** The day's canyon, as it was laid out (lands/canyon.ts). */
+  get canyon() { return CAN; },
   place: (land: string, s: number, d: number) => { const o = placed(land, s, d); return o && { x: o.x, z: o.z, y: grids.height(o.x, o.z) }; },
   /** How far along the way the middle of the party is, waits on the stones and all; and one of them at this moment. */
   mid: () => party.mid(),
