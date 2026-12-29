@@ -96,5 +96,7 @@ export interface Scene {
   best: number;
   /** Is the place good for it? 0: no; 1: as good as can be. */
   needs(p: Planned, g: Place): number;
+  /** Its animals go by the clips the artists have made (`Moment.clip`, `u`, `to`), not on the skeleton. */
+  clips?: boolean;
   make(p: Planned, g: Place, now: number): Played;
 }

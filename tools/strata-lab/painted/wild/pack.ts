@@ -6,6 +6,8 @@ import type { Actor, Place, Planned, Played } from "./kinds";
 import { rng } from "../../concept/models/mesh";
 export const near = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), sm = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 export type P2 = [number, number];
+/** Which way the road lies from a place (radians from north toward east): who wants to be seen turns there. */
+export function toRoad(g: Place, x: number, z: number): number { let sx = 0, sz = 0; for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, d = g.road(x + 6 * Math.sin(a), z + 6 * Math.cos(a)); (sx -= Math.sin(a) * d), (sz -= Math.cos(a) * d); } return Math.atan2(sx, sz); }
 /** What one of a herd wants just now (m/s, world), and how much of its mind it has for the others. */
 export interface Mind { vx: number; vz: number; /** So fast at most. */ most: number; /** How near it keeps to the others, and goes their way (0 to 1). */ herd: number; /** Room it keeps from others (m from middle to middle). */ room: number }
 /** The scenes' common ground: a clock of their own that never runs behind by more than it can catch up with (after a pause they go on where they were), and everybody's steps in it. */
