@@ -37,7 +37,7 @@ export interface Way {
   wet?: "edge";
 }
 /** Whose bodies have still to be made: they are left out of the day till then. **When a body is there, its name goes from this list, and that is all.** */
-export const AWAITS = new Set(("crane eagle monkey crocodile vulture owl ostrich pelican yak tapir panda otter beaver turtle salmon meerkat marmot prairie-dog").split(" "));
+export const AWAITS = new Set("crane salmon turtle otter beaver".split(" "));
 const w = (walk: number, run: number, long: number, sees: number, hungry: number, thirsty: number, hot: number, about: Way["about"], big: number, swims: number, climbs: number, more: Partial<Way> = {}): Way => ({ walk, run, long, sees, hungry, thirsty, hot, about, big, swims, climbs, ...more });
 export const WAYS: Record<string, Way> = {
   caribou: w(1.5, 18, 70, 380, 3, 9, 14, "day", 3, 200, 0.6, { rivals: 0.5, treks: 0.8, rain: true }),
@@ -112,7 +112,7 @@ export const WAYS: Record<string, Way> = {
   monkey: w(0.8, 8, 30, 250, 2.5, 6, 33, "day", 1, 0, 1.2),
 };
 /** The kind behind a name of herds.ts: "horse-bay" and "horse-dun" are horses, stag and hind are deer. */
-const SAME: Record<string, string> = { stag: "deer", hind: "deer", piglet: "boar", "seal-pale": "seal", "cow-pied": "cow", "goat-tawny": "goat", "bear-white-cub": "bear-white", "buffalo-egret": "buffalo", "buffalo-lying": "buffalo", "horse-bay": "horse", "horse-dun": "horse", "horse-grey": "horse", "horse-black": "horse", lioness: "lion", "lion-cub": "lion", peahen: "peacock", "moose-cow": "moose", "caribou-calf": "caribou", "muskox-calf": "muskox" };
+const SAME: Record<string, string> = { stag: "deer", hind: "deer", piglet: "boar", "red-fox": "fox", "brown-hare": "hare", "wild-boar": "boar", "wild-piglet": "boar", "seal-pale": "seal", "cow-pied": "cow", "goat-tawny": "goat", "bear-white-cub": "bear-white", "buffalo-egret": "buffalo", "buffalo-lying": "buffalo", lioness: "lion", "lion-cub": "lion", "lion-lying": "lion", "lioness-lying": "lion", "caribou-calf": "caribou", "muskox-calf": "muskox", peahen: "peacock", "monkey-sitting": "monkey", "moose-cow": "moose", "ostrich-hen": "ostrich", "horse-bay": "horse", "horse-dun": "horse", "horse-grey": "horse", "horse-black": "horse" };
 export const kindOfName = (name: string) => SAME[name] ?? name;
 export const wayOf = (name: string): Way | undefined => WAYS[kindOfName(name)];
 
@@ -123,18 +123,18 @@ export const ALSO: Record<string, [of: [string, number, number][], often: number
   jungle: [[[["peacock", 1, 2], ["peahen", 1, 4]], 0.3], [[["monkey", 5, 12]], 0.3], [[["jaguar", 1, 1]], 0.2], [[["tapir", 1, 2]], 0.25]],
   paddy: [[[["peacock", 1, 1], ["peahen", 1, 3]], 0.25], [[["buffalo", 2, 4], ["buffalo-egret", 1, 1]], 0.4], [[["monkey", 5, 10]], 0.12]],
   flood: [[[["buffalo", 2, 4], ["buffalo-egret", 1, 1]], 0.6], [[["egret", 2, 6]], 0.5], [[["crocodile", 1, 3]], 0.25], [[["hippo", 3, 8]], 0.2], [[["jaguar", 1, 1]], 0.15], [[["tapir", 1, 2]], 0.2], [[["monkey", 5, 12]], 0.2], [[["otter", 2, 5]], 0.2], [[["pelican", 4, 10]], 0.2]],
-  moor: [[[["crane", 2, 9]], 0.4], [[["wolf", 3, 5]], 0.08], [[["fox", 1, 1]], 0.2], [[["owl", 1, 1]], 0.06]],
+  moor: [[[["crane", 2, 9]], 0.4], [[["wolf", 3, 5]], 0.08], [[["red-fox", 1, 1]], 0.2], [[["owl", 1, 1]], 0.06]],
   alpine: [[[["eagle", 1, 2]], 0.12], [[["wolf", 3, 5]], 0.08], [[["snow-leopard", 1, 1]], 0.16], [[["yak", 4, 10]], 0.2], [[["marmot", 3, 7]], 0.2]],
-  canyon: [[[["eagle", 1, 2]], 0.12], [[["hare", 2, 4]], 0.2], [[["puma", 1, 1]], 0.14], [[["coyote", 1, 2]], 0.12]],
-  mustangs: [[[["eagle", 1, 2]], 0.08], [[["hare", 2, 4]], 0.2], [[["wolf", 3, 5]], 0.06], [[["puma", 1, 1]], 0.12], [[["coyote", 1, 2]], 0.12], [[["prairie-dog", 4, 9]], 0.12]],
+  canyon: [[[["eagle", 1, 2]], 0.12], [[["brown-hare", 2, 4]], 0.2], [[["puma", 1, 1]], 0.14], [[["coyote", 1, 2]], 0.12]],
+  mustangs: [[[["eagle", 1, 2]], 0.08], [[["brown-hare", 2, 4]], 0.2], [[["wolf", 3, 5]], 0.06], [[["puma", 1, 1]], 0.12], [[["coyote", 1, 2]], 0.12], [[["prairie-dog", 4, 9]], 0.12]],
   prairie: [[[["coyote", 1, 2]], 0.12], [[["prairie-dog", 4, 9]], 0.2], [[["wolf", 3, 6]], 0.08]],
   sage: [[[["coyote", 1, 2]], 0.15], [[["puma", 1, 1]], 0.08], [[["prairie-dog", 4, 9]], 0.15]],
-  coast: [[[["horse-bay", 1, 3], ["horse-dun", 1, 3]], 0.25], [[["goat", 2, 6], ["goat-tawny", 1, 3]], 0.25], [[["stag", 1, 1], ["hind", 2, 6]], 0.2], [[["eagle", 1, 2]], 0.12], [[["fox", 1, 1]], 0.25], [[["otter", 1, 3]], 0.1]],
+  coast: [[[["horse-bay", 1, 3], ["horse-dun", 1, 3]], 0.25], [[["goat", 2, 6], ["goat-tawny", 1, 3]], 0.25], [[["stag", 1, 1], ["hind", 2, 6]], 0.2], [[["eagle", 1, 2]], 0.12], [[["red-fox", 1, 1]], 0.25], [[["otter", 1, 3]], 0.1]],
   fjord: [[[["eagle", 1, 2]], 0.15], [[["seal", 3, 6], ["seal-pale", 2, 4]], 0.3], [[["otter", 1, 3]], 0.15]],
   deer: [[[["wolf", 3, 6]], 0.12], [[["crane", 2, 7]], 0.15], [[["lynx", 1, 1]], 0.08], [[["moose", 1, 2]], 0.15], [[["beaver", 2, 4]], 0.12]],
   boreal: [[[["moose", 1, 2]], 0.2], [[["lynx", 1, 1]], 0.1], [[["owl", 1, 1]], 0.06], [[["beaver", 2, 4]], 0.08]],
   meadow: [[[["wolf", 3, 5]], 0.07], [[["crane", 2, 7]], 0.12]],
-  dunes: [[[["fox", 1, 2]], 0.2], [[["gazelle", 5, 12]], 0.3], [[["caracal", 1, 1]], 0.12], [[["jackal", 1, 2]], 0.1], [[["meerkat", 5, 11]], 0.2], [[["ostrich", 3, 7]], 0.15]],
+  dunes: [[[["red-fox", 1, 2]], 0.2], [[["gazelle", 5, 12]], 0.3], [[["caracal", 1, 1]], 0.12], [[["jackal", 1, 2]], 0.1], [[["meerkat", 5, 11]], 0.2], [[["ostrich", 3, 7]], 0.15]],
   dry: [[[["caracal", 1, 1]], 0.12], [[["jackal", 1, 2]], 0.12], [[["meerkat", 5, 11]], 0.2], [[["cheetah", 1, 2]], 0.08]],
   white: [[[["flamingo", 9, 26]], 0.5], [[["jackal", 1, 2]], 0.12], [[["pelican", 4, 10]], 0.1]],
   tide: [[[["pelican", 4, 10]], 0.2], [[["turtle", 1, 3]], 0.2]],
