@@ -1,7 +1,7 @@
 // What people have built beside the way, and what floats over it: the artist's houses, boats and rocks (../concept/models), chosen by the country and stood on the land by rule,
 // each site one mesh. Made by the worker; works.ts draws it. World metres: x east, z north.
 import { marksOf } from "./marks";
-import { wonderAt } from "./wonders";
+import { crewAt, wonderAt } from "./wonders";
 import { towerFire } from "../concept/models/painted-headland";
 import { lightFire } from "../concept/models/painted-lighttower";
 import type { Tied } from "./kites";
@@ -292,6 +292,12 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
     const [q, az, x, z] = of!.split(":").slice(1).map(Number);
     parts.push({ model: "painted-lookout", seed: q, params: {}, x, y: ground(x, z), z, fx: Math.sin(az), fz: Math.cos(az), fine: 2 });
     taken.push([x, z, 2.4]);
+  } else if (kind === "mark" && of!.startsWith("crew:")) {
+    // (a row of people at work, and nothing built: wonders.ts, `crewsOn`)
+    for (const h of crewAt(of!.slice(5))) if (clearOfWay(lane, h.x, h.z, 1.6)) folk.push(h);
+    if (!folk.length) return undefined;
+    // (and the baskets the young rice comes in, behind them)
+    { const [, , az, x, z] = of!.split(":").map(Number), bx = x - 3.2 * Math.sin(az), bz = z - 3.2 * Math.cos(az); parts.push({ model: "creels", seed: 1 + (seed % 900), params: {}, x: bx, y: ground(bx, bz) - 0.03, z: bz, fx: Math.sin(az), fz: Math.cos(az) }), taken.push([bx, bz, 1]); }
   } else if (kind === "mark" && of!.startsWith("wonder:")) {
     // (a country's great thing: wonders.ts says where, and of what pieces)
     const o = wonderAt(of!.slice(7)); if (!o) return undefined;
@@ -717,8 +723,9 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
       m++;
     }
   }
-  const x = parts.reduce((a, p) => a + p.x, 0) / parts.length,
-    z = parts.reduce((a, p) => a + p.z, 0) / parts.length,
+  const all = parts.length ? parts : folk,
+    x = all.reduce((a, p) => a + p.x, 0) / all.length,
+    z = all.reduce((a, p) => a + p.z, 0) / all.length,
     y = ground(x, z),
     r = parts.reduce((a, p) => Math.max(a, Math.hypot(p.x - x, p.z - z)), 0) + 6,
     still = parts.filter((p) => !p.on),
