@@ -10,7 +10,7 @@ for (const [i, p] of some.entries()) {
   for (let n = 0; n < 3; n++) { void P.seek(km); for (let k = 0, t0 = performance.now(); performance.now() - t0 < 90000; k++) { await rest(5); if (k > 4 && P.ready() && P.aim() === undefined && Math.abs(P.where().day - km) < 250) break; } const by = from - P.mark(); if (Math.abs(by) < 40) break; km += by; }
   for (let k = 0; k < 400 && (P.busy() || k < 40); k++) P.step(1e-3), await rest(8);
   P.walk(true, pace); const T = []; let was = false, s, stood, went, v = [], off = [], after;
-  for (let k = 0; k < 30 * (pace > 2 ? 80 : 190); k++) {
+  for (let k = 0; k < 30 * (o.secs ?? (pace > 2 ? 80 : 190)); k++) {
     P.step(1 / 30), P.set({ time: P.time() + 1 / 30 }); if (k % 6 === 0) await rest();
     s ??= st.on.find((q) => q.p === p || q.id === p.id || (q.scene.name === p.scene && Math.abs(q.p.s - p.s) < 200)); const t = P.time(), three = P.three();
     if (s?.begun !== undefined && !T.length && t >= s.begun + s.scene.best) T.push("best"), v.push(P.walker().going), shoot(`${p.scene} ${(P.mark() / 1000).toFixed(2)} km, ${pace}x: its best moment`);
