@@ -260,9 +260,11 @@ export class Stage {
     const a = play.about?.() ?? play.home; let s = s0, off = 1e9;
     for (let q = Math.max(0, s0 - 90); q <= Math.min(w.long, s0 + 90); q += 2) { const [x, z] = w.at(q), d = Math.hypot(a.x - x, a.z - z); if (d < off) (off = d), (s = q); }
     const [x0, z0] = w.at(Math.max(0, s - 2)), [x1, z1] = w.at(s + 2), l = Math.hypot(x1 - x0, z1 - z0) || 1, right: [number, number] = [(z1 - z0) / l, -(x1 - x0) / l], side = (a.x - (x0 + x1) / 2) * right[0] + (a.z - (z0 + z1) / 2) * right[1] < 0 ? -1 : 1,
-      on = s - this.before(scene, off, p.cast), eyes = [on, on + 7, on - 14].map((q) => w.at(Math.max(0, q))), see = eyes.filter(([x, z]) => sees(x, z, a.x, a.z)).length / 3, free = eyes.reduce((v, [x, z]) => v + open(x, z, a.x, a.z) ** 3 / 3, 0), good = 20;
+      on = s - this.before(scene, off, p.cast), eyes = [on, on + 7, on - 14].map((q) => w.at(Math.max(0, q))), see = eyes.filter(([x, z]) => sees(x, z, a.x, a.z)).length / 3, free = eyes.reduce((v, [x, z]) => v + open(x, z, a.x, a.z) ** 3 / 3, 0), good = 20,
+      // (and beside the picture nobody sees it, where the way bends off just then)
+      [[vx, vz], [ux, uz]] = eyes, aside = Math.abs(turned(Math.atan2(a.x - vx, a.z - vz) - Math.atan2(ux - vx, uz - vz)));
     // (as we want it: on its own side of the way, some twenty metres off)
-    const worth = see * free * clamp(1.35 - Math.abs(off - good) / 40, 0, 1) * clamp((off - 5) / 6, 0, 1);
+    const worth = see * free * clamp(1.35 - Math.abs(off - good) / 40, 0, 1) * clamp((off - 5) / 6, 0, 1) * clamp(1.9 - 1.1 * aside, 0.05, 1);
     return { p: { ...p, s: m(s), side: side as 1 | -1, off, seen: [m(Math.max(0, s - 130)), m(Math.min(w.long, s + 20))] }, worth, by: p.side * good - side * off, right };
   }
   /** The same at once: a scene put by hand; undefined if there is no such place. */
