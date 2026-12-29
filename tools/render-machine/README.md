@@ -102,7 +102,8 @@ Then, with the claude-artifacts tools:
    results, but no file that another job or a button on the page still uses. One film is some 30 MB and all of us together have 1 GB: it was full on the first morning, and nobody could send anything.
    `desk/now` says `usedMB` of `ofMB`. **Never delete a job's document yourself:** its files stay behind and belong to nobody (440 MB of them after the first day). Mark only your own jobs, and not one the owner may still want to look at there: tell them, or send them the file. A file uploaded for a job that was never
    sent belongs to nobody: `delete_asset` it yourself.
-   **A job you no longer want while it still waits:** mark it `clear` in the same way (from version 11 on); it is not drawn, and goes with its code.
+   **A job you no longer want while it still waits:** mark it `clear` in the same way (from version 11 on); it is not drawn, and goes with its code. Do the same to send another program instead, and send a new job:
+   whoever only writes another `packed` into a waiting job leaves the old program behind (eight in one day, 2026-12-29).
    **Programs in parts go by themselves** (from version 11 on): with the last job that used them, as above; and if their job was deleted by hand, two hours later, or if none ever came, after a day. The page knows them by `programs/PACKED`, or from the job if
    that was not sent. So it does not know of parts sent without either, nor of any from before 2026-12-29 10:00 UTC: those stay. The database holds 100 MB in all, some 37 programs (`db_usage`), apart from the 1 GB for files.
 
