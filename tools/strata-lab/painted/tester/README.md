@@ -65,6 +65,10 @@ node tools/strata-lab/painted/tester/run.mjs sweep '{"at":[1.7,5,10.2]}' --pack=
 | `inview.js` | how long the three are out of the picture, wholly or some of them, at the shape of picture asked for (a phone: `--lite --w=452 --h=510`) |
 | `flash.js` | picture after picture of one stretch, and how bright a part of it (`box`) is in each: whether light or shadow comes at once |
 | `twoways.js` | the same moment drawn in two ways (`P.tune`), and where the pictures differ; `"plant":"poses"`: a fault on purpose, to see that it would be found |
+| `flips.js` | does light or shadow come or go at once anywhere in the picture, while one walks (a cave's floor, a rock's shadow); also whole pictures every `see` seconds |
+| `built.js` | what is built along a day, and where: kind, km, how tall, how wide; no picture |
+| `who.js` | where along a day a kind of animal or people is met, and how close; for choosing places |
+| `stands.js` | does the walk go on after a jump (it stands at the day's end, some km before the length `long` says) |
 | `planks.js` | does the way lie on the small bridges over streams, or beside them (whole day 20 to 25 minutes in software) |
 | `cloaks.js` | does a cloak stand up over its wearer's head: its highest point against the collar. `at: [[km, pace, secs]]` |
 | `underfoot.ts` | by arithmetic, no page: which country's ground lies under the way and beside it: `[LANDS=new] npx tsx .../underfoot.ts DAY FROM_KM TO_KM [step] [side]` |

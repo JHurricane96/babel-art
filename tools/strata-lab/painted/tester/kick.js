@@ -12,7 +12,7 @@ const go = async (km, pace, from, long, shootAt) => {
   return l;
 };
 for (const [km, pace = 6, from = km, long = 60] of o.at) {
-  P.quiet(true); const l = await go(km, pace, from, long); let best = 0, i = 0; for (let j = 2; j < l.length; j++) { const d = Math.abs(l[j].y - 2 * l[j - 1].y + l[j - 2].y); if (d > best) (best = d), (i = j); }
+  P.quiet(true); const l = await go(km, pace, from, long); if (!l.length) { out.push(`${km} km, ${pace}x: nothing watched, the day stood at ${(P.where().day / 1000).toFixed(3)} km`); continue; } let best = 0, i = 0; for (let j = 2; j < l.length; j++) { const d = Math.abs(l[j].y - 2 * l[j - 1].y + l[j - 2].y); if (d > best) (best = d), (i = j); }
   out.push(`${km} km, ${pace}x: at most ${best.toFixed(3)} m, at ${(l[i].day / 1000).toFixed(4)} km (step ${l[i].k}, ${l.length} steps watched)` + l.slice(Math.max(0, i - 4), i + 5).map((q) => `\n    ${(q.day / 1000).toFixed(4)} km: ${q.y.toFixed(3)} high, land ${q.land.toFixed(2)}, way ${q.way.toFixed(2)}, ${q.off.toFixed(2)} m beside it`).join(""));
   if (o.shots) await go(km, pace, from, long, l[i].k);
 }

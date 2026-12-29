@@ -15,7 +15,7 @@ for (const [km, pace = 1, secs = [2], weather = "day"] of o.at) {
   for (const s of secs) {
     for (; k < s * 30; k++) { const t = performance.now(); P.step(1 / 30); P.draw(1 / 30); await rest(Math.max(0, 33 - performance.now() + t)); }
     const A = way(o.a), B = way(o.b), A2 = way(o.a), ab = off(A.d, B.d), aa = off(A.d, A2.d), l = `${(P.where().day / 1000).toFixed(3)} km, ${pace}x, ${s} s${weather !== "day" ? `, ${weather}` : ""}: ${ab.toFixed(1)} (itself ${aa.toFixed(1)})`;
-    let told = ""; if (o.plant) { const R = P.renderer, d = R.render; R.render = function (s, m) { if (s.name === o.plant) return; return d.call(R, s, m); }; for (let n = 0; n < 10; n++, k++) P.step(1 / 30); const bad = way(o.a); R.render = d; const right = way(o.a), as = way(o.b); told = `; the planted fault ${off(bad.d, right.d).toFixed(1)}, a against b then ${off(right.d, as.d).toFixed(1)}`; }
+    let told = ""; if (o.plant) { const R = P.renderer, d = R.render; R.render = function (s, m) { if (s.name === o.plant) return; return d.call(R, s, m); }; const t0 = P.time(); for (let n = 0; n < 10; n++, k++) P.step(1 / 30); if (P.time() < t0 + 0.3) P.set({ time: t0 + 1 / 3 }); const bad = way(o.a); R.render = d; const right = way(o.a), as = way(o.b), again = way(o.a); told = `; the planted fault ${off(bad.d, right.d).toFixed(1)}, a against b then ${off(right.d, as.d).toFixed(1)} (itself ${off(right.d, again.d).toFixed(1)}, b against the second a ${off(as.d, again.d).toFixed(1)})`; }
     out.push(`${l}${told}, ${document.getElementById("place").textContent}`); got.push({ l, A, B, ab: ab - aa }); await rest(); } }
 P.walk(false); if (last !== "day") P.set({ weather: "day" });
 const show = o.all ? got : got.slice().sort((x, y) => y.ab - x.ab).slice(0, o.most), per = 8;

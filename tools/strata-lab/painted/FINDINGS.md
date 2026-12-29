@@ -4,6 +4,19 @@ Open faults, worst first; the day is 20261223 unless said. Pictures are in [`fin
 
 ## Open
 
+### ca15aa1d against b951f20e, 29 and 30 December and 3 January (2026-12-29, 08:35 to 10:20 UTC)
+Laptop at 2258x1153 unless said otherwise. **Nothing found that is worse than b951f20e.** Three old faults, in both versions, worst first:
+
+1. **The camera goes through a pillar of the ruined gate, 30 December, 11.667 to 11.670 km, 30x, right after a jump to 11.65 km:** the picture is near black for some 0.2 s ([picture](findings/camera-in-the-gate-20261230-11.67km-30x-ca15aa1.jpg)). Not when one comes to the gate walking (from 8.4 km), nor in the first 16 s at 1x or 5 s at 6x after that jump.
+2. **The cave's mouth is cut off straight on its right, 3 January, 22.70 to 22.92 km:** beside the arch stands a dark upright strip, with a thinner slit above it up the cliff ([picture](findings/cave-mouth-cut-off-20270103-22.80km-ca15aa1.jpg)). Not at the mouths of 29 and 30 December.
+3. **Right behind the way out, 29 December, 20.79 to 20.86 km:** the ground in the mountain's shadow is so dark that the three can hardly be made out; the darkest place met. The same numbers in b951f20e.
+
+- **The caves:** way in, hall and way out at 6x, and stretches of all three at 1x (3 January: no 1x in the hall; 30 December neither), three days. The floor no longer lights up: `flips.js` finds at most 5 of 336 fields changing at once, and finds the old fault in b951f20e with 103 (1x) and 42 (6x). Inside, the three are to be seen in every picture looked at but one (3 January, 23.14 km, 6x: ahead round the bend); darkest away from the lamps on the dam behind the hall, 20.47 and 25.58 km.
+- **What else is built** (new shadow rule): canyon 13.8 to 19.2 km at 30x, floating islands 8.4 to 13.0 km at 30x and 12.2 to 12.5 at 6x, torn mountain from the rope bridge at 11.0 km, a footbridge at 16.12 km, floating stones at 7.0, 17.4 and 34.7 km, villages at 0.7 to 1.6 km (6:20) and 40.3 to 41.4 km (17:40): no shadow comes or goes at once. Not compared picture by picture with b951f20e.
+- **The camera after a jump** (`kick.js`, in software): 37 places on three days, at 1x, 6x and 30x: at most 4 cm from one step to the next (30x, 3 January, 16.16 km), nearly everywhere under 1 cm; 32.99 to 33.05 km of 3 January at most 4 mm.
+- **As a phone** (452x510): 19 moments with caravans, elephants and people, 10 of them in a storm, drawn both ways of the poses: the same, beyond the storm sky's own unrest. **My planted fault of last night was too weak** (time stood still while it was planted, so only what came newly into the picture was wrong); that is why it was hardly seen in storms. Mended: at 6 moments, 4 of them in a storm (dunes, elephants, maples), 43 to 400 of 10,000 points are wrong, and the two ways still agree.
+- **Not looked at:** a real phone; the canyon under its roof and the town's vault at 1x or 6x; caves of other days; caves in a storm; 31 December to 2 January.
+
 ### 5e75b99 as a phone: the poses worked out once a picture (2026-12-29, 01:20 to 01:50 UTC)
 29 December, `--lite`, 452x510. **No difference seen between the two ways, and nothing wrong that is new.**
 
