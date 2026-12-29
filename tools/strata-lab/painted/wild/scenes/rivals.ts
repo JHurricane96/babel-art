@@ -37,7 +37,7 @@ class Rivals extends Scene0 {
   private to(k: Part) { this.part1 = k; this.since = 0; this.touched = false; }
   step(dt: number) {
     const { b: t, R, how: H } = this, [a, b] = this.two; this.since += dt; const u = this.since, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1, ab = Math.atan2(dx, dz), ba = ab + Math.PI, gap = (H.gap * (a.size + b.size)) / 2;
-    if (t >= 0 && this.part1 === "wait") this.to("meet");
+    if (t >= (H.walk ? 0 : 1.6) && this.part1 === "wait") this.to("meet");
     const face = (v: number, limit = 0.5) => { for (const [q, w] of [[a, ab], [b, ba]] as const) q.go(Math.abs(near(q.yaw, w)) < limit ? v : Math.min(v, 0.4), w); };
     const both = (is: Body["is"]) => { a.is = b.is = is; a.eyes = b.mid; b.eyes = a.mid; }, spent = () => this.round >= this.rounds;
     // (while they are up against each other nobody pushes them apart)
@@ -46,7 +46,7 @@ class Rivals extends Scene0 {
       case "wait": both("looks"); a.go(0, a.yaw); b.go(0, b.yaw); break;
       case "meet": both("proud"); face(d > gap + H.from + 1 ? a.walks * 1.1 : 0); if (d < gap + H.from + 1.2 && Math.abs(near(a.yaw, ab)) < 0.4 && Math.abs(near(b.yaw, ba)) < 0.4) this.to(H.walk ? "beside" : H.way === "run" ? "apart" : "face"); break;
       // side by side along the same line, a length apart, heads high, each with an eye on the other; then they turn in
-      case "beside": { both("proud"); const w = this.axis + Math.PI / 2, side = 2.6 * a.size, m: P2 = [(a.x + b.x) / 2, (a.z + b.z) / 2]; [a, b].forEach((q, i) => { const s = i ? 1 : -1, ox = Math.sin(this.axis) * s * side * 0.5, oz = Math.cos(this.axis) * s * side * 0.5, tx = m[0] + ox + Math.sin(w) * 3.5, tz = m[1] + oz + Math.cos(w) * 3.5; q.go(q.walks * 0.95, Math.atan2(tx - q.x, tz - q.z)); }); if (u > 6) this.to("face"); break; }
+      case "beside": { both("proud"); const w = this.axis + Math.PI / 2, side = 2.6 * a.size, m: P2 = [(a.x + b.x) / 2, (a.z + b.z) / 2]; [a, b].forEach((q, i) => { const s = i ? 1 : -1, ox = Math.sin(this.axis) * s * side * 0.5, oz = Math.cos(this.axis) * s * side * 0.5, tx = m[0] + ox + Math.sin(w) * 3.5, tz = m[1] + oz + Math.cos(w) * 3.5; q.go(q.walks * 0.95, Math.atan2(tx - q.x, tz - q.z)); }); if (u > 4.2) this.to("face"); break; }
       case "face": both("butts"); a.strain = b.strain = 0; face(0); if (Math.abs(near(a.yaw, ab)) < 0.2 && Math.abs(near(b.yaw, ba)) < 0.2 && u > 0.9) this.to("come"); break;
       case "apart": { // back, or round and away, to come again from farther off
         const far = gap + H.from, away = H.way === "run" && H.from > 9; if (away) { both(u < 0.5 ? "shakes" : "goes"); a.eyes = b.eyes = undefined; if (d < far * 0.92) { a.go(a.walks * 2, a.x === b.x ? a.yaw : ba); b.go(b.walks * 2, ab); } else { both("butts"); face(0, 0.2); if (Math.abs(near(a.yaw, ab)) < 0.12 && Math.abs(near(b.yaw, ba)) < 0.12 && a.v < 0.1 && b.v < 0.1) this.to("come"); } }
@@ -81,7 +81,7 @@ class Rivals extends Scene0 {
 }
 const kinds = Object.keys(HOW).filter((k) => !k.startsWith("horse") && !/panda|marmot|prairie|bear|hare|fox/.test(k));
 export const rivals: Scene = {
-  name: "rivals", size: "middle", cast: [[["stag", 2, 2], ["hind", 3, 6]], ...kinds.filter((k) => k !== "stag").map((k): [string, number, number][] => [[k, 3, 7]]), [["horse-bay", 3, 6], ["horse-dun", 1, 3]]], room: 26, long: [20, 45], best: 12,
+  name: "rivals", size: "middle", cast: [[["stag", 2, 2], ["hind", 3, 6]], ...kinds.filter((k) => k !== "stag").map((k): [string, number, number][] => [[k, 3, 7]]), [["horse-bay", 3, 6], ["horse-dun", 1, 3]]], room: 26, long: [20, 45], best: 9.5,
   needs: (p, g) => { let bad = 0; const h0 = g.height(p.x, p.z); for (let i = 0; i < 14; i++) { const a = i * 2.4, r = 14 * Math.sqrt((i + 0.5) / 14), x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r; if (g.deep(x, z) > 0.1 || !g.free(x, z, 1.5) || Math.abs(g.height(x, z) - h0) > 0.35 * r + 0.8) bad++; } return clamp(1 - bad / 3); },
   make: (p, g, now) => { const s = new Rivals(p, g); s.live(now); return s; },
 };
