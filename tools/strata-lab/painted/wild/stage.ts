@@ -121,11 +121,14 @@ export class Stage {
   /** (A great one goes on over all the land before us: that is seen from nearer by, or they are specks.) */
   private back(scene?: Scene) { return scene?.size === "great" ? 0.9 : BACK; }
   /** So far before the place it is seen from (m): the small ones from nearer by, or the grass hides them. */
-  private before(scene: Scene | undefined, off: number, cast?: readonly (readonly [string, ...unknown[]])[]) { return tiny(scene, cast) ? clamp(1.25 * off, 10, 90) : clamp(this.back(scene) * off, 16, 90); }
+  private before(scene: Scene | undefined, off: number, cast?: readonly (readonly [string, ...unknown[]])[]) { const little = tiny(scene, cast), back = little ? 1.25 : this.back(scene);
+    // (a phone held upright sees half as much to the sides, and the camera turns only so far: there from farther off, where it lies less aside)
+    return clamp(off / Math.tan(Math.max(0.2, Math.atan(1 / back) - 0.45 * Math.max(0, 0.63 - this.half))), little ? 10 : 16, 90); }
+  private half = 0.63;
   private metre(m: number, w: Goer) { return w.of ? w.of(m) : m; }
   step(w: Goer, dt: number) {
     if (this.off) return;
-    (this.along = w.along), (this.now = w.now);
+    (this.along = w.along), (this.now = w.now), (this.half = w.half);
     if (w.long > 60) this.searching(w), this.byHand(w);
     const v = Math.max(w.going, w.want ?? 0), quick = v > FASTEST;
     // -- who is put there
