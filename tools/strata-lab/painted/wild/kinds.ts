@@ -47,8 +47,12 @@ export interface Planned {
   seen: [from: number, to: number];
   /** So far from the road it is at its best moment (m), if that has been tried (stage.ts); else as far as its middle. */
   off?: number;
+  /** Where that is then, if it has been tried: no bushes stand on the way there, nor before it. */
+  spot?: [x: number, z: number];
   /** So long they lived before it began when it was gone through beforehand (s): the same in earnest, or they stand elsewhere by then. */
   lived?: number;
+  /** What it was told of the road and of us then (stage.ts, `known`). */
+  again?: () => { now: number; place: Place; play?: Played; real?: boolean };
   /** How much it is worth looking at (0 to 1): the camera and the three go by it. */
   worth: number;
   /** The three stop and watch, at a pace at which they can. */
@@ -112,7 +116,7 @@ export interface Scene {
   /** How far along its `face` it has gone by its best moment (m): it is put so much before the place, and goes the way we go. */
   goes?: number | ((cast: [string, number][]) => number);
   /** Its middle lies no nearer to the road than that (m). */
-  near?: number;
+  near?: number | ((cast: [kind: string, n: number][]) => number);
   /** From `begin` to its end (s): the shortest and longest; and when its best moment comes. */
   long: [number, number];
   best: number;
