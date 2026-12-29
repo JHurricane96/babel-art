@@ -7,7 +7,7 @@ import { Four, STANCE, Soft } from "./four";
 import { COUNT, type V3, matrices, rigOf } from "./rig";
 const G = 9.81, DEG = Math.PI / 180, TAU2 = 2 * Math.PI, sm = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, near = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 /** What it is at while it goes or stands. */
-export type Is = "goes" | "grazes" | "looks" | "stalks" | "charges" | "howls" | "feeds" | "pants" | "sniffs" | "butts" | "drinks" | "roars" | "shakes" | "proud" | "sits" | "grooms" | "necks";
+export type Is = "goes" | "grazes" | "looks" | "stalks" | "charges" | "howls" | "feeds" | "pants" | "sniffs" | "butts" | "drinks" | "roars" | "shakes" | "proud" | "sits" | "grooms" | "necks" | "suckles" | "listens";
 /** Neck and nose of one who stands brow to brow (degrees up from level). */
 export const BUTTS: Record<string, [number, number]> = { stag: [-14, -84], caribou: [-20, -80], oryx: [-18, -92], bison: [-42, -84], muskox: [-22, -74], ibex: [4, -72], bighorn: [2, -66], buffalo: [-24, -78], cow: [-26, -80], wildebeest: [-28, -84], gazelle: [-16, -84], pronghorn: [-16, -84], goat: [0, -70] };
 /** The steps a scene is worked out in (s), and every how many of them its bones are kept. */
@@ -55,6 +55,10 @@ export class Body {
     else if (I === "shakes") { const q = Math.sin(this.t * 27); say({ much: 1, neck: c.walk[0], nose: c.walk[1], roll: 9 * q, tilt: 30 * Math.sin(this.t * 27 - 1.2), tail: 0.3 + 0.2 * q, tailMuch: 1 }); }
     // (a giraffe's neck swung at the other: `swing` -1 drawn back, 1 against it; `beside`: on which side that one stands)
     else if (I === "necks") { const q = this.swing, back = clamp(-q), hit = clamp(q); say({ much: 1, neck: 60 - 16 * back - 38 * hit, nose: -20 + 10 * back - 22 * hit, turn: this.beside * (72 * hit - 62 * back), tilt: this.beside * (18 * hit - 10 * back), roll: this.beside * (-3 * back - 4 * hit), lowF: 0.03 * L * hit, tail: 0.3, tailMuch: 1 }); }
+    // (its muzzle up under its mother, butting now and then, the tail going)
+    else if (I === "suckles") { const q = Math.max(0, Math.sin(this.t * 2.3 + this.seed)) ** 6; say({ much: 1, lowF: 0.06 * L, neck: 6 + 9 * q, nose: 26 + 10 * q, turn, tail: 0.3 + 0.3 * Math.sin(this.t * 19), tailMuch: 1 }); }
+    // (still, all ears for what moves under the grass)
+    else if (I === "listens") say({ much: 1, lowH: 0.05 * L, neck: c.walk[0] + 6, nose: -38, tilt: 14 * Math.sin(this.t * 1.7 + this.seed), turn, tail: 0.35, tailMuch: 1 });
     // (its chin over the other's back, nibbling)
     else if (I === "grooms") say({ much: 1, neck: 14 + 3 * slow, nose: -44 + 7 * Math.sin(this.t * 13) * Math.max(0, Math.sin(this.t * 1.1 + this.seed)), turn: turn * 0.45, tail: 0.1 + 0.06 * slow, tailMuch: 1 });
     // (on its haunches: the hind legs folded under it, the fore legs straight; `howling`: head thrown back)
@@ -77,6 +81,7 @@ export class Body {
     const o = f.over, k = 1 - sm(0.9, 1, e); o.pitch = lerp(o.pitch, p.pitch, k); o.low[0] = o.low[1] = lerp(o.low[0], -p.rise, k); o.bow = lerp(o.bow, p.bow - 1, k); if (this.is === "goes" && !this.eyes) (o.neck = p.neck), (o.nose = p.nose), (o.much = Math.max(o.much, k)); if (out) this.from = undefined;
   }
   /** An elephant's trunk: how each quarter is to lean (degrees up from level, -90 hangs straight down, beyond -180 curled back to the mouth), and how far aside. */ nosing = [-78, -90, -96, -80]; noseSide = 0; private nose4 = [-78, -90, -96, -80].map((q, i) => new Soft(q, 5 - 0.4 * i)); private nose4side = new Soft(0, 4);
+  /** Its next leap goes down nose first, as a fox's onto a mouse. */ dives = false;
   /** Head thrown back, as it sits or stands. */ howling = false;
   /** A giraffe's neck. */ swing = 0; beside: 1 | -1 = 1;
   /** How hard it pushes, head to head (0 to 1). */ strain = 0;
@@ -126,7 +131,7 @@ export class Body {
       const y = Math.max(0, up * s - 0.5 * G * s * s), q = clamp(s / T), front = 0.86 * T, hind = T * 1.02 + 0.03;
       // fore feet: up at once, folded, then reached out for the ground; hind feet: they push till they are far behind, then come through under the belly
       f.feet.forEach((g, i) => { const fore = i > 1, off = fore ? 0 : 0.055 + 0.02 * i, till = fore ? front + 0.05 * (i - 2) : hind + 0.05 * i; if (g.until === undefined && !landed && s >= off && (s < till - 0.05) && g.down) { const l = fore ? this.b.fore : this.b.hind, d = (fore ? 0.42 : 0.3) * L, side = (i % 2 ? -1 : 1) * l.z * 0.8, on = v * till + (fore ? 0 : -f.D) + d, ax = x0 + S * on + C * side, az = z0 + C * on - S * side; Object.assign(g, { down: false, stiff: stiff || undefined, from: f.t, until: f.t + (till - s), to: { x: ax, z: az }, high: h * (stiff ? 0.92 : fore ? 1.05 : 0.95) + (stiff ? 0 : 0.1 * L) }); } });
-      this.extra = (o) => { const k = Math.max(0, 1 - q); o.up += y; o.low[0] += 0.24 * L * Math.max(0, 1 - s / 0.09) - 0.05 * L * Math.sin(Math.PI * q); o.low[1] += 0.08 * L * Math.max(0, 1 - s / 0.05); o.pitch += (stiff ? 0 : 15) * Math.sin(Math.PI * clamp(q * 1.4)) * k - (stiff ? 2 : 9) * sm(0.55, 0.95, q) * sm(1.35, 0.95, s / T); o.bow += -9 * Math.sin(Math.PI * clamp(q * 1.6)) + 14 * sm(0.5, 0.9, q) * sm(1.5, 1, s / T); if (s > T) { const k2 = (s - T) / 0.22; o.low[1] += 0.16 * L * Math.sin(Math.PI * clamp(k2)) * (1 - 0.4 * k2); o.low[0] += 0.1 * L * Math.sin(Math.PI * clamp(k2 - 0.2)); } };
+      this.extra = (o) => { const k = Math.max(0, 1 - q); o.up += y; o.low[0] += 0.24 * L * Math.max(0, 1 - s / 0.09) - 0.05 * L * Math.sin(Math.PI * q); o.low[1] += 0.08 * L * Math.max(0, 1 - s / 0.05); o.pitch += (stiff ? 0 : 15) * Math.sin(Math.PI * clamp(q * 1.4)) * k - (stiff ? 2 : 9) * sm(0.55, 0.95, q) * sm(1.35, 0.95, s / T); if (this.dives) o.pitch -= 34 * sm(0.35, 0.95, q) * sm(1.45, 1, s / T), o.neck = lerp(o.neck, -46, sm(0.3, 0.9, q) * sm(1.45, 1.05, s / T)), o.much = Math.max(o.much, sm(0.3, 0.9, q)); o.bow += -9 * Math.sin(Math.PI * clamp(q * 1.6)) + 14 * sm(0.5, 0.9, q) * sm(1.5, 1, s / T); if (s > T) { const k2 = (s - T) / 0.22; o.low[1] += 0.16 * L * Math.sin(Math.PI * clamp(k2)) * (1 - 0.4 * k2); o.low[0] += 0.1 * L * Math.sin(Math.PI * clamp(k2 - 0.2)); } };
       if (s >= T && !landed) { landed = true; f.held = false; f.phase = Math.floor(f.phase) + 0.62; then?.(); }
       if (s >= T + 0.26) { this.extra = undefined; return true; } return false;
     } }; return true;
