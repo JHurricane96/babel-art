@@ -102,8 +102,8 @@ Then, with the claude-artifacts tools:
    results, but no file that another job or a button on the page still uses. One film is some 30 MB and all of us together have 1 GB: it was full on the first morning, and nobody could send anything.
    `desk/now` says `usedMB` of `ofMB`. **Never delete a job's document yourself:** its files stay behind and belong to nobody (440 MB of them after the first day). Mark only your own jobs, and not one the owner may still want to look at there: tell them, or send them the file. A file uploaded for a job that was never
    sent belongs to nobody: `delete_asset` it yourself.
-   **A job you no longer want while it still waits:** mark it `clear` in the same way (from version 10 on); it is not drawn, and goes with its code.
-   **Programs in parts go by themselves** (from version 10 on): with the last job that used them, as above; and if their job was deleted by hand or never came, after a day without one. The page knows them by `programs/PACKED`, or from the job if
+   **A job you no longer want while it still waits:** mark it `clear` in the same way (from version 11 on); it is not drawn, and goes with its code.
+   **Programs in parts go by themselves** (from version 11 on): with the last job that used them, as above; and if their job was deleted by hand, two hours later, or if none ever came, after a day. The page knows them by `programs/PACKED`, or from the job if
    that was not sent. So it does not know of parts sent without either, nor of any from before 2026-12-29 10:00 UTC: those stay. The database holds 100 MB in all, some 37 programs (`db_usage`), apart from the 1 GB for files.
 
 - **Films keep their quality, however long** (the owner's wish, 2026-12-25): 16 Mbit/s at 1920x1080, some 120 MB a minute. A file may have 32 MiB on claude.ai, so a film goes on in a further file after 28 MB, each begun
@@ -120,7 +120,7 @@ Then, with the claude-artifacts tools:
   then 2.4; after 2 s of rest 6. So warm it for half a second before you time anything short.
 - **Files can be read only for some three hours after the tab was last in view** (claude.ai's rule, as far as we can tell from outside: on 2026-12-24 last in view about 08:13 UTC, good at 11:19, refused from 11:21 till the owner
   came at 20:57; earlier that day, four and a half hours on one load, since they looked at it now and then). New versions of the page reach the tab only when it is in view, too. The database and the keeping of results go on all the while:
-  hence the parts. A job whose file cannot be read is put back into the line, not failed; `desk/now` says `seen` (last in view), `loaded`, and, when files cannot be read, `shut`.
+  hence the parts. A job whose file cannot be read is put back into the line, not failed, and says so in `why` within a minute: send it in parts instead; `desk/now` says `seen` (last in view), `loaded`, and, when files cannot be read, `shut`.
   **Shown on the laptop** (2026-12-25, last in view 10:05 UTC, files refused): a job of seven small films in parts was drawn from 13:24 to 13:29, a small still in parts at 13:32 in 18 s, and a job with a file waited beside it. The job must be packed by a `pack.mjs`
   of 2026-12-24 23:20 UTC or later: an older one's own pages want a file as well.
 - **Paused or closed? Films go to GitHub's machines** (`github/film.sh`, below), small stills are drawn in the session's own container. Do not wait for the laptop with those, and if one was already in
