@@ -9,7 +9,7 @@ import { KIND, fbm, hash2, hypot2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
 import { Top } from "../vista/aloft";
 import { CAVE, CAVE_LONG, caveIn, caves, setCave } from "./caves";
-import { aloft, ALOFT, COAST, coast, coastEdge, fjordAt, setCoast, isleLand, isleOutline, ISLES, isleTop, LONG, type NewShape, openSide, pass, PASS, PASS_LONG, passRock, setPass, shoreAt, aloftWay } from "./newlands";
+import { aloft, ALOFT, COAST, coast, coastEdge, fjordAt, setCoast, setIsles, isleLand, isleOutline, ISLES, isleTop, LONG, type NewShape, openSide, pass, PASS, PASS_LONG, passRock, setPass, shoreAt, aloftWay } from "./newlands";
 import { canyon, handAt, layCanyon, setCanyon, springGreen } from "./lands/canyon";
 import { flood, floodIn, floodOver, floodStands, floodWood, floodYoung, setFlood } from "./lands/flood";
 import { moor, setMoor } from "./lands/moor";
@@ -69,7 +69,7 @@ const IDS = REGIONS.map((r) => r.biomes.map(id)),
   /** Which region a biome belongs to, or -1. */
   OF = BIOMES.map((_, b) => IDS.findIndex((l) => l.includes(b)));
 /** The lands that are laid out anew each day (lands/): each sets its layout for a day, and says which of its tries that was. */
-export const LAID: Record<string, (seed: number, go?: number) => number> = { "Great canyon": setCanyon, "Glowing caves": setCave, "Misty moor": setMoor, "Flooded forest": setFlood, "Sea cliffs": setCoast, "High pass": setPass };
+export const LAID: Record<string, (seed: number, go?: number) => number> = { "Great canyon": setCanyon, "Glowing caves": setCave, "Misty moor": setMoor, "Flooded forest": setFlood, "Sea cliffs": setCoast, "High pass": setPass, "Floating islands": setIsles };
 export const regionOf = (biome: number) => OF[biome] ?? -1;
 
 // ---- Which lies where ----------------------------------------------------------------------------------------------------------------------------------------------------

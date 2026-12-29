@@ -6,7 +6,7 @@ import { CAVE, caveLine } from "./caves";
 import { canyonMarks } from "./lands/canyon-things";
 import { floodMarks } from "./lands/flood";
 import { moorMarks } from "./lands/moor";
-import { COAST, LONG, fjordAt, GREAT, ISLES, onRim, onStep, PASS, PASS_LONG, RIDGE, aloftWay, coastEdge } from "./newlands";
+import { CLOVEN, COAST, LONG, SKY, fjordAt, GREAT, ISLES, onRim, onStep, PASS, PASS_LONG, RIDGE, aloftWay, coastEdge } from "./newlands";
 import { hash2 } from "../vista/common";
 import { ropeWay } from "../concept/models/painted-canyon";
 import { type Placed, inCanyon, placed } from "./regions";
@@ -34,15 +34,14 @@ export const ROPE = (rim: number, gap: number) => {
   return { span, sag, up, out: (k: number) => rim + gap / 2 + k * span, at: (u: number) => up + y(u) };
 };
 /** The town at the foot of the great island's mountain: a house to each level place on its steps, their doors to the way and to the drop. */
-const GREATS = 2216, GARDENS = 3274;
-const town = (): Piece[] => ([[-62, 38, 1], [-40, 41, 0], [-16, 36, 2], [8, 40, 3], [30, 37, 1], [54, 42, 0], [82, 38, 2], [-52, 58, 3], [-26, 62, 1], [2, 58, 0], [26, 63, 2], [50, 60, 3], [76, 64, 1], [-34, 82, 0], [-6, 84, 2], [22, 83, 1], [48, 86, 3], [72, 84, 0], [104, 46, 3], [112, 70, 2]] as const).map(([ds, d, seed], i): Piece => { const u = ds + 5 * (hash2(i, 1, 692) - 0.5); return { model: "timberhouse", seed, params: { lit: 0.25 + 0.5 * hash2(i, 3, 692) }, s: GREATS + u, d: onStep(2, u, d), to: "out", round: Math.PI + 0.5 * (hash2(i, 4, 692) - 0.5) }; });
+const town = (): Piece[] => ([[-62, 38, 1], [-40, 41, 0], [-16, 36, 2], [8, 40, 3], [30, 37, 1], [54, 42, 0], [82, 38, 2], [-52, 58, 3], [-26, 62, 1], [2, 58, 0], [26, 63, 2], [50, 60, 3], [76, 64, 1], [-34, 82, 0], [-6, 84, 2], [22, 83, 1], [48, 86, 3], [72, 84, 0], [104, 46, 3], [112, 70, 2]] as const).map(([ds, d, seed], i): Piece => { const u = ds + 5 * (hash2(i, 1, 692) - 0.5); return { model: "timberhouse", seed, params: { lit: 0.25 + 0.5 * hash2(i, 3, 692) }, s: ISLES[2].s + u, d: onStep(2, u, d), to: "out", round: Math.PI + 0.5 * (hash2(i, 4, 692) - 0.5) }; });
 /** Somebody on an island's steps, so many metres on from its middle and to the side of the way. */
-const who = (k: 2 | 5, model: string, ds: number, d: number, round = 0): Piece => ({ model, s: (k === 2 ? GREATS : GARDENS) + ds, d: Math.abs(d) > 20 ? onStep(k, ds, d) : d, to: "out", round });
+const who = (k: 2 | 5, model: string, ds: number, d: number, round = 0): Piece => ({ model, s: ISLES[k].s + ds, d: Math.abs(d) > 20 ? onStep(k, ds, d) : d, to: "out", round });
 /** Pieces of rock that hang between the islands, from the size of a house to that of a table, clear of the islands, the bridges and the walls. */
 const loose = (): Piece[] => Array.from({ length: 120 }, (_, i): Piece => {
-  const big = hash2(i, 1, 691) ** 1.8, s = 1240 + 2550 * hash2(i, 2, 691);
-  return { model: "skystone", seed: 40 + i, params: { size: 3.2 + 12 * big, trees: big > 0.6 ? 1 : 0, isle: 1 }, s, d: (hash2(i, 3, 691) < 0.5 ? -1 : 1) * (30 + 120 * hash2(i, 4, 691) ** 1.4), at: "air", up: -58 + 105 * hash2(i, 5, 691), round: i };
-}).filter((p) => ISLES.every((o) => Math.hypot(p.s - o.s, p.d - o.d) > o.r * 1.25 + 2 * Number(p.params!.size))).filter((p) => !(p.s > 1880 && p.s < 2550 && p.d > 0 && p.d < 380) && !(p.s > 2900 && p.s < 3650 && p.d < 0)).slice(0, 44);
+  const big = hash2(i, 1, 691 + SKY.n) ** 1.8, s = 1240 + 2550 * hash2(i, 2, 691 + SKY.n);
+  return { model: "skystone", seed: 40 + i, params: { size: 3.2 + 12 * big, trees: big > 0.6 ? 1 : 0, isle: 1 }, s, d: (hash2(i, 3, 691 + SKY.n) < 0.5 ? -1 : 1) * (30 + 120 * hash2(i, 4, 691 + SKY.n) ** 1.4), at: "air", up: -58 + 105 * hash2(i, 5, 691 + SKY.n), round: i };
+}).filter((p) => ISLES.every((o) => Math.hypot(p.s - o.s, p.d - o.d) > o.r * 1.25 + 2 * Number(p.params!.size))).filter((p) => !(Math.abs(p.s - ISLES[2].s) < 335 && p.d > 0 && p.d < 380) && !(Math.abs(p.s - ISLES[5].s) < 376 && p.d < 0)).slice(0, 44);
 const MARKS: Record<string, () => Piece[][]> = {
   "Sea cliffs": () => {
     const C = COAST, [a, b] = C.sand, down = 520, R = (i: number, x: number, y: number) => x + (y - x) * hash2(i, 5, 690 + C.n), fj = (f: number) => (C.fjord < 0 ? LONG - f : f),
@@ -106,12 +105,16 @@ const MARKS: Record<string, () => Piece[][]> = {
     [{ model: "ruin", seed: 3, s: Math.min(PASS_LONG - 500, great[0] + 350), d: -34 * K, size: 1.4, to: "out" }],
   ]; },
   // (each island its own: newlands.ts, `ISLES`, whose middles lie on the way at 1835, 1989, 2229, 2505, 2723 and 2901 m. Doors look at the way; the orchard's steps and the lake lie on its other side)
-  "Floating islands": () => [
+  "Floating islands": () => {
+    const at = (k: number, ds: number) => ISLES[k].s + ds, [land, , , t1, t2] = ISLES, e = land.r / 40, far = ISLES.slice(6), N = SKY.n,
+      // (on those one only sees: the larger ones, each with something else on it; where it stands from its island's middle, in shares of how far that reaches, toward the way)
+      seen = far.filter((o) => (o.kind === "wood" || o.kind === "meadow" || o.kind === "orchard") && o.r > 42).slice(0, 6), on = (o: (typeof far)[number], u: number, v: number) => ({ s: o.s + u * o.r, d: o.d - Math.sign(o.d) * v * o.r });
+    return [
     // the landing: a shrine for whoever has come over
-    [{ model: "shrine", seed: 3, params: { lit: 1 }, s: 1386, d: -8, to: "out" }, { model: "cairn", seed: 1, s: 1364, d: 9 }, { model: "polelantern", seed: 0, params: { lit: 1 }, s: 1346, d: -5 }],
+    [{ model: "shrine", seed: 3, params: { lit: 1 }, s: land.s + 8 * e, d: -8, to: "out" }, { model: "cairn", seed: 1, s: land.s - 14 * e, d: 9 }, { model: "polelantern", seed: 0, params: { lit: 1 }, s: land.s - 0.8 * land.r, d: -5 }],
     // the ridge: a watchman's fire on its crest, a hoist on its edge
-    [{ model: "lighttower", seed: 0, params: { lit: 1 }, s: 1664 + RIDGE.watch[0], d: RIDGE.watch[1], size: 1.2, round: 1.2 }, { model: "cairn", seed: 2, s: 1602, d: 7 }],
-    [{ model: "hoist", seed: 0, params: { drop: 14 }, s: 1660, d: 10.6, to: "out" }],
+    [{ model: "lighttower", seed: 0, params: { lit: 1 }, s: at(1, RIDGE.watch[0]), d: RIDGE.watch[1], size: 1.2, round: 1.2 }, { model: "cairn", seed: 2, s: at(1, -62), d: 7 }],
+    [{ model: "hoist", seed: 0, params: { drop: 14 }, s: at(1, -4), d: 10.6, to: "out" }],
     // the great island: the town on its steps, by thirds
     ...[0, 1, 2].map((t): Piece[] => town().filter((_, i) => i % 3 === t)),
     // (and who lives there: at the well, with pails, before the doors, children on the green; in the fields)
@@ -120,37 +123,39 @@ const MARKS: Record<string, () => Piece[][]> = {
     // (houses that hang out over its edge, seen from the bridge onto it; washing between two of them)
     [rimHouse(2, 1, 74, 4), rimHouse(2, 1, 87, 1)], [rimHouse(2, 1, 112, 0), rimHouse(2, 1, 122, 3)], [rimHouse(5, -1, 46, 2)],
     // (two kites: one over the town's green, one over the gardens; and pines that grow out over an edge)
-    [{ model: "kitepost", seed: 0, params: { long: 46 }, s: 2216 - 26, d: 22, size: 1.3 }], [{ model: "kitepost", seed: 3, params: { long: 42 }, s: 3274 + 96, d: -14, size: 1.3 }],
+    [{ model: "kitepost", seed: 0, params: { long: 46 }, s: at(2, -26), d: 22, size: 1.3 }], [{ model: "kitepost", seed: 3, params: { long: 42 }, s: at(5, 96), d: -14, size: 1.3 }],
     [rimPine(1, 1, 26, 0)], [rimPine(1, -1, 70, 2)], [rimPine(2, 1, 150, 1)], [rimPine(5, 1, 60, 3)], [rimPine(4, -1, 34, 4)],
-    [{ model: "windmill", seed: 2, params: { lit: 0.5 }, s: 2392, d: 86, to: "out", size: 1.25 }, { model: "hayrack", seed: 0, s: 2370, d: 60, round: 0.4 }, { model: "hayrack", seed: 1, s: 2402, d: 54, round: 1.2 }],
-    [{ model: "castle", seed: 0, s: 2216 + GREAT.crag[0], d: GREAT.crag[1], to: "out", round: Math.PI, size: 1.35 }],
-    [{ model: "ancient-oak", seed: 0, s: 2098, d: 92, size: 2.6 }],
-    [{ model: "stilthut", seed: 3, s: 2216 + GREAT.lake[0] + 22, d: GREAT.lake[1] - 34, to: "out", round: Math.PI, at: "water" }, { model: "flatboat", seed: 0, s: 2216 + GREAT.lake[0] + 4, d: GREAT.lake[1] - 12, at: "water", round: 0.7, afloat: true }],
-    [{ model: "hoist", seed: 1, params: { drop: 16 }, s: 2150, d: -12.5, to: "out", round: Math.PI }, { model: "polelantern", seed: 1, params: { lit: 1 }, s: 2138, d: -7 }],
-    [{ model: "hoist", seed: 2, params: { drop: 12 }, s: 2330, d: -12.5, to: "out", round: Math.PI }],
+    [{ model: "windmill", seed: 2, params: { lit: 0.5 }, s: at(2, 176), d: onStep(2, 176, 86), to: "out", size: 1.25 }, { model: "hayrack", seed: 0, s: at(2, 154), d: 60, round: 0.4 }, { model: "hayrack", seed: 1, s: at(2, 186), d: 54, round: 1.2 }],
+    [{ model: "castle", seed: 0, s: at(2, GREAT.crag[0]), d: GREAT.crag[1], to: "out", round: Math.PI, size: 1.35 }],
+    [{ model: "ancient-oak", seed: 0, s: at(2, -118), d: 92, size: 2.6 }],
+    [{ model: "stilthut", seed: 3, s: at(2, GREAT.lake[0] + 22), d: GREAT.lake[1] - 34, to: "out", round: Math.PI, at: "water" }, { model: "flatboat", seed: 0, s: at(2, GREAT.lake[0] + 4), d: GREAT.lake[1] - 12, at: "water", round: 0.7, afloat: true }],
+    [{ model: "hoist", seed: 1, params: { drop: 16 }, s: at(2, -66), d: -12.5, to: "out", round: Math.PI }, { model: "polelantern", seed: 1, params: { lit: 1 }, s: at(2, -78), d: -7 }],
+    [{ model: "hoist", seed: 2, params: { drop: 12 }, s: at(2, 114), d: -12.5, to: "out", round: Math.PI }],
     // the temple that broke in two with its island: what stands on one side of the gap goes on on the other
     // (one walks through its gate: across the way, with nothing lying in it. It stood along the way until 2026-12-26, one pillar behind the other, and eye and travelers went through both: `touch` looks)
-    [{ model: "ruin", seed: 4, s: 2676, d: 12, size: 1.7 }, { model: "ruin", seed: 0, params: { swept: 1 }, s: 2686, d: 0, size: 1.9 }, { model: "ruin", seed: 1, s: 2650, d: 34, size: 1.7, to: "out" }],
-    [{ model: "ruin", seed: 4, s: 2742, d: -12, size: 1.7 }, { model: "ruin", seed: 5, s: 2752, d: -30, size: 1.8, round: 0.5 }, { model: "ruin", seed: 3, s: 2806, d: -26, size: 1.6, to: "out" }],
+    [{ model: "ruin", seed: 4, s: t1.s + t1.r - 20, d: 12, size: 1.7 }, { model: "ruin", seed: 0, params: { swept: 1 }, s: t1.s + t1.r - 10, d: 0, size: 1.9 }, { model: "ruin", seed: 1, s: at(3, 16), d: 34, size: 1.7, to: "out" }],
+    [{ model: "ruin", seed: 4, s: t2.s - t2.r + 22, d: -12, size: 1.7 }, { model: "ruin", seed: 5, s: t2.s - t2.r + 32, d: -30, size: 1.8, round: 0.5 }, { model: "ruin", seed: 3, s: at(4, 16), d: -26, size: 1.6, to: "out" }],
     // the hanging gardens: who tends them, and their bees
-    [{ model: "timberhouse", seed: 2, params: { lit: 0.3 }, s: 3126, d: -58, to: "out" }, { model: "beehive", seed: 4, s: 3104, d: -42, to: "out" }, { model: "beehive", seed: 2, s: 3112, d: -38, to: "out" }, { model: "hayrack", seed: 1, s: 3146, d: -36, round: 0.3 }],
-    [{ model: "timberhouse", seed: 0, params: { lit: 0.3 }, s: 3428, d: -74, to: "out", round: 0.3 }, { model: "timberhouse", seed: 3, params: { lit: 0.3 }, s: 3452, d: -52, to: "out", round: -0.2 }, { model: "beehive", seed: 1, s: 3408, d: -44, to: "out" }],
+    [{ model: "timberhouse", seed: 2, params: { lit: 0.3 }, s: at(5, -148), d: -58, to: "out" }, { model: "beehive", seed: 4, s: at(5, -170), d: -42, to: "out" }, { model: "beehive", seed: 2, s: at(5, -162), d: -38, to: "out" }, { model: "hayrack", seed: 1, s: at(5, -128), d: -36, round: 0.3 }],
+    [{ model: "timberhouse", seed: 0, params: { lit: 0.3 }, s: at(5, 154), d: -74, to: "out", round: 0.3 }, { model: "timberhouse", seed: 3, params: { lit: 0.3 }, s: at(5, 178), d: -52, to: "out", round: -0.2 }, { model: "beehive", seed: 1, s: at(5, 134), d: -44, to: "out" }],
     // (picking, step by step)
     [who(5, "folk-hoe-2", -150, -27, 0.6), who(5, "folk-hoe", -132, -40, 2.1), who(5, "folk-pails", -112, -12, 1.5), who(5, "folk-hoe-2", -60, -30, 3.6)],
     [who(5, "folk-hoe", 24, -28, 1.1), who(5, "folk-hoe-2", 44, -44, 2.7), who(5, "folk-sit-2", 66, -24, 1.4), who(5, "folk-child", 58, -15, 4.4), who(5, "folk-hoe", 108, -32, 0.3)],
-    [{ model: "windmill", seed: 1, params: { lit: 0.4 }, s: 3268, d: onStep(5, -6, -128), to: "out", size: 1.1 }],
-    [{ model: "moorhut", seed: 1, params: { lit: 1 }, s: 3560, d: -36, to: "out" }],
+    [{ model: "windmill", seed: 1, params: { lit: 0.4 }, s: at(5, -6), d: onStep(5, -6, -128), to: "out", size: 1.1 }],
+    [{ model: "moorhut", seed: 1, params: { lit: 1 }, s: at(5, 286), d: -36, to: "out" }],
     // the mountain that has come apart: seen from the first bridge on (the concept session's idea, 2026-12-25; it stands here so that one can judge it at its size, and goes again if the owner takes another)
-    [{ model: "cloven", s: 2720, d: -830, at: "air", up: -90 }],
+    [{ model: "cloven", s: CLOVEN[0], d: CLOVEN[1], at: "air", up: -90 }],
     // (and lights on some that one only sees)
-    [{ model: "timberhouse", seed: 1, params: { lit: 0.6 }, s: 1548, d: -574, to: "out", round: 0.4 }, { model: "timberhouse", seed: 3, params: { lit: 0.6 }, s: 1584, d: -588, to: "out", round: 1 }, { model: "firetower", seed: 3, params: { lit: 1 }, s: 1614, d: -556, size: 1.5 }],
-    [{ model: "timberhouse", seed: 0, params: { lit: 0.6 }, s: 3576, d: -662, to: "out" }, { model: "timberhouse", seed: 2, params: { lit: 0.6 }, s: 3592, d: -688, to: "out", round: 0.7 }],
-    [{ model: "castle", seed: 1, s: 2170, d: 560, size: 0.9 }],
-    [{ model: "windmill", seed: 5, s: 2722, d: 214, to: "out", size: 1.2 }],
-    [{ model: "ruin", seed: 1, s: 980, d: 326, size: 2 }],
+    ...seen.map((o, i): Piece[] => [
+      [{ model: "timberhouse", seed: 1, params: { lit: 0.6 }, ...on(o, -0.08, 0.4), to: "out" as const, round: 0.4 }, { model: "timberhouse", seed: 3, params: { lit: 0.6 }, ...on(o, 0.16, 0.32), to: "out" as const, round: 1 }, ...(o.r > 60 ? [{ model: "firetower", seed: 3, params: { lit: 1 }, ...on(o, 0.3, 0.42), size: 1.5 }] : [])],
+      [{ model: "castle", seed: 1, ...on(o, 0, 0), size: 0.9 }],
+      [{ model: "windmill", seed: 5, ...on(o, 0, 0.2), to: "out" as const, size: 1.2 }],
+      [{ model: "ruin", seed: 1, ...on(o, 0, 0.18), size: 2 }],
+      [{ model: "timberhouse", seed: 0, params: { lit: 0.6 }, ...on(o, -0.2, 0.2), to: "out" as const }, { model: "timberhouse", seed: 2, params: { lit: 0.6 }, ...on(o, 0.1, 0.36), to: "out" as const, round: 0.7 }],
+    ][(i + N / 1000) % 5]),
     // (by quarters of the way over: each is drawn as finely as it is near)
     ...[0, 1, 2, 3].map((k) => loose().filter((p) => Math.floor((p.s - 1240) / 638) === k)),
-  ],
+  ]; },
 };
 export interface Stood { model: string; seed: number; params: Params; x: number; y: number; z: number; fx: number; fz: number; size: number; afloat?: boolean; r: number }
 /** A group of them as it stands, by its name ("Sea cliffs/0"). */
