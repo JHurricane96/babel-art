@@ -263,6 +263,7 @@ export class Herds {
       return (k / n) * (wall ? 0.3 : 1);
     },
     lives: (kind, x, z) => groupsOf(this.g.film(x, z) ? this.g.here() : this.g.kind(x, z)).some((g) => g.some(([k]) => (PLAYED[k] ?? k) === kind)),
+    others: (x, z, r) => this.all.some((s) => !s.show && s.until === undefined && Math.abs(s.herd.home.x - x) < 60 && s.herd.animals.some((a) => Math.hypot(a.end.x - x, a.end.z - z) < r)),
     bring: (o, soft) => {
       for (const kind of new Set(o.play.animals.map((a) => a.kind))) {
         const cast = this.want(drawn(o.scene, kind)), band = this.free1(), herd = part(o, kind);
