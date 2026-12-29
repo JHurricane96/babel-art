@@ -28,7 +28,7 @@ and the only water about, and wolves are near it for that reason.
 **One day is lived, once.** (The owner, 2026-12-29, on the first plan, which lived several and kept the best: "Don't like the idea of multiple scouting days, there's going to be lots of simulation so this seems like a cheap shortcut that could get expensive.")
 So the one day has to be rich by how it is begun, not by luck: the road and its hours are known before the first herd is set down.
 - *Who lives where:* ranges are laid so that their water, their pass, their shade and their crossing lie where the road goes by, at the hour at which the need for it is greatest. The day itself then runs freely.
-- *Weather is laid the same way:* the shower goes over the jungle at the hour we are there.
+- *Weather is laid the same way:* the first shower of a day goes over a land where peacocks live, if we come through one, at the hour we are there; some of them stand near the road, and dance in it. Built (`wild/day.ts`, `weatherOf`), and drawn (`shower.ts`): soft grey light and thin rain, coming and going over 220 m.
 - *Close by it is reckoned finely, far off coarsely:* who can be seen from the road in the next hour by groups and single animals, the others by groups in long steps.
 - *A stretch where nothing came about* gets small scenes of those who do live there. Nothing is reckoned again for it.
 
