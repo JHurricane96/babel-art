@@ -800,7 +800,7 @@ function sweep() {
   if (swept === frames) return; // (nothing drawn since: a check is walking on)
   swept = frames;
   if (sweeping < 0) {
-    if (striping || laying[0] || laying[1] || light.marched.angleTo(light.dir) < 0.0035) return;
+    if (striping || laying[0] || laying[1] || light.turning || light.marched.angleTo(light.dir) < 0.0035) return;
     light.marched.copy(light.dir);
     sweeping = 0;
   }
@@ -840,6 +840,8 @@ async function lay(gi: 0 | 1, x: number, z: number) {
     await Promise.all([shape(wood, wood.wanted(T, at, half(), ahead, true)), shape(low, low.wanted(U, at, half(), ahead, true))]);
   } else if (!gi) await Promise.all([grow(wood, T, make), grow(low, U, make)]);
   await shaded(gi, () => grids.back(gi).tex, s, () => my !== trip);
+  // (what still comes in of the sun's own round is let come in; not for ever, as no time goes by while the walk stands still)
+  for (let k = 0; k < 500 && light.turning && my === trip; k++) await chore(() => {});
   if (my !== trip) return;
   const stand = gi ? undefined : [await sorted(wood, T), await sorted(low, U)];
   await chore(() => {
@@ -946,7 +948,8 @@ async function shaded(gi: 0 | 1, tex: () => THREE.Texture[], s: GridSpec, over: 
   striping++;
   for (let k = 0, sun = resets; k < STRIPS && !over(); k++) {
     if (sun !== resets) (sun = resets), (k = 0);
-    await chore(() => light.hillsOf(gi, { tex: tex(), at: grids.at(s) }, k, STRIPS));
+    // (for where the sun stood when those now shown were worked out, and not for where it is: they change over at once, and whole slopes in a grazing light went from shadow to sun with it: the tester, 2026-12-29. To where it is by then the sun's own round takes them, which comes in slowly)
+    await chore(() => light.hillsOf(gi, { tex: tex(), at: grids.at(s) }, k, STRIPS, light.marched));
   }
   if (over()) return;
   striping--;

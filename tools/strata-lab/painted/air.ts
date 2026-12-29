@@ -356,6 +356,11 @@ export class Light {
     LIT.layer.value.set(this.shade[0], this.shade[1], this.was[0], this.was[1]);
     LIT.turned.value.setComponent(i, over ? 0 : 1);
   }
+  /** Are new ones still coming in? (Whatever takes their place then would cut that short, at once.) */
+  get turning() {
+    const t = LIT.turned.value;
+    return t.x < 1 || t.y < 1;
+  }
   /** Let the new ones come in, `by` of the way. */
   turn(by: number) {
     const t = LIT.turned.value;
