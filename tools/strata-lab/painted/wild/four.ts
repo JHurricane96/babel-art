@@ -42,8 +42,9 @@ export class Four {
   /** How far from under its joint a foot can stand (m): the leg is no longer. */
   reach(i: number) { const { b } = this.rig, hind = i < 2, l = hind ? b.hind : b.fore, [a, B, c, d] = l.len, k = (l.hock ?? -22) * DEG, all = hind ? Math.sqrt(a * a + c * c + 2 * a * c * Math.cos(k)) + B + 0.97 * d : a + B + c + 0.97 * d, [, gt, gg] = this.g, h = l.at[1] - this.over.low[hind ? 0 : 1] + gt * 0.015 * this.L + gg * (b.run.rise + 0.4 * Math.sin(b.run.rock * DEG) * this.D - 0.045 * this.L); return Math.max(0.16 * this.L, (0.93 * Math.sqrt(Math.max(0, all * all - h * h))) / (hind ? 0.94 : 0.8)); }
   /** How long a stride takes just now (s, its own). */ get round() { return this.T; }
+  /** How much the gait sways it (0: in a leap, 1): it leaves off softly, and comes back so. */ private sways = 1;
   step(dt: number) {
-    this.t += dt; const { b } = this.rig, L = this.L, slow = Math.sqrt(G * L), S = this.held;
+    this.t += dt; this.sways += ((this.held ? 0 : 1) - this.sways) * (1 - Math.exp(-dt * (this.held ? 9 : 7))); const { b } = this.rig, L = this.L, slow = Math.sqrt(G * L), S = this.held;
     // how fast, and which way
     { const w = 5, want = w * w * (this.wish.v - this.v) - 2 * w * this.a; this.a = clamp(this.a + want * dt, -this.able.brake, this.able.push * (this.v > 0.7 * slow ? 1 : 0.75)); if (!S) this.v = Math.max(Math.min(0, this.wish.v), this.v + this.a * dt); if (Math.abs(this.v) < 0.02 && Math.abs(this.wish.v) < 0.02) (this.v = 0), (this.a = 0);
       const off = near(this.yaw, this.wish.yaw), most = Math.min(2.6 / Math.sqrt(L), (this.able.lean * G) / Math.max(0.6, this.v)); this.w += (clamp(3.4 * off, -most, most) - this.w) * (1 - Math.exp(-dt * 8)); if (!S) this.yaw += this.w * dt; }
@@ -91,7 +92,7 @@ export class Four {
   }
   /** Every bone as it is now, about `at` (x ahead, y up, z to its right). */
   bones(): Joint[] {
-    const { rig: R, over: o } = this, { b } = R, [gw, gt, gg] = this.g, at = this.at, w = this.phase * TAU, L = this.L, go = sm(0, 0.35 * Math.sqrt(G * L), this.v), J: Joint[] = [], breath = Math.sin(this.t * 1.9 + this.seed);
+    const { rig: R, over: o } = this, { b } = R, [gw, gt, gg] = this.g, at = this.at, w = this.phase * TAU, L = this.L, go = sm(0, 0.35 * Math.sqrt(G * L), this.v) * this.sways, J: Joint[] = [], breath = Math.sin(this.t * 1.9 + this.seed);
     // how the gait carries it: as the artist's walk and run have it; a trot swings twice in a stride
     const r = b.run, pitch = go * (gw * 0.8 * Math.sin(2 * w + 0.6) + gt * 0.6 * Math.sin(2 * w + 2) + gg * r.rock * Math.cos(w - 0.12 * TAU)), rise = go * (gw * 0.008 * L * Math.cos(2 * w - 0.4) + gt * (0.022 * L * Math.cos(2 * w - 0.9 * TAU) - 0.02 * L) + gg * (r.rise * Math.cos(w - 0.9 * TAU) - 0.045 * L + (r.up ?? 0))) + (1 - go) * (0.7 * (b.tall ?? 0) + 0.0016 * L * breath), bow = 1 + go * gg * (r.bow * (0.15 + Math.cos(w - 0.9 * TAU)) - 1) + o.bow;
     // (who speeds up sits into the haunches, who brakes too, and the shoulders come up or down)
