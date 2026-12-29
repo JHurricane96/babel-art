@@ -246,6 +246,12 @@ export class Stage {
   look(w: Goer, az: number): Sight | undefined {
     return this.sights(w).find((o) => (o.begun !== undefined ? w.now < o.ends - 3 : o.best - w.now < o.lead + 1.5) && Math.abs(turned(Math.atan2(o.x - w.x, o.z - w.z) - az)) < 1.35 && this.house.sees(w.x, w.z, o.x, o.z));
   }
+  /** Something great is to come on the next `far` metres, or goes on: then nobody stops for a mere view before it. (They stood at a viewpoint, looking to the left, while a hunt went by a hundred metres before them on the right; 20261229, 5.92 km.) */
+  comes(w: Goer, far: number) {
+    const great = (p: Planned) => !!p.stop && !!this.of(p); if (this.off) return false;
+    return this.on.some((o) => great(o.p) && !o.over && !o.missed && (o.begun !== undefined ? w.now < o.begun + o.scene.best + 6 : this.view(o.p, w).on > w.along && this.view(o.p, w).on < w.along + far))
+      || this.planned.some((p) => great(p) && !this.on.some((o) => o.p === p) && (this.had.get(p) ?? 0) < 1e9 && this.metre(p.s, w) > w.along + 30 && this.metre(p.s, w) < w.along + far);
+  }
   /** What there is to be looked at now, or before long; the nearest to its time first. */
   sights(w: Goer): Sight[] {
     const v = Math.max(0.3, w.going, w.want ?? 0);
