@@ -39,7 +39,8 @@ export function caveIn(s: number, d: number, C = CAVE): number {
   if (s < C.mouth - 160 || s > C.out + 160) return -1e3;
   const rag = 6 * (vnoise(s / 17, d / 17 + 40, 720 + C.n) - 0.5) + 2.6 * (vnoise(s / 5.5, d / 5.5 + 90, 721 + C.n) - 0.5), mouth = 9 * smooth(60, 0, s - C.mouth) + 9 * smooth(60, 0, C.out - s),
     passage = C.half + mouth - Math.abs(d - caveLine(s, C)) + 0.6 * rag, at = hallAt(s, C), hall = at ? at.W - Math.abs(d - at.h.d) + (2.2 * rag + 26 * (vnoise(s / 70, Math.sign(d - at.h.d) * 3.5 + 20, 722 + C.n) - 0.5)) * Math.min(1, at.h.w / 130) : -1e3;
-  return Math.max(passage, hall);
+  // (and the edge where a passage's wall goes over into the hall's is rounded: sharp, one flat mesh stood in it as a pale wedge, 29 December 2026)
+  const near = Math.max(0, 7 - Math.abs(passage - hall)); return Math.max(passage, hall) + (near * near) / 28;
 }
 /** The ridge's own surface over the way (m): steep where the road goes in, with a broad shelf over the mouth; no roof is thinner than its rock. */
 export function ridgeAt(s: number, d: number, x: number, z: number): number {
@@ -65,10 +66,12 @@ function floorAt(s: number, d: number, x: number, z: number, inside: number): nu
   } else h = Math.max(h, 0.3 + 1.2 * bumps + 1.8 * smooth(0.5, 0.8, vnoise(x / 17, z / 17, 748)) * smooth(5, 14, off));
   h = Math.max(h, lerp(low, 0.25, smooth(8.5, 3.6, off + 1.4 * (vnoise(x / 4, z / 4, 731) - 0.5))));
   // in the passage: level, the river beside the road on the way in, dry on the way out
-  const dry = 0.1 + bumps * smooth(2, 7, off) + 3 * smooth(5, 0, inside), wet = s < C.great.mid ? smooth(4.4, 2.6, Math.abs((d - l) * C.river - 11)) : 0;
+  const dry = 0.1 + bumps * smooth(2, 7, off), wet = s < C.great.mid ? smooth(4.4, 2.6, Math.abs((d - l) * C.river - 11)) : 0;
   if (H && H !== C.great) h = lerp(h, C.lake - 1.6, wet);
+  // (what has fallen from the vault lies along its foot, as high as the vault is not painted as rock (cavelight.ts: under some 4 m, where people and toadstools are), nor by the road)
+  const fallen = 4.4 * smooth(9.5, 1.5, inside) * (0.75 + 0.5 * vnoise(x / 9, z / 9, 754)) * (wet > 0 && off > 11 ? smooth(11.5, 14.5, off) : smooth(7, 11.5, off) * (1 - wet)); // (on the river's far bank down to the water)
   // (the road itself goes evenly, up on to the island and down again: it took its edge in a step)
-  const o = Math.hypot(s - C.mid, l - C.hd), road = 0.2 + 2.6 * smooth(C.isle + 13, C.isle - 11, o); return lerp(lerp(lerp(dry, C.lake - 1.6, wet), h, hall), road + 0.4 * bumps, smooth(6.4, 3.4, off));
+  const o = Math.hypot(s - C.mid, l - C.hd), road = 0.2 + 2.6 * smooth(C.isle + 13, C.isle - 11, o); return lerp(lerp(lerp(dry, C.lake - 1.6, wet), h, hall) + fallen, road + 0.4 * bumps, smooth(6.4, 3.4, off));
 }
 /** The ravine that leads up to the ridge, and the one that leads away from it: how near the rock one is (0 at the country's edge, 1 where the road goes in or comes out), how wide its floor is to a side of the way (m), and how high its walls
  * stand. (The owner, 2026-12-26: "glowing caverns is great, but entrance and exit are plain": a meadow lay before it, and one saw the mouth from a kilometre off.) */
@@ -80,12 +83,17 @@ export function ravine(s: number, d: number, x: number, z: number): { near: numb
 export const riverOff = (s: number, d: number) => Math.abs(-d * CAVE.river + 11 + 27 * smooth(CAVE.mouth - 20, CAVE.mouth - 260, s) + 15 * Math.sin(s / 88) * smooth(CAVE.mouth - 60, CAVE.mouth - 300, s));
 /** How high the way lies: level up to the ridge and through it, then down into the next country. */
 export const caveWay = (s: number) => -22 * smooth(CAVE.out + 60, CAVE_LONG, s);
-/** So far behind the vault's wall the land is cut out (m). */
-export const caveCut = (s: number) => 7 * smooth(14, 44, s - CAVE.mouth) * smooth(14, 44, CAVE.out - s);
+/** Whether the land is cut out there: in the cave and some way behind the vault's own wall, so that no cliff of the land stands before it. Told along the way as well as across it: where a hall ends its wall stands across the way, and 7 m across were 3 m along (its foot
+ * was bare slabs and pointed teeth, 29 December 2026). Not at the two mouths, where one sees it from outside. `inside`: `caveIn` there. */
+export function caveOpen(s: number, d: number, inside: number, least = 0): boolean {
+  if (inside > least) return true;
+  const back = smooth(14, 44, s - CAVE.mouth) * smooth(14, 44, CAVE.out - s); if (inside > least - 7 * back) return true;
+  return back > 0.99 && (caveIn(s - 8, d) > 0 || caveIn(s + 8, d) > 0);
+}
 export const caves: NewShape = ({ x, z, base, s, d }) => {
   const off = Math.abs(d), inside = caveIn(s, d), W = caveWay(s), before = smooth(CAVE.mouth + 10, CAVE.mouth - 40, s);
   // (the land is cut out some way behind the vault's own wall: cut at the wall itself, its cliff stood before the vault wherever a hall ends, one flat board to each square of the ground; 29 December 2026. Not at the two mouths, where one sees it from outside)
-  if (inside > -caveCut(s) && s > CAVE.mouth - 30 && s < CAVE.out + 30) return { h: base + floorAt(s, d, x, z, inside), level: base + CAVE.lake };
+  if (s > CAVE.mouth - 30 && s < CAVE.out + 30 && caveOpen(s, d, inside) && s > CAVE.mouth - 30 && s < CAVE.out + 30) return { h: base + floorAt(s, d, x, z, inside), level: base + CAVE.lake };
   // the land before it and behind it: meadows that swell, higher away from the road
   const swell = 34 * (fbm(x / 330, z / 330, 732, 3) - 0.4) * smooth(50, 300, off) + 1.2 * (vnoise(x / 14, z / 14, 733) - 0.5) * smooth(4, 20, off);
   // (its walls: a slope of what has fallen, a wall, a ledge with trees on it, and a wall again)
@@ -105,8 +113,10 @@ export function caveRoof(s: number, d: number, x: number, z: number, lap = 7): {
   const hole = Math.hypot(s - CAVE.mid, d - CAVE.hd) + 3.5 * (vnoise(x / 6, z / 6, 737) - 0.5); if (hole < CAVE.hole) return;
   const at = hallAt(s), W = at?.W ?? 0, hall = at ? smooth(20, Math.min(90, 0.85 * at.h.w), W) : 0, wide = lerp(CAVE.half + 2, Math.max(CAVE.half, W), hall), t = Math.min(1, Math.max(0, inside - 2.8) / wide), arch = Math.sqrt(1 - (1 - t) ** 2),
     drips = hall * 15 * smooth(0.62, 0.95, vnoise(x / 13, z / 13, 738)) * smooth(0.1, 0.4, t) * smooth(CAVE.hole + 16, CAVE.hole + 52, hole), rough = 2.6 * (vnoise(x / 7, z / 7, 739) - 0.5) + 5 * hall * (vnoise(x / 31, z / 31, 740) - 0.5),
-    under = -4.5 + (lerp(CAVE.high, at?.h.high ?? CAVE.high, hall) + 4.5) * arch * (1 + 0.16 * smooth(CAVE.hole + 60, CAVE.hole, hole)) + rough * smooth(0, 0.3, t) - drips, top = ridgeAt(s, d, x, z);
-  return top > under + 1.5 ? { top, under } : undefined;
+    under = -4.5 + (lerp(CAVE.high, at?.h.high ?? CAVE.high, hall) + 4.5) * arch * (1 + 0.16 * smooth(CAVE.hole + 60, CAVE.hole, hole)) + rough * smooth(0, 0.3, t) - drips, top = ridgeAt(s, d, x, z),
+    // (its foot leans out: it rose 20 m within the first 3, and where that met the floor the net's lines stood as a row of teeth)
+    foot = Math.min(under, -4.5 + 2.4 * Math.max(0, inside) + 0.04 * Math.max(0, inside) ** 2);
+  return top > foot + 1.5 ? { top, under: foot } : undefined;
 }
 
 // ---- How a day is laid out ------------------------------------------------------------------------------------------------------------------------------------------------

@@ -135,6 +135,35 @@ export class Watch {
     return true;
   }
 }
+/** The lens while the three stand and watch: it draws in a little, so that what they watch is larger (half as large again at most), and only as far as they and all of it stay in the picture; out again as they go on. (The second programmer's proposal,
+ * 2026-12-29: "in a hunt one sees the prey much better than the hunters", and small ones are specks.) */
+export class Lens {
+  static MOST = 1.45;
+  /** How much larger all is than ever (1: not at all). */
+  now = 1;
+  private v = 0;
+  land() { (this.now = 1), (this.v = 0); }
+  private had?: { id: string; x: number; z: number; t: number; v: number };
+  /** How far (m) a scene that runs may get before the look is there: a second and a half of its pace. (Drawn in on hunters and deer at a run, half of them were out at the picture's edge.) */
+  runs(id: string, x: number, z: number, t: number) {
+    const h = this.had;
+    if (h?.id !== id) this.had = { id, x, z, t, v: 0 };
+    else if (t > h.t) { const l = t - h.t, k = Math.min(1, 1.5 * l); (h.v += (Math.min(20, Math.hypot(x - h.x, z - h.z) / l) - h.v) * k), (h.x = x), (h.z = z), (h.t = t); }
+    return 1.5 * (this.had?.v ?? 0);
+  }
+  /** How far it may draw in. `half`, `up`: from the picture's middle to its side and to its top (radians), as ever; `a`: how far the scene is seen from the three to the side; `wide`: from its middle to its edge; `feet`, `top`: how far below the horizon
+   * their feet are seen, and the scene's upper edge. */
+  static room(half: number, up: number, a: number, wide: number, feet: number, top: number) {
+    const side = Math.max((0.64 * a + 0.06) / 0.85, (0.36 * a + wide) / 0.92, a / 1.4), high = Math.max(0.05, (feet - top) / 1.48);
+    return Math.max(1, Math.min(Lens.MOST, Math.tan(half) / Math.tan(Math.min(half, side)), Math.tan(up) / Math.tan(Math.min(up, high))));
+  }
+  /** Softly there and softly back, some two and a half seconds each way. */
+  step(dt: number, to: number) {
+    for (let t = Math.min(dt, 0.5); t > 0; t -= 0.05) { const h = Math.min(0.05, t), w = 2.1; this.v += (w * w * (to - this.now) - 2 * w * this.v) * h; this.now += this.v * h; }
+    if (to === 1 && this.now < 1.0005 && Math.abs(this.v) < 1e-3) this.land();
+    return this.now;
+  }
+}
 /** The viewpoints along the road: where there is far more to see to a side than ahead. Looked for as one goes, some hundred metres and more before one comes there. The three stop at it, stand and look out; the camera goes round behind them, and holds. */
 export class Vistas {
   /** The one they are at, or come to next. */
