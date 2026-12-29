@@ -375,12 +375,12 @@ export class Stage {
       [[vx, vz], [ux, uz]] = eyes, aside = Math.abs(turned(Math.atan2(a.x - vx, a.z - vz) - Math.atan2(ux - vx, uz - vz)));
     // (as we want it: on its own side of the way, some twenty metres off; and large enough: whoever stands there some 4% of the picture's height)
     const size = play.animals.reduce((q, b) => q + b.size, 0) / Math.max(1, play.animals.length), tall = (162 * size) / Math.hypot(a.x - vx, a.z - vz);
-    // (how many of them are really seen, then and three seconds later: who has a tree, a bush, a wall or the land before them is not, however well the place lies. Of many some are asked)
-    let shown = 0, all = 0; for (const l of who) { const every = Math.max(1, Math.ceil(l.length / 9)); for (let i = 0; i < l.length; i += every, yield) for (const [q, r] of eyes.slice(0, 2)) all++, (shown += /* (or it has run past us, out of the picture) */ Math.abs(turned(Math.atan2(l[i][0] - q, l[i][1] - r) - Math.atan2(ux - vx, uz - vz))) > this.half + 0.5 || !sees(q, r, l[i][0], l[i][1]) ? 0 : open(q, r, l[i][0], l[i][1]) > 0.99 ? 1 : 0.2); }
-    shown /= Math.max(1, all);
+    // (how much of the picture is them, then and three seconds later (%): who has a tree, a bush, a wall or the land before them, or has run past us, is not seen at all, however well the place lies; and a wolf at seventy metres is a tenth of one at twenty. Of many some are asked)
+    let shown = 0; const fills = who.map(() => 0); for (const [k, l] of who.entries()) { const every = Math.max(1, Math.ceil(l.length / 9)); for (let i = 0; i < l.length; i += every, yield) for (const [q, r] of eyes.slice(0, 2)) { const [x, z] = l[i]; if (Math.abs(turned(Math.atan2(x - q, z - r) - Math.atan2(ux - vx, uz - vz))) > this.half + 0.5 || !sees(q, r, x, z)) continue; const h = (162 * play.animals[i].size) / Math.max(6, Math.hypot(x - q, z - r)); fills[k] += 0.5 * every * 0.0034 * h * h * (open(q, r, x, z) > 0.99 ? 1 : 0.2); } }
+    shown = 0.6 * Math.sqrt(clamp(fills[0] / 1.2, 0, 1)) + 0.4 * Math.sqrt(clamp(fills[1] / 0.8, 0, 1));
     const worth = see * free * (0.1 + 0.9 * shown) * clamp(tall / 4, 0.15, 1) * clamp(1.2 - Math.abs(off - good) / 34, 0.02, 1) * clamp((off / good - 0.35) / 0.3, 0, 1) * clamp(1.75 - 1.1 * aside, 0.05, 1);
     const h = by(p.x, p.z, 90), ran: [number, number] = [(a.x - p.x) * -right[1] + (a.z - p.z) * right[0], (a.x - p.x) * right[0] + (a.z - p.z) * right[1]], lies = h < 0 ? p.side * 20 : (p.x - way[h][0]) * right[0] + (p.z - way[h][1]) * right[1];
-    const says = `seen ${see.toFixed(2)}, nothing before it ${free.toFixed(2)}, ${Math.round(100 * shown)}% of them really seen, ${tall.toFixed(1)}% high, ${Math.round(aside * 57.3)}° aside: ${worth.toFixed(2)}`;
+    const says = `seen ${see.toFixed(2)}, nothing before it ${free.toFixed(2)}, ${fills.map((v) => v.toFixed(2)).join(" and ")}% of the picture is them, ${tall.toFixed(1)}% high, ${Math.round(aside * 57.3)}° aside: ${worth.toFixed(2)}`;
     return { says, p: { ...p, lived: wait, s: m(s), side: side as 1 | -1, off, spot: [a.x, a.z], seen: [m(Math.max(0, s - 130)), m(Math.min(w.long, s + 20))] }, worth, by: p.side * good - side * off, right, ran, lies };
   }
   /** The same at once: a scene put by hand; undefined if there is no such place. */
