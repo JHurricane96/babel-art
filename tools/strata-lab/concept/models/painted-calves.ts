@@ -176,7 +176,7 @@ function bison(m: Build): Build {
     coat: BC.coat,
     under: BC.pale,
     trunk: c.trunk.map((s, i): Slice => [s[0] * 0.92, s[1] + 0.02, s[2] * 0.94, up[i] * K, low[i] * K, BC.coat]),
-    shag: () => 0.007,
+    shag: () => 0.01,
     mark: (_x, u, own) => mix(own, BC.back, 0.55 * smooth(0.6, 0.97, u)),
     hind: { ...c.hind, at: [c.hind.at[0] * 0.92, c.hind.at[1]], low: BC.pale, hoof: BC.hoof },
     fore: { ...c.fore, at: [c.fore.at[0] * 0.92, c.fore.at[1]], low: BC.pale, hoof: BC.hoof },
@@ -185,8 +185,6 @@ function bison(m: Build): Build {
     carry: { walk: [10, -44], run: [12, -34], look: [30, -30], graze: -72, stoop: 3 },
     more(k) {
       ears(k, -0.03, 0.045, 0.075, 0.12, 0.028, BC.back, 0.2);
-      fluff(k, [3, 9, 24], (t) => k.H(-0.05 + 0.09 * k.R(), 0.095, 0.13 * (t - 0.5)), [0.3, 1, 0], 0.05, 0.02, BC.back);
-      fluff(k, [4, 12, 34], (t) => k.N(lerp(0, 0.95, t), 0.8 * K * 0.82 * lerp(0.29, 0.23, t), 0.05 * (k.R() - 0.5)), [-0.4, 1, 0], 0.045, 0.02, BC.back);
       tail(k, -1.0 * K, 1.3 * K + 0.1, 0.32, 0.015, BC.coat, BC.back, 0.6, 0.09);
     },
   };
