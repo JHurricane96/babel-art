@@ -63,7 +63,7 @@ node tools/strata-lab/painted/tester/run.mjs sweep '{"at":[1.7,5,10.2]}' --pack=
 | `kick.js` | the camera's height step by step where `mingle.js` told of a swing `up`: the greatest jump in metres, the land and the way about it; `"shots":1`: the two frames before and after |
 | `gone.js` | whether the three are ever taken away while one walks (`Apart`), and how far the camera goes in a step; `shots`: pictures at those steps of each stretch, good for a quick look at many places |
 | `inview.js` | how long the three are out of the picture, wholly or some of them, at the shape of picture asked for (a phone: `--lite --w=452 --h=510`) |
-| `frames.js` | picture after picture of one stretch, and how bright a part of it (`box`) is in each: whether light or shadow comes at once |
+| `flash.js` | picture after picture of one stretch, and how bright a part of it (`box`) is in each: whether light or shadow comes at once |
 | `planks.js` | does the way lie on the small bridges over streams, or beside them (whole day 20 to 25 minutes in software) |
 | `cloaks.js` | does a cloak stand up over its wearer's head: its highest point against the collar. `at: [[km, pace, secs]]` |
 | `underfoot.ts` | by arithmetic, no page: which country's ground lies under the way and beside it: `[LANDS=new] npx tsx .../underfoot.ts DAY FROM_KM TO_KM [step] [side]` |

@@ -1,23 +1,15 @@
-// A question for walk.mjs ask (put by run.mjs, which sets O): picture after picture of one stretch, to see with one's own eyes whether something came at once.
-// at: [[km, pace, skip, secs, aside], ...]: come to as by the bar, walked `skip` seconds at `pace` without keeping anything, then `secs` seconds of which `hz` pictures a second are kept (30: every step), `aside` radians beside where the view goes.
-// box: [x, y, w, h] in parts of the picture (0 to 1): how bright it is there in each picture, and the largest step from one to the next, is said for each stretch. `day`: begin to keep when the way counts this many km instead of after `skip`.
-const o = { at: [], hz: 30, w: 440, cols: 5, name: "frames", box: [0, 0.5, 1, 0.5], ...O }, c = document.getElementById("view"), out = [];
-const ch = new MessageChannel(), calls = []; ch.port1.onmessage = () => calls.shift()?.(); const rest = async (n = 0) => { const t = performance.now(); do await new Promise((f) => { calls.push(f); ch.port2.postMessage(0); }); while (performance.now() - t < n); };
-let nth = 0;
-for (const [km, pace = 1, skip = 0, secs = 1, aside = 0, day] of o.at) {
-  P.walk(false); P.eye.up = 1.7; void P.seek(km * 1000); let there = false; for (let k = 0; k < 40000 && !there; k++) { await rest(5); there = k > 4 && P.ready() && P.aim() === undefined && Math.abs(P.where().day - km * 1000) < 200; }
-  P.walk(true, pace); const got = [], lum = []; let yaw, kept = 0;
-  const step = () => { if (yaw !== undefined) P.eye.yaw -= yaw; P.step(1 / 30); yaw = aside; P.eye.yaw += aside; P.draw(1 / 30); };
-  for (let k = 0; day ? P.where().day < day * 1000 && k < 9000 : k < 30 * skip; k++) { const t = performance.now(); step(); await rest(Math.max(0, 33 - performance.now() + t)); }
-  for (let k = 0; k < 30 * secs; k++) {
-    const t = performance.now(); step(); if ((k * o.hz) % 30 < o.hz) {
-      const q = document.createElement("canvas"); q.width = o.w; q.height = Math.round((o.w * c.height) / c.width); const g = q.getContext("2d", { willReadFrequently: true }); g.drawImage(c, 0, 0, q.width, q.height);
-      const [bx, by, bw, bh] = o.box, d = g.getImageData(bx * q.width, by * q.height, bw * q.width, bh * q.height).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; lum.push(s / d.length / 0.75);
-      got.push([`${(P.where().day / 1000).toFixed(4)} km, ${pace}x, ${(k / 30).toFixed(2)} s`, q]); kept++; }
-    await rest(Math.max(0, 33 - performance.now() + t)); }
-  P.walk(false); let at = 1; for (let i = 2; i < lum.length; i++) if (Math.abs(lum[i] - lum[i - 1]) > Math.abs(lum[at] - lum[at - 1])) at = i;
-  out.push(`${km} km, ${pace}x${there ? "" : " (NOT there)"}: ${kept} pictures, brightness of the box ${lum.map((v) => v.toFixed(0)).join(" ")}; largest step ${(lum[at] - lum[at - 1]).toFixed(1)} at ${got[at][0]}`);
-  // (at most four rows a stretch: those round the largest step)
-  const n = o.cols * 4, a = Math.max(0, Math.min(got.length - n, at - (n >> 1))), show = got.slice(a, a + n), h = show[0][1].height, s = document.createElement("canvas"); s.width = o.cols * o.w; s.height = h * Math.ceil(show.length / o.cols); const g = s.getContext("2d"); g.font = "13px sans-serif";
-  show.forEach(([l, q], i) => { const x = (i % o.cols) * o.w, y = Math.floor(i / o.cols) * h; g.drawImage(q, x, y); g.fillStyle = "#fff"; g.fillRect(x, y, 190, 16); g.fillStyle = "#000"; g.fillText(l, x + 3, y + 12); }); window.pictures[`${o.name}${nth++}`] = s.toDataURL("image/jpeg", 0.85).split(",")[1]; }
+// A question for walk.mjs ask (put by run.mjs, which sets O): frame after frame at a place that leaps.js told of. at: [[km, pace, from (km: set down there and walk on unseen till km), each, up, pitch], ...]; the first of them shows the page as it has just been opened; n frames, every `each`th kept, `w` wide, three beside each other.
+// Said with each: how much of the picture (blocks of 1/60 of its width) changed from the kept one before, the mean and the largest, of 255.
+const o = { at: [], n: 9, each: 1, w: 752, name: "frames", ...O }, c = document.getElementById("view"), out = [], ch = new MessageChannel(), calls = []; ch.port1.onmessage = () => calls.shift()?.();
+const rest = async (n = 0) => { const t = performance.now(); do await new Promise((f) => { calls.push(f); ch.port2.postMessage(0); }); while (performance.now() - t < n); };
+for (const [j, [km, pace = 30, from = km - 0.1, each = o.each, up, pitch]] of o.at.entries()) {
+  void P.seek(from * 1000); for (let k = 0; k < 6000; k++) { await rest(5); if (k > 4 && P.ready() && P.aim() === undefined && Math.abs(P.where().day - from * 1000) < 200) break; }
+  if (up) { P.eye.up = up; P.pose?.(9); } else P.eye.up = 1.7;
+  P.walk(true, pace); for (let k = 0; k < 9000 && P.where().day < km * 1000; k++) { P.quiet(true); P.step(1 / 30); P.draw(1 / 30); P.quiet(false); if (k % 3 === 0 || P.busy()) await rest(); }
+  const h = Math.round((o.w * c.height) / c.width), s = document.createElement("canvas"); s.width = 3 * o.w; s.height = h * Math.ceil(o.n / 3); const g = s.getContext("2d", { willReadFrequently: true }); let was;
+  const t = document.createElement("canvas"); t.width = 60; t.height = Math.round((60 * c.height) / c.width); const tg = t.getContext("2d", { willReadFrequently: true });
+  for (let k = 0; k < o.n * each; k++) { const keep = k % each === 0; if (pitch !== undefined) P.eye.pitch = pitch; P.quiet(!keep); P.step(1 / 30); P.draw(1 / 30); P.quiet(false); if (keep) { const i = k / each, x = (i % 3) * o.w, y = Math.floor(i / 3) * h, day = (P.where().day / 1000).toFixed(4); g.drawImage(c, x, y, o.w, h); g.font = "15px sans-serif"; g.fillStyle = "#fff"; g.fillRect(x, y, 110, 19); g.fillStyle = "#000"; g.fillText(`${day} km`, x + 4, y + 15);
+      tg.imageSmoothingQuality = "high"; tg.drawImage(c, 0, 0, t.width, t.height); const d = tg.getImageData(0, 0, t.width, t.height).data; if (was) { let sum = 0, most = 0; for (let q = 0; q < d.length; q += 4) { const v = (Math.abs(d[q] - was[q]) + Math.abs(d[q + 1] - was[q + 1]) + Math.abs(d[q + 2] - was[q + 2])) / 3; sum += v; if (v > most) most = v; } out.push(`${day} km: ${(sum / (d.length / 4)).toFixed(2)} on the mean, ${most.toFixed(0)} at most`); } was = d; } await rest(); }
+  P.walk(false); window.pictures[`${o.name}${j}`] = s.toDataURL("image/jpeg", 0.85).split(",")[1]; out.push("");
+}
 ch.port1.close(); return out.join("\n");
