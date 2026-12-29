@@ -266,7 +266,7 @@ export class Stage {
     let most = 0; const good: [v: number, p: Planned][] = [], no = { tried: 0, unseen: 0, taken: 0, unfit: 0, hidden: 0 };
     for (let k = 0; k < 90 || (must && k < 240 && (most < FAIR || good.length < 5)); k++, yield) {
       const wide = k < 90 ? 1 : 3; no.tried++;
-      const lo = Math.max(lowest, s0 - span * wide), hi = Math.max(s0 + span * wide, lo + 20), s = clamp(lo + R(k) * (hi - lo), this.along + 30, w.long - 30), side = was && R(k + 100) < 0.8 ? was.side : R(k + 100) < 0.5 ? -1 : 1, off = least + (little ? 5 * R(k + 200) : ((great ? 16 : 13) + 10 * (wide - 1)) * R(k + 200) ** 1.4), goes = typeof scene.goes === "function" ? scene.goes(was?.cast ?? []) : (scene.goes ?? 0), [x0, z0] = w.at(s - 2 - goes), [x1, z1] = w.at(s + 2), l = Math.hypot(x1 - x0, z1 - z0) || 1, [xm, zm] = goes ? [x0, z0] : [(x0 + x1) / 2, (z0 + z1) / 2], x = xm + ((z1 - z0) / l) * off * side, z = zm - ((x1 - x0) / l) * off * side,
+      const lo = Math.max(lowest, s0 - span * wide), hi = Math.max(s0 + span * wide, lo + 20), s = clamp(lo + R(k) * (hi - lo), this.along + 30, w.long - 30), side = was && R(k + 100) < 0.8 ? was.side : R(k + 100) < 0.5 ? -1 : 1, off = least + (little ? 5 * R(k + 200) : ((great ? 16 : 13) + 10 * (wide - 1)) * R(k + 200) ** 1.4), run = typeof scene.goes === "function" ? scene.goes(was?.cast ?? []) : (scene.goes ?? 0), goes = Math.abs(run), on1 = run < 0 ? -1 : 1, /* (the way it runs: ours, or toward us) */ [x0, z0] = w.at(clamp(s - on1 * (2 + goes), 0, w.long)), [x1, z1] = w.at(s + on1 * 2), l = on1 * (Math.hypot(x1 - x0, z1 - z0) || 1), [xm, zm] = goes ? [x0, z0] : [(x0 + x1) / 2, (z0 + z1) / 2], x = xm + ((z1 - z0) / l) * off * side, z = zm - ((x1 - x0) / l) * off * side,
         [vx, vz] = w.at(Math.max(0, s - this.before(scene, off, few))),
         // (turned so that it is seen from the side it asks to be seen from)
         face = goes ? Math.atan2(x1 - x0, z1 - z0) + 0.3 * (R(k + 400) - 0.5) : Math.atan2(vx - x, vz - z) - (scene.from ?? 6.283 * R(k + 300)) + 0.4 * (R(k + 400) - 0.5),
@@ -276,7 +276,7 @@ export class Stage {
       if (this.holds(x, z, 60, was)) { no.taken++; continue; }
       const casts = scene.cast.filter((c) => c.every(([q]) => this.house.lives(q, x, z))), who = casts.length ? casts : scene.cast,
         cast = was?.cast ?? who[Math.floor(R(1) * who.length)].map(([kind, a, b], i): [string, number] => [kind, a + Math.floor((b - a + 0.99) * R(i + 7))]).filter(([, n]) => n > 0),
-        p: Planned = { ends: "", worth: 0.7, seed: seed % 100003, ...was, scene: scene.name, size: scene.size, s: m(s), x, z, face, side: side as 1 | -1, cast, seen: [m(Math.max(0, s - (see > 0.9 ? 130 : 70))), m(Math.min(w.long, s + 20))] },
+        p: Planned = { ends: "", worth: 0.7, seed: seed % 100003, ...was, scene: scene.name, size: scene.size, s: m(s), x, z, face, side: side as 1 | -1, cast, ...(goes ? { spot: [tx, tz] as [number, number] } : {}), seen: [m(Math.max(0, s - (see > 0.9 ? 130 : 70))), m(Math.min(w.long, s + 20))] },
         // (and where the way bends off just then, it would lie beside the picture)
         [ax, az] = w.at(Math.max(0, s - this.before(scene, off, few) + 7)), /* (where it is at its best, not where it begins: a hunt begins behind us) */ aside = Math.abs(turned(Math.atan2(tx - vx, tz - vz) - Math.atan2(ax - vx, az - vz))),
         fit = scene.needs(p, place), fine = fit * see * Math.max(0.3, 1.25 - (off - least) / 45) * clamp(1 - (aside - 0.5) / 0.5, 0.05, 1);

@@ -111,7 +111,7 @@ export interface Scene {
   clips?: boolean;
   /** Birds by their clips, and beside them others that hang on the skeleton. */
   mixed?: boolean;
-  /** How far along its `face` it has gone by its best moment (m): it is put so much before the place, and goes the way we go. */
+  /** How far along its `face` it has gone by its best moment (m): it is put so much before the place, and goes the way we go; less than nothing: so much beyond it, and comes toward us. */
   goes?: number | ((cast: [string, number][]) => number);
   /** Its middle lies no nearer to the road than that (m). */
   near?: number | ((cast: [kind: string, n: number][]) => number);
