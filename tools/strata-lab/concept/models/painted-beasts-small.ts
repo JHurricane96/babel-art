@@ -9,6 +9,7 @@ const h1 = (n: number) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; r
 // ---- The yak, 1.6 m at its hump: a dark curtain of hair to its hocks, a white muzzle, horns out and up.
 const YK = { coat: hex("#3b322d"), warm: hex("#5a4639"), pale: hex("#a89c8c"), horn: hex("#8b8375"), hoof: hex("#1f1b19") },
   YAK: Build = {
+    melt: 0.14,
     tucks: true,
     coat: YK.coat,
     under: YK.coat,
@@ -48,6 +49,7 @@ const YK = { coat: hex("#3b322d"), warm: hex("#5a4639"), pale: hex("#a89c8c"), h
 // ---- The tapir, 1 m: high behind, round eared, black before and behind with a white cloth over its back; its nose a short trunk.
 const TP = { black: hex("#2f2c2d"), white: hex("#b7b1a6") },
   TAPIR: Build = {
+    melt: 0.02,
     coat: TP.black,
     under: TP.black,
     fine: [2, 3, 5],
@@ -107,6 +109,7 @@ function small(o: Small): Build {
       return { at, z: W * 0.62, len: hind ? [h * 0.41, h * 0.39, h * 0.19, h * 0.2] : [h * 0.39, h * 0.43, h * 0.16, h * 0.18], r: (hind ? [[0.42, 0.62], [0.3, 0.4], [0.16, 0.2], [0.14, 0.16], [0.16, 0.18], [0.19, 0.3]] : [[0.36, 0.5], [0.25, 0.3], [0.16, 0.18], [0.14, 0.15], [0.16, 0.17], [0.19, 0.26]]).map(([a, b]): [number, number] => [a * W, b * W]), low: o.foot, hoof: o.foot, hock: -18, lean: 1.5 };
     };
   return {
+    melt: 0.13 * T,
     coat: o.coat,
     under: o.under,
     pale: [-0.2, -0.7],

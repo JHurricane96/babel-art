@@ -8,6 +8,7 @@ const DEG = Math.PI / 180,
 // ---- The crocodile, 4 m: a low log with a saw along its back; legs out to the side, a tail as long as the rest. In `graze` it lies on its belly.
 const CR = { coat: hex("#514f3e"), dark: hex("#33322a"), under: hex("#a29a7c"), leg: hex("#4a4838") };
 const CROC: Build = {
+  melt: 0.05,
   coat: CR.coat,
   under: CR.under,
   pale: [-0.5, -0.8],
@@ -47,6 +48,7 @@ const CROC: Build = {
 // ---- The langur, 0.5 m at the shoulder: silver grey and slim, long arms and legs, black face and hands in a pale ruff, a tail longer than itself carried up and over.
 const MK = { coat: hex("#9a9184"), pale: hex("#c3baa8"), black: hex("#2d2927"), back: hex("#7d7468") };
 const MONKEY: Build = {
+  melt: 0.045,
   coat: MK.coat,
   under: MK.pale,
   pale: [-0.1, -0.7],
