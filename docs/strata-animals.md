@@ -96,6 +96,22 @@ One number (`BUSY`) turns all of it up or down. Quiet stretches stay: after a gr
 | **Crocodile** (new) | a log that is none; slides in | a river crossed |
 | **A whale** (new) | blows, shows its tail, leaps once a day off the sea cliffs | gulls over it |
 
+### Many more kinds, hunters first
+
+The owner, 2026-12-29: "Will we not need many more predators?" and "Probably many more animals in general". Today only wolves, bears and foxes hunt; savanna, jungles, deserts and high mountains have nobody to be afraid of.
+Bodies are built in families, one maker with measures and coats for each, since all on four legs share one skeleton. In this order, a family at a time:
+
+| | Family | Kinds | Lands that gain |
+| --- | --- | --- | --- |
+| 1 | Cats | lion (with mane, lioness, cubs), cheetah, leopard, jaguar, tiger, snow leopard, puma, lynx, caracal | plains, jungles, bamboo, peaks, red rocks, dunes, woods |
+| 2 | Dogs and hyenas | jackal, coyote, hyena | plains, dunes, prairie |
+| 3 | Great birds | vulture, eagle that sits and strikes, owl, ostrich, pelican (peacock: the asset artist, already begun with) | everywhere |
+| 4 | Heavy ones | rhino, hippo, moose, yak, tapir, warthog, panda | plains, flooded forest, peaks, woods, bamboo |
+| 5 | Of the water | crocodile, otter, beaver, orca, whale, turtle, salmon | rivers, coast, maple lakes |
+| 6 | Small ones in groups | meerkat, marmot, prairie dog, monkeys | dunes, peaks, prairie, jungles |
+
+Rough and a whole family together first, then fine. **More of them about, too:** herds larger and closer together where the land is open; how many can be near us is measured on the phone and the laptop (below), and what lies beyond is drawn simply.
+
 ## Who does what
 
 Side by side, not one after the other. Each part can be tried without the others.
@@ -105,7 +121,8 @@ Side by side, not one after the other. Each part can be tried without the others
 | Movements and scenes (3): one skeleton for all four-legged animals, sized to each, as the three have theirs; so what one learns all can do | concept session | films: wolves hunt caribou; musk oxen close a ring |
 | The day's life and the scout (1, 2) | speed programmer | a day as a film on a map; how much one meets, by land and km |
 | The stage (4): beginnings and ends, cost, shadows, mirrors, nothing pops | second programmer ("Details") | stags that lock antlers beside the road, on the trial page |
-| New bodies, peacock first; then lion, vulture | asset artist, beside the things for the lands | the peacock, train down and up |
+| New bodies, a family at a time, hunters first | the animal maker (new) | all the cats side by side |
+| The peacock | asset artist, beside the things for the lands | train down and up |
 | Camera and the three, what is worth a stop; putting it together | lead | |
 | Does it pop, does anybody go through anybody, is it seen, is it too much | tester | |
 
