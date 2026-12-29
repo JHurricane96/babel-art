@@ -62,6 +62,8 @@ export interface Ground {
   crowns: (x: number, z: number, r: number) => number;
   /** The same of what stands low: rocks, bushes, reeds. */
   low: (x: number, z: number, r: number) => number;
+  /** How high the top of what is built there is (works.ts). */
+  built: (x: number, z: number, r: number) => number;
   /** How high one treads there, which on a bridge is not the ground; and how far to the side of the way people may go at a place along it (0: not at all). */
   tread: (x: number, z: number) => number;
   narrow: (s: number, side: number) => number;
@@ -244,7 +246,7 @@ export class Herds {
       height: (x, z) => this.g.height(x, z),
       // (a rice field or a flat is a hand deep, whatever the land has under it: peacocks and herons stood five metres down in there, 20261229, 23.75 km)
       deep: (x, z) => (this.g.kind(x, z) !== 255 ? 0 : this.g.film(x, z) ? 0.1 : this.g.deep(x, z)),
-      free: (x, z, r) => this.free(x, z) && !this.g.field(x, z) && !(r > 2.2 && this.g.crowns(x, z, r)) && !(this.g.low(x, z, 0.4) > this.g.height(x, z) + 0.7) && !this.g.homes().some((o) => Math.hypot(o.x - x, o.z - z) < 24 + r),
+      free: (x, z, r) => this.free(x, z) && !this.g.field(x, z) && !(this.g.built(x, z, r + 0.5) > this.g.height(x, z) + 0.5) && !(r > 2.2 && this.g.crowns(x, z, r)) && !(this.g.low(x, z, 0.4) > this.g.height(x, z) + 0.7) && !this.g.homes().some((o) => Math.hypot(o.x - x, o.z - z) < 24 + r),
       // (`Lane` knows it for some hundred metres before us, and to 16 m from it)
       road: (x, z) => { const s = this.lane.by(x, z, 16); if (s === undefined || !this.way) return 40; let d = 40; for (let q = s - 6; q <= s + 6; q += 1.5) { const [a, b] = this.way.at(q); d = Math.min(d, Math.hypot(a - x, b - z)); } return d; },
       ours: (x, z, r, t) => this.lane.ours(x, z, r, t),
@@ -254,10 +256,11 @@ export class Herds {
     room: (n) => this.spare().length >= n + 1,
     sees: (a, b, x, z) => this.seen(a, b, x, z),
     open: (a, b, x, z) => {
-      const n = Math.max(2, Math.round(Math.hypot(x - a, z - b) / 5)), y0 = this.g.height(a, b) + 3, y1 = this.g.height(x, z) + 0.9; let k = 0;
+      const n = Math.max(2, Math.round(Math.hypot(x - a, z - b) / 5)), y0 = this.g.height(a, b) + 3, y1 = this.g.height(x, z) + 0.9; let k = 0, wall = false;
       // (over a bush near us one looks; a boulder before them hides them)
-      for (let i = 1; i <= n; i++) { const u = a + ((x - a) * i) / n, v = b + ((z - b) * i) / n; if (!this.g.crowns(u, v, 1.6) && !(this.g.low(u, v, 0.6) > y0 + ((y1 - y0) * i) / n)) k++; }
-      return k / n;
+      for (let i = 1; i <= n; i++) { const u = a + ((x - a) * i) / n, v = b + ((z - b) * i) / n; const y = y0 + ((y1 - y0) * i) / n; if (this.g.built(u, v, 0.5) > y) wall = true; else if (!this.g.crowns(u, v, 1.6) && !(this.g.low(u, v, 0.6) > y)) k++; }
+      // (a tower or a house hides all of them, not a part)
+      return (k / n) * (wall ? 0.3 : 1);
     },
     lives: (kind, x, z) => groupsOf(this.g.film(x, z) ? this.g.here() : this.g.kind(x, z)).some((g) => g.some(([k]) => (PLAYED[k] ?? k) === kind)),
     bring: (o, soft) => {
@@ -632,7 +635,10 @@ export class Herds {
     return true;
   }
   /** Whether people may be sent to a place of the way: there is room beside it there, and a little before and after. */
-  private open(w: Walker, s: number) { return [-6, 0, 6, 14].every((q) => [1, -1].every((side) => this.g.narrow(s + q, side) >= 0.55 || this.foot(w.at, s + q, 1.8 * side))); }
+  private open(w: Walker, s: number) {
+    // (and it is not the last of a bridge: there is ground beside that, too, but whoever begins there is on it already, does not wait before it, and went straight through the three; 20270103, 18.13 km, the tester, 2026-12-29)
+    return [-14, -6, 0, 6, 14].every((q) => [1, -1].every((side) => { const k = this.g.narrow(s + q, side); return k >= 0.55 || (k >= 0.3 && this.foot(w.at, s + q, 1.8 * side)); }));
+  }
   /** Can somebody stand so far to the right of the way at a place of it: on ground about as high as the way itself? (On a bridge it is what they go on that counts, and beside that there is none.) */
   private foot(at: (s: number) => [number, number], s: number, off: number) {
     const [ax, az] = at(s - 2.5), [bx, bz] = at(s + 2.5), [x, z] = at(s), l = Math.hypot(bx - ax, bz - az) || 1, X = x + ((bz - az) / l) * off, Z = z - ((bx - ax) / l) * off;

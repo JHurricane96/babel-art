@@ -4,18 +4,20 @@ import type { Body } from "../body";
 import { BUILDS, SIZE } from "../builds";
 import type { Place, Planned, Scene, Size } from "../kinds";
 import { type P2, Scene0, near, sm } from "../pack";
-import { shoreOf } from "./water";
+import { edgeOf, shoreOf } from "./water";
 const HUNTS = /^(lion|lioness|lion-cub|tiger|leopard|jaguar|puma|cheetah|hyena|wolf|jackal|coyote|bear|bear-white)$/;
 /** Those who go about together, whatever each of them is called. */
 const family = (k: string) => (/^horse|donkey/.test(k) ? "horse" : /^lion/.test(k) ? "lion" : /^(stag|hind)/.test(k) ? "deer" : /^moose/.test(k) ? "moose" : /boar|piglet/.test(k) ? "boar" : /^buffalo/.test(k) ? "buffalo" : /^cow/.test(k) ? "cow" : k.replace(/-(calf|cub|ewe|brown|tawny)$/, ""));
 const sized = (k: string) => (SIZE[k] ?? 1.35) * (BUILDS[k]?.hind.at[1] ?? 0);
+/** By weight, not by height: a giraffe makes way for an elephant. */
+const weighs = (k: string) => { const b = BUILDS[k]; return b ? ((SIZE[k] ?? 1.35) * Math.max(...b.trunk.map((q) => q[2]))) ** 2 * (SIZE[k] ?? 1.35) * Math.abs(b.fore.at[0] - b.hind.at[0]) : 0; };
 /** The water's edge as the scene has it: `u` along it (to the right of who looks at the water), `v` into it. */
 abstract class Shore extends Scene0 {
   s: { x: number; z: number; in: number; wide: number }; S: number; C: number;
   constructor(p: Planned, g: Place) { super(p, g); this.s = shoreOf(g, p.x, p.z, 45) ?? { x: p.x, z: p.z, in: p.face, wide: 0 }; this.S = Math.sin(this.s.in); this.C = Math.cos(this.s.in); this.throws = "dust"; this.wades = 3; }
   P(u: number, v: number): P2 { return [this.s.x + this.S * v + this.C * u, this.s.z + this.C * v - this.S * u]; }
   /** How far in (or back) the edge is there. */
-  edge(u: number) { let d = -9; while (d < 9 && this.g.deep(...this.P(u, d)) <= 0.04) d += 0.25; return d; }
+  edge(u: number) { return edgeOf((d) => this.g.deep(...this.P(u, d))); }
   /** How far in it is so deep (m), or as deep as it gets. */
   till(u: number, deep: number, most = 14) { let d = this.edge(u); while (d < most && this.g.deep(...this.P(u, d + 0.5)) < deep && this.g.deep(...this.P(u, d + 1)) > 0.03) d += 0.5; return d; }
   protected make(k: string, u: number, v: number, yaw: number) { const b = this.add(k, BUILDS[k], (SIZE[k] ?? 1.35) * (0.92 + 0.13 * this.R()), this.P(u, v), yaw); b.four.able = { push: 6, brake: 8, lean: 1 }; b.four.eager = 0.8; b.is = "looks"; return b; }
@@ -28,14 +30,15 @@ interface One { b: Body; u: number; at: P2; i: number }
 class Waterhole extends Shore {
   long: number; big: One[] = []; small: One[] = []; private hunts: boolean; private how: "shared" | "waits" | "leaves"; private charge = -1; private back = -1; private second: boolean; private gone1 = 0;
   constructor(p: Planned, g: Place) {
-    super(p, g); const R = this.R, by = new Map<string, string[]>(); for (const [k, n] of p.cast) if (BUILDS[k]) for (let i = 0; i < n; i++) by.set(family(k), [...(by.get(family(k)) ?? []), k]); const l = [...by.values()].sort((a, b) => Math.max(...b.map(sized)) - Math.max(...a.map(sized))), first = l[0], other = (l[1] ?? []).slice(0, 9); first.sort((a, b) => sized(b) - sized(a));
+    super(p, g); const R = this.R, by = new Map<string, string[]>(); for (const [k, n] of p.cast) if (BUILDS[k]) for (let i = 0; i < n; i++) by.set(family(k), [...(by.get(family(k)) ?? []), k]); const l = [...by.values()].sort((a, b) => Math.max(...b.map(weighs)) - Math.max(...a.map(weighs))), first = l[0], other = (l[1] ?? []).slice(0, 9); first.sort((a, b) => weighs(b) - weighs(a));
     this.hunts = other.length > 0 && HUNTS.test(other[0]); this.how = this.hunts ? "leaves" : p.ends === "shared" ? "shared" : p.ends === "first waited" ? "waits" : "leaves"; this.second = this.hunts || R() < 0.4; this.long = this.how === "shared" ? 30 : this.second ? 44 : 38;
     const wide = (k: string) => Math.max(1.9, 2.5 * (SIZE[k] ?? 1.35) * Math.max(...BUILDS[k].trunk.map((q) => q[2])) + 0.5), row = (ks: string[], from: number, way: number) => { let u = from; return ks.map((k) => { const w = wide(k), at = u + (way * w) / 2; u += way * w; return at; }); }, us = row(first, 0.8, 1), ut = row(other, -0.8, -1);
     // (the large ones come down to it from the land; the others are there already, or, where they have to wait, the other way about)
-    first.forEach((k, i) => { const there = this.how === "waits", v = there ? this.lip(k, us[i]) : -19 - 3 * (i % 3) - 2 * R(), b = this.make(k, there ? us[i] : us[i] * 0.8 + 5, v, this.s.in + (there ? 0 : (R() - 0.5) * 0.5)); this.big.push({ b, u: us[i], at: this.P(us[i], this.lip(k, us[i])), i }); });
+    first.forEach((k, i) => { const there = this.how === "waits", v = there ? this.lip(k, us[i]) : -18 - 2.4 * sized(k) * (i % 2) - 1.5 * R(), b = this.make(k, there ? us[i] : us[i] * 1.05 + 4, v, this.s.in + (there ? 0 : (R() - 0.5) * 0.5)); this.big.push({ b, u: us[i], at: this.P(us[i], this.lip(k, us[i])), i }); });
     other.forEach((k, i) => { const wait = this.how === "waits", u = this.hunts ? ut[i] * 1.25 : ut[i], v = wait ? -19 - 2.6 * (i % 3) : this.hunts ? this.edge(u) - 3 - 1.6 * (i % 2) : this.lip(k, u), b = this.make(k, wait ? u - 5 : u, v, this.s.in + (this.hunts ? (R() - 0.5) * 2 : 0)); this.small.push({ b, u, at: this.P(u, wait ? this.lip(k, u) : v), i }); if (this.hunts) b.rest(true); });
-    if (this.hunts) for (let i = 0; i < 180; i++) for (const o of this.small) o.b.step(); for (const o of this.small) o.b.start();
+    this.before = this.lain();
   }
+  private *lain(): Generator<undefined, void> { if (this.hunts) for (let i = 0; i < 180; i++, yield) for (const o of this.small) o.b.step(); for (const o of this.small) o.b.start(); }
   /** Where it stands to drink: its muzzle over the water. */
   private lip(k: string, u: number) { const s = SIZE[k] ?? 1.35; return this.edge(u) - (/^elephant/.test(k) ? 1.5 * s : 1.25 * s * (BUILDS[k].fore.at[1] ?? 1)); }
   story() { return `${this.how}${this.hunts ? ", hunters" : ""}, charged at ${this.charge.toFixed(1)}${this.gone1 ? `, ${this.gone1} times` : ""}, water ${this.s.wide} m wide`; }
@@ -56,7 +59,7 @@ class Waterhole extends Shore {
     for (const o of this.big) { const b = o.b, first = o === lead; if (first && u >= 0 && u < 5.5) { b.eyes = foe; if (rush) { b.is = "charges"; b.go(b.runs * 0.72, Math.atan2(foe.x - b.x, foe.z - b.z)); if (b.v > 3 && R() < 0.2) this.puff(b.x, b.z, 0.4 * b.size, 0.6); } else { b.is = /^elephant/.test(b.kind) ? "roars" : "proud"; b.nosing = [28, 60, 80, 96]; b.go(0, Math.atan2(foe.x - b.x, foe.z - b.z)); } continue; } b.nosing = [-78, -90, -96, -80]; if (t < 0.5 * o.i) { b.go(0); continue; } if (u >= 0 && u < 3 && !first) { b.is = "proud"; b.eyes = foe; b.go(0); continue; } this.drinks(o, t); }
     // -- and those go: up, a few lengths off at a run, and round to look; one of them comes back a little, till it is told again
     for (const o of this.small) { const b = o.b, m = b.mid, d = Math.hypot(m.x - L.x, m.z - L.z), wary = this.charge >= 0 && u > 0.12 * o.i; if (!wary && this.gone1 < 2 && this.back < 0) { if (this.hunts) { b.rest(near1 > 17); b.is = near1 < 24 ? "looks" : "looks"; b.eyes = L.mid; b.go(0); } else { if (near1 < 18) (b.is = "looks"), (b.eyes = L.mid), b.go(0); else this.drinks(o, t); } continue; }
-      b.rest(false); if (b.lying) continue; const bold = this.hunts && this.second && this.gone1 === 1 && o.i < 2 && u > 6.5, v = bold ? -5.5 : -8 - 2.4 * (o.i % 3) - (this.gone1 > 1 ? 3 : 0), at = this.P((bold ? -8 : -17 - (this.gone1 > 1 ? 7 : 0)) - 1.9 * o.i, v), run = d < 10 || u < 2.2 ? b.runs * 0.72 : bold ? b.walks : b.walks * 2.2; if (this.to(b, at, run, 0.9) <= 0.9) { b.is = this.hunts && (t + o.i * 2.3) % 7 < 1.6 ? "roars" : "looks"; b.eyes = L.mid; b.go(0, Math.atan2(L.x - b.x, L.z - b.z)); } else if (b.v > 3 && R() < 0.08) this.puff(b.x, b.z, 0.3, 0.5); if (this.hunts && d < 8 && b.is === "goes") b.eyes = L.mid; }
+      b.rest(false); if (b.lying) continue; const bold = this.hunts && this.second && this.gone1 === 1 && o.i < 2 && u > 6.5, v = bold ? -5.5 : -7.5 - (1.1 + 2.2 * b.wide) * (o.i % 3) - (this.gone1 > 1 ? 3 : 0), at = this.P((bold ? -8 - 2 * o.i : -16 - (this.gone1 > 1 ? 7 : 0) - (2.2 + b.long) * Math.floor(o.i / 3) - 1.2 * (o.i % 3)), v), run = d < 10 || u < 2.2 ? b.runs * 0.72 : bold ? b.walks : b.walks * 2.2; if (this.to(b, at, run, 0.9) <= 0.9) { b.is = this.hunts && (t + o.i * 2.3) % 7 < 1.6 ? "roars" : "looks"; b.eyes = L.mid; b.go(0, Math.atan2(L.x - b.x, L.z - b.z)); } else if (b.v > 3 && R() < 0.08) this.puff(b.x, b.z, 0.3, 0.5); if (this.hunts && d < 8 && b.is === "goes") b.eyes = L.mid; }
     void lerp;
   }
 }
@@ -93,7 +96,7 @@ class Swims extends Shore {
   }
 }
 const bank = (least = 0) => (p: Planned, g: Place) => { const s = shoreOf(g, p.x, p.z, 45); if (!s || s.wide < least || g.road(s.x, s.z) < 7) return 0; const S = Math.sin(s.in), C = Math.cos(s.in); let bad = 0; for (let i = -4; i <= 4; i++) for (const v of [-7, -14]) { const x = s.x + S * v + C * i * 3.2, z = s.z + C * v - S * i * 3.2; if (!g.free(x, z, 1.5) || g.road(x, z) < 5.5 || g.deep(x, z) > 0.1 || Math.abs(g.height(x, z) - g.height(s.x, s.z)) > 0.4 * -v + 0.6) bad += v === -7 ? 1 : 0.5; } return clamp(1 - bad / 7) * clamp(1.3 - Math.hypot(s.x - p.x, s.z - p.z) / 18, 0.12, 1); };
-const small = (p: Planned, g: Place) => { const s = shoreOf(g, p.x, p.z, 45); return !s || s.wide < 5 || g.road(s.x, s.z) < 7 ? 0 : clamp(1.3 - Math.hypot(s.x - p.x, s.z - p.z) / 18, 0.12, 1); };
+const small = (p: Planned, g: Place) => { const s = shoreOf(g, p.x, p.z, 45); return !s || s.wide < 5 || g.road(s.x, s.z) < 7 || /* (a strip between two waters is no bank) */ [2, 4, 6].some((v) => g.deep(s.x - Math.sin(s.in) * v, s.z - Math.cos(s.in) * v) > 0.05) ? 0 : clamp(1.3 - Math.hypot(s.x - p.x, s.z - p.z) / 18, 0.12, 1); };
 const scene = (name: string, size: Size, C: new (p: Planned, g: Place) => Shore, cast: Scene["cast"], room: number, long: [number, number], best: number, needs: Scene["needs"]): [string, Scene] => [name, { name, size, cast, room, long, best, needs, make: (p, g, now) => { const s = new C(p, g) as Shore & { live(t: number): void }; s.live(now); return s as unknown as ReturnType<Scene["make"]>; } }];
 const DRINKERS: [string, number, number][][] = [["zebra", 4, 7], ["wildebeest", 5, 8], ["gazelle", 5, 9], ["oryx", 4, 7], ["warthog", 3, 5], ["giraffe", 2, 3], ["buffalo", 3, 6]].map((q) => [q as [string, number, number]]);
 export const shores: Record<string, Scene> = Object.fromEntries([

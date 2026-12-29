@@ -49,10 +49,10 @@ const any = (R: Rnd, k: number) => Math.floor(9000 * R(k));
 
 /** By the country's name (regions.ts, `REGIONS`). More than one: another each time the country comes. */
 export const WONDERS: Record<string, Wonder[]> = {
-  "Fire land": [{ name: "springs", up: 9, off: [14, 90], lie: "level", make(R) {
+  "Fire land": [{ name: "springs", up: 5, off: [9, 90], lie: "level", make(R) {
     const seed = any(R, 1), foot = springFoot(seed), r = foot.r, lived = R(2) < 0.7;
-    return { r, tall: foot.h, smoke: springSteam(seed), steam: true, pieces: [
-      { model: "springs", seed, u: 0, v: 0, r, fine: 1 },
+    return { r, tall: foot.h + 5 /* (low itself: it is the steam over it that is seen from far) */, smoke: springSteam(seed), steam: true, pieces: [
+      { model: "springs", seed, u: 0, v: 0, r, fine: 1, sink: -0.3 },
       ...round(R, 100, some(R, 3, 2, 4), r + 9, r + 34, (k) => ({ model: "firevent", seed: any(R, k), r: 3, up: 2.5, turn: 6.283 * R(k + 1) })),
       ...(lived ? round(R, 200, some(R, 4, 1, 3), r + 10, r + 40, (k) => ({ model: "warmhouse", seed: any(R, k), params: { lit: 0.8 }, r: 6, up: 1.8, turn: 1.2 * (R(k + 1) - 0.5) })) : []),
       ...round(R, 300, some(R, 5, 1, 3), r + 8, r + 45, (k) => ({ model: "glassrock", seed: any(R, k), r: 3.5, up: 2.5, turn: 6.283 * R(k + 1) })),

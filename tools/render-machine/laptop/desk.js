@@ -2,7 +2,7 @@
 const $ = (id) => document.getElementById(id), el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k != null)); return e; };
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 // (told to Claude with the rest, so that it can see when a new version of this page has come to a computer)
-const APP = 10, LOADED = new Date().toISOString(), LOG = 100000, blob = (id) => "/_blob/" + id;
+const APP = 11, LOADED = new Date().toISOString(), LOG = 100000, blob = (id) => "/_blob/" + id;
 /** When this tab was last in view: its leave to read files lasts some three hours from then (`reach`), and new versions of the page come only then. */
 let seen = document.hidden ? null : LOADED;
 document.addEventListener("visibilitychange", () => { seen = new Date().toISOString(); if (db) beat(); });
@@ -145,11 +145,11 @@ function sweep(now = false) {
   if (!spent.length) return null;
   return (sweeping = remove(spent).then((all) => { if (!all) rest = performance.now() + 60000; }).catch(() => {}).finally(() => (sweeping = null)));
 }
-/** A program that came in parts goes with the last job that used it (`remove`). But a job's document may have been deleted by hand, or none ever came: then it goes after a day without one. What programs there are says
- *  `programs/HASH` { at, parts, what }, which pack.mjs makes and which is sent with the parts (to look through `code` itself would mean to load it all); if it was not sent, it is written here from the job. Programs from before
+/** A program that came in parts goes with the last job that used it (`remove`). But a job's document may have been deleted by hand, or none ever came: then it goes two hours after its job went, or after a day if it never had one (its job may still come). What programs there are says
+ *  `programs/HASH` { at, parts, what, and here `job`: one that used it }, which pack.mjs makes and which is sent with the parts (to look through `code` itself would mean to load it all); if it was not sent, it is written here from the job. Programs from before
  *  2026-12-29 10:00 UTC have none and are not touched: whether they may go is for people to say. Since when a program is without a job is kept here, not read from `at`: it may have been packed long before it was sent. */
-const ALONE = 864e5, TIDY = 600000;
-const known = async (id, j) => { if (!j.parts || id < "20261229-10") return; const d = db.doc(`programs/${j.packed}`); if (!(await d.get()).exists) await d.set({ at: new Date().toISOString(), parts: j.parts, what: j.title ?? id }); };
+const ALONE = 864e5, LEFT = 72e5, TIDY = 600000;
+const known = async (id, j) => { if (!j.parts || id < "20261229-10") return; const d = db.doc(`programs/${j.packed}`), is = await d.get(); if (!is.exists) await d.set({ at: new Date().toISOString(), parts: j.parts, what: j.title ?? id, job: id }); else if (!is.data().job) await d.update({ job: id }); };
 let tidying = false;
 async function tidy() {
   if (tidying || !on || !ready || !presetsKnown || sweeping || run?.job.timed) return;
@@ -160,10 +160,10 @@ async function tidy() {
     if (s && !s.metadata.fromCache) {
       const was = JSON.parse(store.get("desk-alone") ?? "{}"), alone = {};
       for (const d of s.docs) {
-        const { at, parts } = d.data(), key = `${d.id} ${at}`;
+        const { at, parts, job } = d.data(), key = `${d.id} ${at}`;
         if ([...jobs, ...presets].some((j) => j.packed === d.id)) continue;
         alone[key] = was[key] ?? Date.now();
-        if (Date.now() - alone[key] < ALONE) continue;
+        if (Date.now() - alone[key] < (job ? LEFT : ALONE)) continue;
         // (asked for anew: what this page was told of the jobs may be minutes old)
         const users = await Promise.race([db.collection("jobs").where("packed", "==", d.id).get(), sleep(15000)]);
         if (!users || users.metadata.fromCache || users.docs.length) continue;
@@ -238,10 +238,12 @@ async function hold(r, how) {
   state(); beat(); later(ask, 300);
 }
 const can = (j) => j.status === "waiting" && j.clear !== true && (!shut || !!j.parts);
-every(60000, async () => { if (!shut) return; const how = await reach(); if (how.file === 200) { shut = null; state(); beat(); ask(); } else if (how.file !== shut.file || how.page !== shut.page) { shut = how; beat(); } });
+every(60000, async () => { if (!shut) return; const how = await reach(); if (how.file === 200) { shut = null; state(); beat(); ask(); } else if (how.file !== shut.file || how.page !== shut.page) { shut = how; beat(); }
+  if (shut) for (const j of jobs) if (j.status === "waiting" && !can(j) && j.clear !== true && !j.why) { j.why = "files cannot be read now: send it in parts (packed, parts), or wait until the owner looks at the page"; ref(j.id).update({ why: j.why }).catch(() => {}); }
+});
 async function begin(id, job) {
   const r = (run = { id, job, log: "", results: [], files: Promise.resolve(), now: 0, of: 0, t0: performance.now(), unseen: document.hidden, note: 0, rest: 0, late: [...before] });
-  await ref(id).update({ status: "running", started: new Date().toISOString(), device: device(), tries: (job.tries ?? 0) + 1, error: "", log: "", results: [] });
+  await ref(id).update({ status: "running", started: new Date().toISOString(), device: device(), tries: (job.tries ?? 0) + 1, error: "", why: "", log: "", results: [] });
   shown = id; state(); beat(); known(id, job).catch(() => {});
   let html;
   // (a laptop's network comes and goes)

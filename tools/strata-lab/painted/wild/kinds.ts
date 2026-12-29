@@ -47,6 +47,8 @@ export interface Planned {
   seen: [from: number, to: number];
   /** So far from the road it is at its best moment (m), if that has been tried (stage.ts); else as far as its middle. */
   off?: number;
+  /** So long they lived before it began when it was gone through beforehand (s): the same in earnest, or they stand elsewhere by then. */
+  lived?: number;
   /** How much it is worth looking at (0 to 1): the camera and the three go by it. */
   worth: number;
   /** The three stop and watch, at a pace at which they can. */
@@ -80,6 +82,8 @@ export interface Played {
   animals: Actor[];
   home: { x: number; z: number };
   live(now: number): void;
+  /** Before anybody sees it, it has still something to go through (they lie down, they take their places): so many ms of that now; true when it is ready. Whoever does not ask gets all of it at once with the first `live` or `at`. */
+  readies?(ms: number): boolean;
   /** Its first part goes on (they graze, they eye each other) until this is said: we have come near enough for the rest of it. */
   begin(now: number): void;
   /** How far on it is: 0 before `begin`, 1 when it is over and they only live on. */

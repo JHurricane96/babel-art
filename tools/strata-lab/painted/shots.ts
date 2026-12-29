@@ -114,6 +114,8 @@ export class Watch {
   private had = new Set<string>();
   /** Somewhere else at once. */
   land() { (this.at = this.of = undefined), this.had.clear(); }
+  /** They have stood for it, and go on: then one looks ahead again. (The look stayed with it at 6x, and the three were out of the picture; 20261229, 17.7 km.) */
+  over(id: string) { return this.at === undefined && this.had.has(id); }
   /** `v`: how fast all go (m/s). Whether to stand now. */
   step(now: number, v: number, s: { id: string; stop: boolean; begun?: number; best: number; ends: number } | undefined, free: boolean): boolean {
     if (this.at !== undefined) {
@@ -147,8 +149,8 @@ export class Vistas {
   constructor(private see: (m: number, off: number) => Generator<unknown, number | undefined> | number | undefined) {}
   /** Somewhere else at once: not there, and not for a while. */
   land() { this.now = this.at = undefined; this.quiet = 0; this.last = -1e9; }
-  /** They have just stood and looked at something else. */
-  rested() { this.quiet = 0; }
+  /** They have just stood and looked at something else there: not again so soon (the viewpoint for which they were about to stop, too: they stood again after five seconds). */
+  rested(m: number) { (this.quiet = 0), (this.last = m); if (this.at === undefined) this.now = undefined; }
   /** The road is another, or goes on further: what was seen from it is asked again. */
   anew() { this.much.clear(), (this.work = undefined); }
   /** How much more there is to a side of a place than ahead: more than 0 on the right, less on the left. */

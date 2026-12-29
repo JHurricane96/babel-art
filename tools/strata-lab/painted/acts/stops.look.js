@@ -2,6 +2,8 @@
 // `const O = { most: 6, paces: [1, 6] }` before it (`at: [1, 5]`: only these of the day's), or nothing. Told of each: when they came to a stand and went on again, by the scene's own best moment; how fast we still were at that moment; how far to the side it stood (1: at the picture's edge). Pictures: at the best moment, three seconds after, and once on the way again.
 const o = { most: 6, paces: [1, 6], w: 720, h: 405, wide: 3, before: 170, ...(typeof O === "undefined" ? {} : O) }, out = [], pics = [], c = document.getElementById("view"), st = P.herds.stage, cam = P.parts.cam, g = P.parts.grids, v3 = cam.position.clone(), rest = (n = 0) => new Promise((r) => setTimeout(r, n));
 const side = (x, z) => { const p = v3.clone().set(x - P.origin().x, g.height(x, z) + 1.2, P.origin().z - z).project(cam); return p.z > 1 ? 9 : +p.x.toFixed(2); }, shoot = (text) => { for (let k = 0; k < 3; k++) P.draw(0); const q = document.createElement("canvas"); q.width = o.w; q.height = o.h; q.getContext("2d").drawImage(c, 0, 0, o.w, o.h); pics.push([text, q]); };
+// how many of those who take part are in the picture, with nothing of the land before them, how high the largest stands in it (%), and how far off the nearest is (m); what is built or grows may still hide them: that the pictures tell
+const seen = (s, t) => { const l = s.play.animals.map((a) => { const m = a.at(t), y = m.y ?? g.height(m.x, m.z), me = P.where(), p = v3.clone().set(m.x - P.origin().x, y + 0.6 * a.size, P.origin().z - m.z), d = p.distanceTo(cam.position), q = p.project(cam); let clear = true; for (let k = 1; k < 16 && clear; k++) clear = g.height(me.x + ((m.x - me.x) * k) / 16, me.z + ((m.z - me.z) * k) / 16) < cam.position.y + ((y + a.size - cam.position.y) * k) / 16; return { d, in: q.z < 1 && Math.abs(q.x) < 1 && Math.abs(q.y) < 1 && clear, tall: (135 * a.size) / (2 * Math.tan((cam.fov * Math.PI) / 360) * Math.max(1, d)) }; }), i = l.filter((q) => q.in); return `${i.length} of ${l.length} in the picture, the largest ${Math.max(0, ...i.map((q) => q.tall)).toFixed(1)}% high, the nearest ${Math.min(...l.map((q) => q.d)).toFixed(0)} m off, looking ${((P.eye.pitch * 180) / Math.PI).toFixed(0)} degrees up`; };
 const all = [...(st.planned ?? [])].filter((p) => p.stop).sort((a, b) => a.s - b.s), some = o.at ? o.at.map((i) => all[i]) : o.most < all.length ? Array.from({ length: o.most }, (_, i) => all[Math.floor(((i + 0.5) * all.length) / o.most)]) : all;
 out.push(`${all.length} scenes for which one stops: ${all.map((p) => `${p.scene} ${(p.s / 1000).toFixed(1)}`).join(", ")}`);
 for (const [i, p] of some.entries()) {
@@ -9,18 +11,18 @@ for (const [i, p] of some.entries()) {
   let km = from; P.walk(false, pace);
   for (let n = 0; n < 3; n++) { void P.seek(km); for (let k = 0, t0 = performance.now(); performance.now() - t0 < 90000; k++) { await rest(5); if (k > 4 && P.ready() && P.aim() === undefined && Math.abs(P.where().day - km) < 250) break; } const by = from - P.mark(); if (Math.abs(by) < 40) break; km += by; }
   for (let k = 0; k < 400 && (P.busy() || k < 40); k++) P.step(1e-3), await rest(8);
-  P.walk(true, pace); const T = []; let was = false, s, stood, went, v = [], off = [], after;
-  for (let k = 0; k < 30 * (pace > 2 ? 80 : 190); k++) {
+  P.walk(true, pace); const T = []; let was = false, s, stood, went, v = [], off = [], after, sees = "";
+  for (let k = 0; k < 30 * (o.secs ?? (pace > 2 ? 80 : 190)); k++) {
     P.step(1 / 30), P.set({ time: P.time() + 1 / 30 }); if (k % 6 === 0) await rest();
     s ??= st.on.find((q) => q.p === p || q.id === p.id || (q.scene.name === p.scene && Math.abs(q.p.s - p.s) < 200)); const t = P.time(), three = P.three();
-    if (s?.begun !== undefined && !T.length && t >= s.begun + s.scene.best) T.push("best"), v.push(P.walker().going), shoot(`${p.scene} ${(P.mark() / 1000).toFixed(2)} km, ${pace}x: its best moment`);
+    if (s?.begun !== undefined && !T.length && t >= s.begun + s.scene.best) T.push("best"), v.push(P.walker().going), (sees = seen(s, t)), shoot(`${p.scene} ${(P.mark() / 1000).toFixed(2)} km, ${pace}x: its best moment`);
     if (three.resting !== was) (was = three.resting) ? (stood = t) : (went = t);
     if (T.length === 1 && t >= s.begun + s.scene.best + 3) T.push("after"), shoot("3 s after");
     if (three.resting && s && k % 10 === 0) { const h = s.play.about?.() ?? s.play.home; off.push(side(h.x, h.z)); }
     if (went !== undefined && after === undefined && t > went + 5) (after = 1), shoot("on again, 5 s"); if (after) break;
   }
   P.walk(false); const b = s?.begun === undefined ? undefined : s.begun + s.scene.best, at = (t) => (t === undefined || b === undefined ? "never" : `${(t - b).toFixed(1)} s`);
-  out.push(`${stood !== undefined && off.every((q) => Math.abs(q) < 0.95) ? "ok " : "BAD"} ${p.scene} (${p.cast.map(([k, n]) => `${n} ${k}`).join(", ")}), road ${(p.s / 1000).toFixed(2)} km, ${pace}x: ${b === undefined ? "NOT begun" : `stood at ${at(stood)}, went on at ${at(went)} (0: its best moment), then still ${v[0]?.toFixed(1)} m/s; to the side ${off.length ? `${Math.min(...off)} to ${Math.max(...off)}` : "-"}`}`);
+  out.push(`${b !== undefined && stood !== undefined && off.length && off.every((q) => Math.abs(q) < 0.95) ? "ok " : "BAD"} ${p.scene} (${p.cast.map(([k, n]) => `${n} ${k}`).join(", ")}), road ${(p.s / 1000).toFixed(2)} km, ${pace}x: ${b === undefined ? "NOT begun" : `stood at ${at(stood)}, went on at ${at(went)} (0: its best moment), then still ${v[0]?.toFixed(1)} m/s; to the side ${off.length ? `${Math.min(...off)} to ${Math.max(...off)}` : "-"}; at its best ${sees}`}`);
 }
 if (pics.length) { const N = Math.min(o.wide, pics.length), H = Math.ceil(pics.length / N), s = document.createElement("canvas"); s.width = N * o.w; s.height = H * (o.h + 22); const k = s.getContext("2d"); k.fillStyle = "#fff"; k.fillRect(0, 0, s.width, s.height); k.fillStyle = "#000"; k.font = "15px sans-serif"; pics.forEach(([t, q], i) => { const x = (i % N) * o.w, y = Math.floor(i / N) * (o.h + 22); k.fillText(t, x + 4, y + 16), k.drawImage(q, x, y + 22); }); pictures.stops = s.toDataURL("image/jpeg", 0.88).split(",")[1]; }
 return out.join("\n");
