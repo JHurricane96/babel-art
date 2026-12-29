@@ -32,22 +32,34 @@ place. Agreed that for a biome, fix one thing and vary the rest"; "make sure no 
 2. **Measures.** A scene has no fixed numbers but ranges: how deep, wide, long, how many, which side, how far apart, how old, lived in or left. Taken from the day's seed.
 3. **A score** for the day, as in music: four or five scenes in an order that has a rise and a fall. What opens, what closes; the *great thing* between half and three quarters of the way,
    seen from afar before one is there; wide after narrow, quiet after great; never the same first scene two times running. One rare scene in each land that comes perhaps once a month.
-4. **Many, and the best kept.** Beforehand some 24 scores are laid out for a day, the ones that fail a check are thrown away, and of the rest the best is taken: how far one sees and how often, how much height there is
-   in view, the great thing in sight from two places or more, no 400 m without anything, unlike the last three times the land came. This runs with the worlds (`worlds.mjs`) and costs the page nothing.
+4. **Good by its rules, not the best of many** (changed 2026-12-29, on the owner's word about the animals: "this seems like a cheap shortcut that could get expensive"). A layout is laid by rules that make it right: the great thing between half and three quarters of the way, nothing on
+   top of another, no way steeper than before. If one still has a fault, the next is tried, twelve at most, and the first without a fault is taken. It costs 7 ms a day for the canyon, under 1 ms for caves, cliffs and pass. What must not come twice running (the great thing, what one meets first) goes round by the date.
 5. **What stands there follows the scenes** (`marks.ts`): a scene brings its own things, their places given in the scene's own metres.
 
 ### In the code
 
-- One file for each land, `painted/lands/NAME.ts`, with `scenes`, `order`, `worth`; one frame for all, `painted/lands/score.ts`: `scoreOf(land, seed): Score`, where
-  `Score = { land, side, long, scenes: { name, from, to, measures }[] }`.
-- Today's constants (`CANYON`, `SPRING`, `TOWN`, `CAVE`...) become what a score says. The land is asked at millions of places, so a score is laid out once for a day and then only read (as `setLand` and `withTables`).
-  Worker, page and Node take the same one: it lies in the day's file, and a page that has no file reckons the same from the seed.
+- `painted/lands/score.ts`: `Dice` (the day's chance), `Scene`, `LandOf` (`lay` and `faults`), `chosen`. Each land has its layout as one object that is only read while the land is asked: `CAN` (`lands/canyon.ts`, what stands there in `lands/canyon-things.ts`), `CAVE` (`caves.ts`),
+  `COAST` and `PASS` (`newlands.ts`), moor and flooded forest in `lands/`. `LAID` in `regions.ts` lists who sets which.
+- Which of the tries it was lies in the day's file (`LandData.scores`); `shapeOf` sets it for the page, every worker and Node; a page without a file finds the same from the seed. **Every layout is set once when its file loads:** on a day without a land somebody still asks (the road asked where the caves begin, and no world was made).
+- In the canyon, places are told toward the gorge (`inCanyon`), not to the right: on some days the way goes over the gorge on a hanging bridge, and from there on it lies on the other hand.
 - `placed` and `told` stay as they are: a land goes by the way.
 - One land after another can go over; the others stay as they are meanwhile.
 
 ### How we know that it is good
 
-- `npx tsx painted/sums/alike.ts DAY DAY ...`: how alike a land is on two days, by its ground and by where its great things stand. Today 0.98 to 0.999. To reach: under 0.5, and no great thing within 150 m of where it stood the last three times.
+- `npx tsx painted/sums/scores.ts --land=NAME --times=20 --map=OUT.png`: the layouts of twenty days, by the land's own shape, with maps, in 15 s; `sums/alike.ts DAY DAY ...`: the same on days as they are made.
+  Two numbers, always both. *Raw*: heights compared as they are; a canyon falls away on one side and is level on the other whatever else it does, so this alone cannot come near 0. *Own*: with what all days of a land have in common taken out.
+
+  | Land | raw before | raw now | own before | own now | days |
+  | --- | --- | --- | --- | --- | --- |
+  | Great canyon | 0.999 | 0.59 | 0.997 | 0.15 | 20 |
+  | Glowing caves | 0.997 | 0.54 | 0.997 | 0.36 | 12 |
+  | Sea cliffs | 0.99 | 0.53 | not measured | 0.21 | 12 |
+  | High pass | 0.98 | 0.41 | 0.974 | 0.26 | 12 |
+
+  (Before: on days as they were made; now: on the land's own shape.) The first target, "under 0.5", was set for *raw*, before this was known, and the canyon, the caves and the cliffs miss it. Aimed at instead: *own* under 0.4 on the mean. Single pairs of days still come out much alike, 0.75 to 0.93 *own* at most: to be looked at.
+  Great things within 150 m of where the same stood the last three times: canyon 10 of 54, cliffs 2 of 22, pass 10 of 22, caves 24 of 33 (those have the least room).
+- `npx tsx painted/sums/views.ts DAY.bin OUT.js --land=NAME`: has the page draw a day's land from its best places, by its layout.
 - All that is checked for a day already: no steep or blocked road, nobody through anything (`touch`), leaps and planks, dry feet, no jolts, roofs.
 - **A sheet of twelve days**: the great view of each and a map of its scenes, side by side. For the owner: is each of them striking, and is each another place?
 - More days, fewer eyes: before a batch the checks run over the next sixteen days, not five.

@@ -17,7 +17,9 @@ cells.forEach(({ n, s }, i) => {
   const f = [Math.sin(turn), 0, Math.cos(turn)], r = [Math.cos(turn), 0, -Math.sin(turn)];
   [[-0.22, 0], [0.22, 0], [0.2, 1.5], [-0.2, 1.5], [-0.12, 1.5], [0.12, 1.5], [0.12, 1.75], [-0.12, 1.75]].forEach(([x, y]) => { P.positions.push(c[0] + r[0] * x, y, c[2] + r[2] * x); P.normals.push(...f); P.colors.push(0.62, 0.16, 0.12); }); P.indices.push(0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7);
   const G = 4 * rad, ground: any = { kind: "solid", positions: [-G, 0, -G, G, 0, -G, G, 0, G, -G, 0, G], normals: [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], colors: Array.from({ length: 12 }, (_, i) => [0.44, 0.42, 0.29][i % 3]), indices: [0, 1, 2, 0, 2, 3] };
-  const d = shot([...ms, ground, ...(o("man", "1") === "1" ? [P] : [])], W, H, k, turn, SUN as any, down), X = (i % cols) * W, Y = Math.floor(i / cols) * H;
+  // (falling water says other things with its colour: here it is only pale, the paler the more torn it is)
+  const drawn = ms.map((q: any) => (q.kind === "water" ? { ...q, colors: q.colors.map((_: number, i: number) => [0.42, 0.55, 0.62][i % 3] + 0.5 * q.wind[Math.floor(i / 3)] + 0.12 * Math.sin(Math.round(q.colors[Math.floor(i / 3) * 3] * 40))) } : q));
+  const d = shot([...drawn, ground, ...(o("man", "1") === "1" ? [P] : [])], W, H, k, turn, SUN as any, down), X = (i % cols) * W, Y = Math.floor(i / cols) * H;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const q = y * W + x, u = ((Y + y) * W * cols + X + x) * 3, v = y / H, hor = 0.42; for (let e = 0; e < 3; e++) img[u + e] = d.z[q] > -1e8 ? Math.round(255 * clamp(srgb(d.rgb[q * 3 + e]))) : v < hor ? [176, 190, 204][e] + 40 * v : [136, 130, 96][e] - 20 * v; }
   console.log(n, s, "tris", tr.join("/"), tr.some((t, i) => t > b[i]) ? "OVER " + b : "", "size", (2 * rad).toFixed(1), "x", tall.toFixed(1), (t1 - t0).toFixed(0) + "ms");
 });

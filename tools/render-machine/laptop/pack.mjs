@@ -53,7 +53,9 @@ try {
   const gz = gzipSync(html, { level: 9 }), packed = createHash("sha256").update(html).digest("hex").slice(0, 16), at = resolve(`${out}.parts`), n = Math.ceil(gz.length / 180000);
   rmSync(at, { recursive: true, force: true }); mkdirSync(at, { recursive: true });
   for (let i = 0; i < n; i++) writeFileSync(join(at, `${i}.json`), JSON.stringify({ d: gz.subarray(i * 180000, (i + 1) * 180000).toString("base64") }));
-  console.log(`${out}: ${(html.length / 1e6).toFixed(1)} MB, ${basename(script)} ${args.join(" ")}\n  in parts: packed: "${packed}", parts: ${n}   (db_write_files, op set, no more than four a call: code/${packed}-0 from ${join(at, "0.json")}${n > 1 ? ` ... code/${packed}-${n - 1} from ${n - 1}.json` : ""})`);
+  // (and a line of its own that says there is such a program, so that the page can take it away when it has been a day without a job)
+  writeFileSync(join(at, "program.json"), JSON.stringify({ at: new Date().toISOString(), parts: n, what: `${basename(script)} ${args.join(" ")}`.slice(0, 300) }));
+  console.log(`${out}: ${(html.length / 1e6).toFixed(1)} MB, ${basename(script)} ${args.join(" ")}\n  in parts: packed: "${packed}", parts: ${n}   (db_write_files, op set, no more than four parts a call: programs/${packed} from ${join(at, "program.json")} with the first call; code/${packed}-0 from ${join(at, "0.json")}${n > 1 ? ` ... code/${packed}-${n - 1} from ${n - 1}.json` : ""})`);
   if (secs) {
     const n = (k, d) => Number(args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3)) || d, rate = mbps ?? 16 * Math.sqrt((n("w", 1920) * n("h", 1080)) / (1920 * 1080)), mb = (rate * secs) / 8;
     console.log(`  the film: ${rate.toFixed(0)} Mbit/s, some ${mb.toFixed(0)} MB, so ${Math.ceil(mb / 28)} file(s); see that the desk has room (desk/now: usedMB of ofMB)`);

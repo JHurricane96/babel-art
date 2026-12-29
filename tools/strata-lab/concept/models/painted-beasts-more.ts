@@ -255,4 +255,5 @@ const moose = (bull: boolean): Build => {
     },
   };
 };
+export { body, shell, brush };
 export const MORE_BEASTS: Record<string, Build> = { jackal: JACKAL, coyote: COYOTE, hyena: HYENA, rhino: RHINO, hippo: HIPPO, warthog: WARTHOG, moose: moose(true), "moose-cow": moose(false) };
