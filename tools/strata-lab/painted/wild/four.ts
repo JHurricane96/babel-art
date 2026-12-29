@@ -17,7 +17,7 @@ export class Four {
   feet: Foot[]; /** How much it walks, trots, gallops. */ g: [number, number, number] = [1, 0, 0]; over = nothing(); /** How strong it is: how fast it speeds up and brakes (m/s²), how hard it leans into a bend (of its weight). */ able = { push: 4.5, brake: 7, lean: 0.75 }; /** Gallop at once, or trot on as long as it can (0 to 1). */ eager = 0;
   /** It stands with all four down. */ get stands() { return this.v < 0.03 && this.feet.every((f) => f.down); }
   /** It is off the ground, or on the ground, by an act of its own: the gait waits. */ held = false;
-  readonly D: number; private L: number; private hg: Soft; private fg: Soft; private neck: Soft; private nose: Soft; private turn: Soft; private tail: Soft; private bank = new Soft(0, 7); private dip: [Soft, Soft] = [new Soft(0, 16), new Soft(0, 16)]; private T = 1; private duty = 0.64; private bend = new Soft(0, 8); private stir = 0;
+  readonly D: number; private L: number; private hg: Soft; private fg: Soft; private neck: Soft; private nose: Soft; private turn: Soft; private tail: Soft; private bank = new Soft(0, 7); private dip: [Soft, Soft] = [new Soft(0, 16), new Soft(0, 16)]; private T = 1; private duty = 0.64; private bend = new Soft(0, 8); private stir = 0; /** Which shoulder bears the weight (-1 the far one, 1 the near one): that blade stands up. */ private bears = new Soft(0, 9);
   /** How a stride grows with speed, from the artist's walk and run. */ private stride: (v: number) => number;
   constructor(readonly rig: Rig, readonly ground: (x: number, z: number) => number = () => 0, readonly seed = 1) {
     const { b } = rig; this.L = rig.leg; this.D = rig.at[2] - rig.at[0]; const vw = b.walk.stride / b.walk.seconds, vr = b.run.stride / b.run.seconds, k = Math.log(b.run.stride / b.walk.stride) / Math.log(vr / vw); this.stride = (v) => b.walk.stride * (Math.max(0.25 * vw, v) / vw) ** k;
@@ -75,6 +75,7 @@ export class Four {
     });
     // the ground under both ends, and how it all sits
     { const [rx, rz] = this.haunches, w = 7 + 1.2 * this.v; this.hg.to(this.ground(rx, rz), dt, w), this.fg.to(this.ground(this.x, this.z), dt, w); this.bank.to(Math.atan((this.v * this.w) / G) * 0.55, dt); }
+    this.bears.to(this.feet[2].down === this.feet[3].down ? 0 : this.feet[2].down ? 1 : -1, dt);
     const o = this.over, c = b.carry, run = clamp(gg + 0.5 * gt), brisk = lerp(c.walk[0], c.run[0], run), nosed = lerp(c.walk[1], c.run[1], run), still = 1 - sm(0, 0.4, this.v);
     this.neck.to(lerp(lerp(brisk, 0.5 * (c.walk[0] + c.look[0]), 0.6 * still), o.neck, o.much), dt), this.nose.to(lerp(lerp(nosed, c.look[1], 0.5 * still), o.nose, o.much), dt), this.turn.to(lerp(clamp((this.w * 26) / (1 + 0.1 * this.v), -26, 26), o.turn, o.much), dt), this.tail.to(lerp(0.1 * gw + 0.45 * gt + 0.75 * gg, o.tail, o.tailMuch), dt);
   }
@@ -98,6 +99,8 @@ export class Four {
     // the trunk in three, bent up and down by its bow and aside by the turn it is in
     const d = this.bend.x, station = (x: number): Joint => { const u = (x - (R.at[0] + R.at[2]) / 2) / half, lean = stands - curve * u, y = my + y0 + Math.sin(stands) * u * half + (curve * half) / 6 - (curve * half * u * u) / 2, z = (-d * half * (1 - u * u)) / 2; return { p: [mid + Math.cos(stands) * u * half, y, z], r: turned(lean, d * u, roll) }; };
     for (const x of R.at) J.push(station(x));
+    // (a cat's shoulder blades: up beside its back, now one, now the other, most when it creeps)
+    if (b.fore.blade) { const c = J[CHEST], k = 0.35 + 0.65 * clamp(o.low[1] / (0.12 * L)), a = Math.atan2(b.fore.blade * this.bears.x * k, 2 * b.fore.z), s = station(R.at[2]), t = turned(Math.atan2(s.r[0][1], Math.hypot(s.r[0][0], s.r[0][2])), Math.atan2(s.r[0][2], s.r[0][0]), roll - a); c.r = t; c.p = [c.p[0], c.p[1] + 0.5 * b.fore.blade * k * (0.4 + 0.6 * Math.abs(this.bears.x)), c.p[2]]; }
     const on = (k: number, q: V3): V3 => add(J[k].p, by(J[k].r, sub(q, [R.at[k], y0, 0])));
     // the neck: it leaves the body its own way and bends to where it is carried (as in the kit, `frame`)
     { const yaw0 = d, wag = go * (gw * 3 * Math.sin(2 * w - 0.8) + gg * -0.9 * r.rock * Math.cos(w - 0.2 * TAU)), nod = go * (gw * 2 * Math.sin(2 * w - 1.4) + gg * -0.5 * r.rock * Math.cos(w - 0.26 * TAU)), calm = 1 - 0.85 * o.much, to = (this.neck.x + wag * calm) * DEG, lie = b.neck.lie * DEG + stands - curve, laid = o.tilt * DEG, from = lerp(lie, to, 0.3), turn = this.turn.x * DEG, K = 12, l = b.neck.long / K; let q = on(CHEST, [b.neck.at[0], b.neck.at[1], 0]); const fell = sm(20, 80, Math.abs(o.roll)), roll2 = (e: number) => roll * lerp(0.5 * (1 - e), 1, fell);
