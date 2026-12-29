@@ -20,6 +20,12 @@ export default async (P, say, keep) => {
   const WAYS = [["was", false], ["poses", true], ["posesFiveMore", true, off(L.posed, "run", (r) => { for (let k = 0; k < 6; k++) Object.getPrototypeOf(L.posed).run.call(L.posed, r); })], ["noMovers", true, less(movers)], ["noMarks", true, marks], ["noGrass", true, bald], ["fewerPieces", true, few], ["flatGrass", true, flat], ["stiffGrass", true, stiff], ["noNearShadows", true, dim], ["nothing", true, nothing], ["andNoMarks", true, all(nothing, marks)], ["andNoFarShadows", true, all(nothing, marks, far)], ["andNoGrassPlaced", true, all(nothing, marks, far, grass)], ["noPicture", true, all(marks, far, grass, quiet)]];
   // (so many pictures as they come, and what the page itself was at work for each)
   const EACH = quick ? 3 : 10, run = async () => { const told = []; await frame(); P.draw(1 / 30); await frame(); P.draw(1 / 30); end(); let t = await frame(); const a = performance.now(); for (let k = 0; k < EACH; k++) { const b = performance.now(); P.draw(1 / 30); told.push(performance.now() - b); await frame(); } end(); return [(performance.now() - a) / EACH, mid(told)]; };
+  // (does this chip read the poses' picture as it should? The same moment both ways, and the old way twice; and, to see that it would show, with the poses of a third of a second ago: how many points of 10,000 differ by more than 8 and 24 of 255, and the most)
+  const pen = Object.assign(document.createElement("canvas"), { width: c.width, height: c.height }).getContext("2d", { willReadFrequently: true }), still = off(L.posed, "run"), shot = (poses, stuck) => { P.tune({ poses }); still(!!stuck); try { for (let k = 0; k < 3; k++) P.draw(0); pen.drawImage(c, 0, 0); return pen.getImageData(0, 0, c.width, c.height).data; } finally { still(false); } };
+  const unlike = (a, b) => { let n = 0, m = 0, most = 0; for (let q = 0; q < a.length; q += 4) { const d = Math.max(Math.abs(a[q] - b[q]), Math.abs(a[q + 1] - b[q + 1]), Math.abs(a[q + 2] - b[q + 2])); if (d > 8) n++; if (d > 24) m++; if (d > most) most = d; } return [n, m].map((v) => r1((40000 * v) / a.length)).concat(most); };
+  const same = async () => { P.tune({ poses: true }); P.draw(0); still(true); P.draw(1 / 3); /* (only a picture moves the clock on) */ still(false); const late = shot(true, true); await frame(); const a = shot(false), b = shot(false); await frame(); const d = shot(true); return { twice: unlike(a, b), poses: unlike(b, d), late: unlike(b, late) }; };
+  // (towards those we walk with, and to the other side; how far off they are is told, too)
+  const sames = async () => { const l = [], w = P.where(), [x, z] = P.partyAt(), had = P.eye.yaw, to = Math.atan2(x - w.x, z - w.z); for (const [k, yaw] of [had, to, to + 0.4, to + Math.PI].entries()) { for (let q = 0; q < 10; q++) P.step(1 / 30); P.eye.yaw = yaw; l.push({ ...(await same()), off: r1(Math.hypot(x - w.x, z - w.z)) }); if (quick && k > 1) break; } P.eye.yaw = had; return l; };
   const land = P.countries(), some = (quick ? [0] : [0, Math.floor(land.length / 2), land.length - 1]).map((i) => land[i]), ROUNDS = quick ? 1 : 3;
   for (const [i, k] of some.entries()) {
     const m = k.from + 0.45 * (k.to - k.from), o = { name: k.name, km: r1(m / 1000), all: {}, told: {} }; places.push(o); say(`Testing… ${i + 1} of ${some.length}, ${k.name}: going there`);
@@ -32,10 +38,11 @@ export default async (P, say, keep) => {
     WAYS.forEach(([name], v) => ((o.all[name] = t[v][0].map(r1)), (o.told[name] = r1(mid(t[v][1])))));
     { // (an empty picture, and the wait for it)
       const l = []; for (let q = 0; q < 9; q++) { await frame(); const a = performance.now(); R.setRenderTarget(null); R.clear(); end(); l.push(performance.now() - a); } o.wait = r1(mid(l)); }
+    o.same = await sames();
     await keep(out);
   }
   out.walk = { was: [], poses: [] }; await P.stand(some.at(-1).from + 1500); for (let q = 0; P.busy() && q < 9000; q++) P.step(0), await wait(4); P.walk(true, 1);
   for (const poses of quick ? [false, true] : [false, true, true, false, false, true]) { P.tune({ poses }); const pic = []; await frame(); let t1 = performance.now(); const until = t1 + (quick ? 2000 : 9000); while (performance.now() < until) { await frame(); const t = performance.now(), dt = Math.min(0.1, (t - t1) / 1000); if (t - t1 < 28) continue; pic.push(t - t1); t1 = t; say("Testing… walking"); P.onward(dt); P.draw(dt); } out.walk[poses ? "poses" : "was"].push(r1(mid(pic))); }
-  P.walk(false); P.tune({ poses: true }); out.took = Math.round((performance.now() - t0) / 1000);
+  P.walk(false); out.same = await sames(); P.tune({ poses: true }); out.took = Math.round((performance.now() - t0) / 1000);
   const saved = await keep(out), sum = (n) => Math.round(places.reduce((a, p) => a + mid(p.all[n]), 0) / places.length); say(`${saved ? "Saved" : "Not saved"}: ${sum("poses")} ms a picture, was ${sum("was")}`);
 };
