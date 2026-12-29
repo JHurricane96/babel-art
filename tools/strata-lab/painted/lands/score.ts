@@ -17,8 +17,10 @@ export class Dice {
   chance = (p: number) => this.next() < p;
   pick = <T>(l: readonly T[]): T => l[Math.min(l.length - 1, Math.floor(this.next() * l.length))];
 }
+/** The day's number, one more each day. */
+export const dayOf = (seed: number) => Math.round(Date.UTC(Math.floor(seed / 10000), (Math.floor(seed / 100) % 100) - 1, seed % 100) / 864e5) || seed;
 /** The how-manieth time a land comes that has every third day (regions.ts, `newOnes`): what must not come twice running goes round by this, for to look back at the last three days' layouts one would have to know theirs, and so on without end. */
-export const timesOf = (seed: number) => Math.floor((Math.round(Date.UTC(Math.floor(seed / 10000), (Math.floor(seed / 100) % 100) - 1, seed % 100) / 864e5) || seed) / 3);
+export const timesOf = (seed: number) => Math.floor(dayOf(seed) / 3);
 export interface LandOf<S> { name: string; lay: (seed: number, go: number) => S; faults: (s: S) => string[] }
 /** So many are tried at most; if all have a fault, the one with the fewest. */
 export const TRIES = 12;

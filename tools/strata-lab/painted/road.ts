@@ -232,7 +232,7 @@ function tunnel(R: Road) {
   if (!p || !q) return;
   const a = nearestOn(R, ...p, 12), b = nearestOn(R, ...q, 12);
   if (a === undefined || b === undefined || b < a) return;
-  lay(R, a, b, [pointAt(R.way, R.at, a), ...Array.from({ length: 53 }, (_, i) => at(CAVE.mouth - 40 + ((CAVE.out - CAVE.mouth + 80) * i) / 52)!), pointAt(R.way, R.at, b)], []);
+  lay(R, a, b, [pointAt(R.way, R.at, a), ...Array.from({ length: 1 + Math.round((CAVE.out - CAVE.mouth + 80) / 20) }, (_, i, l = Math.round((CAVE.out - CAVE.mouth + 80) / 20)) => at(CAVE.mouth - 40 + ((CAVE.out - CAVE.mouth + 80) * i) / l)!), pointAt(R.way, R.at, b)], []);
 }
 /** Leads the road along another path between two metres of it, which goes over decks: `at` says by which of its points each begins, has its middle and ends. */
 function lay(R: Road, a: number, b: number, path: Way, over: { is: Pick<Deck, "kind" | "site" | "half" | "pace" | "stones">; at: [number, number, number]; line: [number, number, number][] }[]): (k: number) => number {

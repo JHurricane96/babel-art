@@ -8,7 +8,7 @@ import { ROCK, WATER, type World2D } from "../../../engine/strata/world2d";
 import { KIND, fbm, hash2, hypot2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
 import { Top } from "../vista/aloft";
-import { CAVE, caveIn, caves } from "./caves";
+import { CAVE, CAVE_LONG, caveIn, caves, setCave } from "./caves";
 import { aloft, ALOFT, COAST, coast, coastEdge, flood, floodIn, floodYoung, floodStands, floodWood, isleLand, isleOutline, ISLES, isleTop, LONG, moor, type NewShape, openSide, pass, PASS, passRock, shoreAt, aloftWay } from "./newlands";
 import { canyon, handAt, layCanyon, setCanyon, springGreen } from "./lands/canyon";
 import { G, type LandData, RIVER, type Shaper, WANDER, baseAt, baseRound, ground, landFromWorld, setLand, shaped, tops, wander } from "../vista/land";
@@ -253,7 +253,7 @@ export function countries(w: World2D, trial: Trial = false): LandData {
     L = landFromWorld(w);
   L.region = region;
   L.route = route;
-  if (route.parts.some((p) => REGIONS[p.region].name === "Great canyon")) L.scores = { "Great canyon": setCanyon(w.seed) };
+  for (const [name, set] of Object.entries(LAID)) if (route.parts.some((p) => REGIONS[p.region].name === name)) (L.scores ??= {})[name] = set(w.seed);
   L.rivers = outside(L.rivers, region, w.n, w.cell);
   return L;
 }
@@ -1012,7 +1012,9 @@ class Along {
   }
 }
 /** Those of them that are not told for 5000 m. */
-const TOLD: Record<string, number | undefined> = { "High pass": PASS.long, "Glowing caves": CAVE.long };
+const TOLD: Record<string, number | undefined> = { "High pass": PASS.long, "Glowing caves": CAVE_LONG };
+/** The lands that are laid out anew each day (lands/score.ts): each sets its layout for a day, and says which of its tries it is. */
+export const LAID: Record<string, (seed: number, go?: number) => number> = { "Great canyon": setCanyon, "Glowing caves": setCave };
 /** The countries laid along the way: their shapes, asked by where along it one is and how far beside it. */
 export const BYWAY: Record<string, NewShape> = { "Sea cliffs": coast, "Great canyon": canyon, "Misty moor": moor, "Flooded forest": flood, "Floating islands": aloft, "High pass": pass, "Glowing caves": caves };
 /** How high the sea stands by the cliffs, once it has been asked for (what is sand there goes by it). */
@@ -1234,7 +1236,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
   ways.clear();
   SEA = undefined;
   // (the day's layout of a land that is made anew each day: which of its tries it was lies in the day's file)
-  if (L.route?.parts.some((p) => REGIONS[p.region].name === "Great canyon")) setCanyon(L.seed, L.scores?.["Great canyon"]);
+  for (const [name, set] of Object.entries(LAID)) if (L.route?.parts.some((p) => REGIONS[p.region].name === name)) set(L.seed, L.scores?.[name]);
   for (const p of L.route?.parts ?? []) {
     if (BYWAY[REGIONS[p.region].name]) {
       const a = begun,

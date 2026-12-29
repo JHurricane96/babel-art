@@ -1,57 +1,83 @@
 // The tunnel through the glowing caves (the owner, 2026-12-25: "Maybe if a route organically had to climb/go in to a tunnel (with the underground glowing caves for example) it would look better"; "Both" to it and to the pass).
 // A ridge closes off the whole land, and the road goes in where the river comes out of it. Behind the first bend it glows; then a great hall with a lake, an island in its middle under the one hole in the roof; and out on the other
 // side into another country. (The concept session's measures: recipes/road-height.md on its branch.) The land tells the floor and the walls, as a cut in the ridge; the roof over it is a shape of its own (`caveRoof`), as over the
-// canyon's dwellings (canyon.ts). Metres in, metres to the side, as in newlands.ts.
+// canyon's dwellings (canyon.ts). It is laid out anew each day (lands/score.ts), as `CAVE`. Metres in, metres to the side, as in newlands.ts.
 import { fbm, hash2, smooth, vnoise } from "../vista/common";
+import { type LandOf, Dice, chosen, dayOf } from "./lands/score";
 import type { NewShape } from "./newlands";
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const line = (P: [number, number][], t: number) => { if (t <= P[0][0]) return P[0][1]; for (let i = 1; i < P.length; i++) if (t < P[i][0]) return lerp(P[i - 1][1], P[i][1], (t - P[i - 1][0]) / (P[i][0] - P[i - 1][0])); return P[P.length - 1][1]; };
-/** `long`: how many metres of it are told (the others have 5000). `mouth`, `out`: where the road goes in and comes out. `hall`: from, to. `half`: a passage's half width; `high`: how high it is, and the hall. `ridge`: how high the land is over
- * it. `lake`: how high the water stands against the way before it. `isle`: the island in the hall (how wide); `hole`: how wide the hole over it. */
-export const CAVE = { long: 3300, mouth: 1300, out: 2260, hall: [1480, 2050], half: 18, high: [25, 66], ridge: 250, lake: -1.7, isle: 31, hole: 15 } as const;
-const MID = (CAVE.hall[0] + CAVE.hall[1]) / 2, REACH = (CAVE.hall[1] - CAVE.hall[0]) / 2;
-/** How far to the side the road runs inside: a bend to the right that hides the hall, over the lake from one side to the other, and a bend back out. */
-export const caveLine = (s: number) => 46 * smooth(CAVE.mouth - 20, CAVE.hall[0] + 10, s) - 92 * smooth(CAVE.hall[0] + 40, CAVE.hall[1] - 40, s) + 46 * smooth(CAVE.hall[1] - 10, CAVE.out + 20, s);
-/** Half as wide as the hall is there (0: outside it). */
-export const hallAt = (s: number) => 168 * Math.sqrt(Math.max(0, 1 - ((s - MID) / (REACH + 26)) ** 2));
+/** How many metres of it are told (the others have 5000). */
+export const CAVE_LONG = 3300;
+/** A hall: from, to; its middle and half as long as it is; how far to the side its middle lies, half its width, how high it is. */
+export interface Hall { from: number; to: number; mid: number; reach: number; d: number; w: number; high: number }
+/** The caves of a day. Their sentence: ONE GOES THROUGH A MOUNTAIN, PAST LIGHT THAT GROWS. The day's: where the road goes in and comes out, its bends, one hall or two, what the great one holds (`kind`: a lake from wall to wall, a lake on one side, or
+ * dry ground with a pool round the island), whether the road goes over the island under the hole in the roof or past it, where the light stands, whether somebody lives there. */
+export interface Cave {
+  seed: number; go: number; n: number; kind: "lake" | "shore" | "pools";
+  /** Where the road goes in and comes out; the passages' half width and height; how high the land is over it; how high the water stands against the way before it. */
+  mouth: number; out: number; half: number; high: number; ridge: number; lake: number;
+  halls: Hall[]; great: Hall;
+  /** Where the hole in the roof is, how wide, how wide the island under it; where the ray of day falls (from there). */
+  mid: number; hd: number; hole: number; isle: number; foot: [number, number];
+  /** The road's line inside: metres in, metres to the side; between them it goes over softly. To which side of it the river runs, and dry ground lies. */
+  line: [number, number][]; river: 1 | -1; dry: 1 | -1;
+  caps: Cap[]; lamps: { t: number; i: number; s: number; d: number }[]; huts: [s: number, d: number, seed: number, round: number][];
+}
+/** A group of toadstools: metres into the country, metres to the side, how high the highest is (m), whether they stand in water, and how they are turned. */
+export interface Cap { s: number; d: number; h: number; wet?: boolean; round?: number }
+export let CAVE: Cave;
+/** How far to the side the road runs inside. */
+export const caveLine = (s: number, C = CAVE) => { const l = C.line; if (s <= l[0][0]) return 0; for (let i = 1; i < l.length; i++) if (s < l[i][0]) return lerp(l[i - 1][1], l[i][1], smooth(l[i - 1][0], l[i][0], s)); return 0; };
+/** Half as wide as a hall is there (0: outside it). */
+const wideAt = (h: Hall, s: number) => h.w * Math.sqrt(Math.max(0, 1 - ((s - h.mid) / (h.reach + 26)) ** 2));
+/** The hall one is in there, if any, and half its width. */
+export const hallAt = (s: number, C = CAVE): { h: Hall; W: number } | undefined => { for (const h of C.halls) { const W = wideAt(h, s); if (W > 0) return { h, W }; } return undefined; };
 /** How far within the cave a place is (m; less than 0: in the rock). */
-export function caveIn(s: number, d: number): number {
-  if (s < CAVE.mouth - 160 || s > CAVE.out + 160) return -1e3;
-  const rag = 6 * (vnoise(s / 17, d / 17 + 40, 720) - 0.5) + 2.6 * (vnoise(s / 5.5, d / 5.5 + 90, 721) - 0.5), mouth = 9 * smooth(60, 0, s - CAVE.mouth) + 9 * smooth(60, 0, CAVE.out - s),
-    passage = CAVE.half + mouth - Math.abs(d - caveLine(s)) + 0.6 * rag, W = hallAt(s), hall = W > 0 ? W - Math.abs(d) + 2.2 * rag + 26 * (vnoise(s / 70, Math.sign(d) * 3.5 + 20, 722) - 0.5) : -1e3;
+export function caveIn(s: number, d: number, C = CAVE): number {
+  if (s < C.mouth - 160 || s > C.out + 160) return -1e3;
+  const rag = 6 * (vnoise(s / 17, d / 17 + 40, 720 + C.n) - 0.5) + 2.6 * (vnoise(s / 5.5, d / 5.5 + 90, 721 + C.n) - 0.5), mouth = 9 * smooth(60, 0, s - C.mouth) + 9 * smooth(60, 0, C.out - s),
+    passage = C.half + mouth - Math.abs(d - caveLine(s, C)) + 0.6 * rag, at = hallAt(s, C), hall = at ? at.W - Math.abs(d - at.h.d) + (2.2 * rag + 26 * (vnoise(s / 70, Math.sign(d - at.h.d) * 3.5 + 20, 722 + C.n) - 0.5)) * Math.min(1, at.h.w / 130) : -1e3;
   return Math.max(passage, hall);
 }
 /** The ridge's own surface over the way (m): steep where the road goes in, with a broad shelf over the mouth; no roof is thinner than its rock. */
 export function ridgeAt(s: number, d: number, x: number, z: number): number {
-  const on = Math.abs(d), bow = 70 * (fbm(d / 640 + 3, 1.5, 723, 2) - 0.5) + 26 * (vnoise(d / 120, 2.5, 724) - 0.5), a = s - CAVE.mouth - bow * smooth(20, 160, on), b = CAVE.out - s - 0.7 * bow * smooth(20, 160, on),
+  const on = Math.abs(d), bow = 70 * (fbm(d / 640 + 3, 1.5, 723 + CAVE.n, 2) - 0.5) + 26 * (vnoise(d / 120, 2.5, 724 + CAVE.n) - 0.5), a = s - CAVE.mouth - bow * smooth(20, 160, on), b = CAVE.out - s - 0.7 * bow * smooth(20, 160, on),
     rough = 1 - Math.abs(2 * vnoise(x / 58, z / 58, 725) - 1), top = CAVE.ridge * (0.62 + 0.7 * fbm(x / 520, z / 520, 726, 3)) + 24 * rough,
     // (a foot of what has fallen down, which leaves the road and the river free; walls with ledges between them, that come and go along it; ribs)
-    foot = smooth(24, 74, on), rib = 26 * (vnoise(d / 46, 6.5, 741) - 0.5) + 11 * (vnoise(x / 17, z / 17, 727) - 0.5), ledge = 0.5 + 0.5 * smooth(0.35, 0.7, vnoise(d / 150, 9.5, 742)), l1 = 58 + 50 * vnoise(d / 190, 4.5, 743), l2 = l1 + 34 + 60 * vnoise(d / 230, 7.5, 744),
+    foot = smooth(24, 74, on), rib = 26 * (vnoise(d / 46, 6.5, 741 + CAVE.n) - 0.5) + 11 * (vnoise(x / 17, z / 17, 727) - 0.5), ledge = 0.5 + 0.5 * smooth(0.35, 0.7, vnoise(d / 150, 9.5, 742 + CAVE.n)), l1 = 58 + 50 * vnoise(d / 190, 4.5, 743 + CAVE.n), l2 = l1 + 34 + 60 * vnoise(d / 230, 7.5, 744 + CAVE.n),
     face = (q0: number) => { const q = q0 + rib * smooth(6, 40, on + Math.max(0, q0)); return line([[-150, 0], [-30, 11 * foot], [-2, 26 * foot], [2, 40], [12, l1], [12 + 34 * ledge, l1 + 9], [22 + 34 * ledge, l2], [60 + 40 * ledge, l2 + 16], [200, 236], [430, 300]], q); };
   // (the lesser of its front, its back and its top)
   const h = Math.min(face(a), face(b)); return Math.min(h, lerp(h, top, 0.8));
 }
 /** How high the floor is over the way's own height before the ridge. */
 function floorAt(s: number, d: number, x: number, z: number, inside: number): number {
-  const off = Math.abs(d - caveLine(s)), W = hallAt(s), hall = W > 0 && s > CAVE.hall[0] - 8 && s < CAVE.hall[1] + 8 ? smooth(24, 46, W) : 0, bumps = 0.5 * (vnoise(x / 6, z / 6, 728) - 0.5);
+  const C = CAVE, l = caveLine(s), off = Math.abs(d - l), at = hallAt(s), H = at?.h, W = at?.W ?? 0, hall = H && s > H.from - 8 && s < H.to + 8 ? smooth(24, 46, W) : 0, bumps = 0.5 * (vnoise(x / 6, z / 6, 728) - 0.5), low = C.lake - 4.5, wild = 14 * (vnoise(x / 24, z / 24, 729) - 0.5);
   // in the hall: water, its shore under the walls, the causeway, and the island it goes over
-  let h = lerp(CAVE.lake - 4.5, 2.4 + 3 * bumps, smooth(26, 5, inside + 14 * (vnoise(x / 24, z / 24, 729) - 0.5))); h = Math.max(h, lerp(CAVE.lake - 4.5, 2.9 + bumps, smooth(CAVE.isle + 7, CAVE.isle - 5, Math.hypot(s - MID, d) + 6 * (vnoise(x / 9, z / 9, 730) - 0.5))));
-  h = Math.max(h, lerp(CAVE.lake - 4.5, 0.25, smooth(8.5, 3.6, off + 1.4 * (vnoise(x / 4, z / 4, 731) - 0.5))));
+  let h = lerp(low, 2.4 + 3 * bumps, smooth(26, 5, inside + wild));
+  if (H === C.great) {
+    const o = Math.hypot(s - C.mid, d - C.hd); h = Math.max(h, lerp(low, 2.9 + bumps, smooth(C.isle + 7, C.isle - 5, o + 6 * (vnoise(x / 9, z / 9, 730) - 0.5))));
+    // (dry ground on one side of the road; or everywhere but round the island)
+    if (C.kind !== "lake") h = Math.max(h, lerp(low, 0.35 + 1.4 * bumps + 1.6 * smooth(0.5, 0.8, vnoise(x / 19, z / 19, 747)), C.kind === "shore" ? smooth(-3, 11, (d - l) * C.dry + 0.8 * wild) : smooth(C.isle + 24, C.isle + 38, o + 1.3 * wild)));
+  } else h = Math.max(h, 0.3 + 1.2 * bumps + 1.8 * smooth(0.5, 0.8, vnoise(x / 17, z / 17, 748)) * smooth(5, 14, off));
+  h = Math.max(h, lerp(low, 0.25, smooth(8.5, 3.6, off + 1.4 * (vnoise(x / 4, z / 4, 731) - 0.5))));
   // in the passage: level, the river beside the road on the way in, dry on the way out
-  const dry = 0.1 + bumps * smooth(2, 7, off) + 3 * smooth(5, 0, inside), wet = s < MID ? smooth(4.4, 2.6, Math.abs(d - caveLine(s) + 11)) : 0;
-  return lerp(lerp(dry, CAVE.lake - 1.6, wet), h, hall);
+  const dry = 0.1 + bumps * smooth(2, 7, off) + 3 * smooth(5, 0, inside), wet = s < C.great.mid ? smooth(4.4, 2.6, Math.abs((d - l) * C.river - 11)) : 0;
+  if (H && H !== C.great) h = lerp(h, C.lake - 1.6, wet);
+  // (the road itself goes evenly, up on to the island and down again: it took its edge in a step)
+  const o = Math.hypot(s - C.mid, l - C.hd), road = 0.2 + 2.6 * smooth(C.isle + 13, C.isle - 11, o); return lerp(lerp(lerp(dry, C.lake - 1.6, wet), h, hall), road + 0.4 * bumps, smooth(6.4, 3.4, off));
 }
 /** The ravine that leads up to the ridge, and the one that leads away from it: how near the rock one is (0 at the country's edge, 1 where the road goes in or comes out), how wide its floor is to a side of the way (m), and how high its walls
  * stand. (The owner, 2026-12-26: "glowing caverns is great, but entrance and exit are plain": a meadow lay before it, and one saw the mouth from a kilometre off.) */
 export function ravine(s: number, d: number, x: number, z: number): { near: number; half: number; high: number } {
-  const near = s < MID ? smooth(-250, CAVE.mouth - 90, s) : smooth(CAVE.long + 380, CAVE.out + 240, s), out = 46 * (vnoise(s / 85, Math.sign(d) * 3.5 + 9, 750) - 0.5) + 16 * (vnoise(x / 24, z / 24, 751) - 0.5);
-  return { near, half: lerp(210, 40, near) + (s < MID && d < 0 ? 30 : 0) + out * lerp(1.6, 0.8, near), high: lerp(8, 96, near) * (0.75 + 0.5 * vnoise(s / 140, Math.sign(d) * 2.5 + 4, 752)) };
+  const near = s < CAVE.great.mid ? smooth(-250, CAVE.mouth - 90, s) : smooth(CAVE_LONG + 380, CAVE.out + 240, s), out = 46 * (vnoise(s / 85, Math.sign(d) * 3.5 + 9, 750 + CAVE.n) - 0.5) + 16 * (vnoise(x / 24, z / 24, 751) - 0.5);
+  return { near, half: lerp(210, 40, near) + (s < CAVE.great.mid && d * CAVE.river > 0 ? 30 : 0) + out * lerp(1.6, 0.8, near), high: lerp(8, 96, near) * (0.75 + 0.5 * vnoise(s / 140, Math.sign(d) * 2.5 + 4, 752 + CAVE.n)) };
 }
-/** The river before the ridge: how far one is from its middle (m). It comes out of the mouth on the left. */
-export const riverOff = (s: number, d: number) => Math.abs(d + 11 + 27 * smooth(CAVE.mouth - 20, CAVE.mouth - 260, s) + 15 * Math.sin(s / 88) * smooth(CAVE.mouth - 60, CAVE.mouth - 300, s));
+/** The river before the ridge: how far one is from its middle (m). It comes out of the mouth beside the road. */
+export const riverOff = (s: number, d: number) => Math.abs(-d * CAVE.river + 11 + 27 * smooth(CAVE.mouth - 20, CAVE.mouth - 260, s) + 15 * Math.sin(s / 88) * smooth(CAVE.mouth - 60, CAVE.mouth - 300, s));
 /** How high the way lies: level up to the ridge and through it, then down into the next country. */
-export const caveWay = (s: number) => -22 * smooth(CAVE.out + 60, CAVE.long, s);
+export const caveWay = (s: number) => -22 * smooth(CAVE.out + 60, CAVE_LONG, s);
 export const caves: NewShape = ({ x, z, base, s, d }) => {
   const off = Math.abs(d), inside = caveIn(s, d), W = caveWay(s), before = smooth(CAVE.mouth + 10, CAVE.mouth - 40, s);
   if (inside > 0 && s > CAVE.mouth - 30 && s < CAVE.out + 30) return { h: base + floorAt(s, d, x, z, inside), level: base + CAVE.lake };
@@ -71,20 +97,43 @@ export const caves: NewShape = ({ x, z, base, s, d }) => {
 /** The roof over a place in the cave, over the way's own height before the ridge: its upper side, which is the ridge's, and its lower one. Undefined where there is none: under the open sky, in the rock (from `lap` m on), and in the hole. */
 export function caveRoof(s: number, d: number, x: number, z: number, lap = 7): { top: number; under: number } | undefined {
   const inside = caveIn(s, d); if (inside < -lap) return;
-  const hole = Math.hypot(s - MID, d) + 3.5 * (vnoise(x / 6, z / 6, 737) - 0.5); if (hole < CAVE.hole) return;
-  const W = hallAt(s), hall = smooth(20, 90, W), wide = lerp(CAVE.half + 2, Math.max(CAVE.half, W), hall), t = Math.min(1, Math.max(0, inside - 2.8) / wide), arch = Math.sqrt(1 - (1 - t) ** 2),
+  const hole = Math.hypot(s - CAVE.mid, d - CAVE.hd) + 3.5 * (vnoise(x / 6, z / 6, 737) - 0.5); if (hole < CAVE.hole) return;
+  const at = hallAt(s), W = at?.W ?? 0, hall = at ? smooth(20, Math.min(90, 0.85 * at.h.w), W) : 0, wide = lerp(CAVE.half + 2, Math.max(CAVE.half, W), hall), t = Math.min(1, Math.max(0, inside - 2.8) / wide), arch = Math.sqrt(1 - (1 - t) ** 2),
     drips = hall * 15 * smooth(0.62, 0.95, vnoise(x / 13, z / 13, 738)) * smooth(0.1, 0.4, t) * smooth(CAVE.hole + 16, CAVE.hole + 52, hole), rough = 2.6 * (vnoise(x / 7, z / 7, 739) - 0.5) + 5 * hall * (vnoise(x / 31, z / 31, 740) - 0.5),
-    under = -4.5 + (lerp(CAVE.high[0], CAVE.high[1], hall) + 4.5) * arch * (1 + 0.16 * smooth(CAVE.hole + 60, CAVE.hole, hole)) + rough * smooth(0, 0.3, t) - drips, top = ridgeAt(s, d, x, z);
+    under = -4.5 + (lerp(CAVE.high, at?.h.high ?? CAVE.high, hall) + 4.5) * arch * (1 + 0.16 * smooth(CAVE.hole + 60, CAVE.hole, hole)) + rough * smooth(0, 0.3, t) - drips, top = ridgeAt(s, d, x, z);
   return top > under + 1.5 ? { top, under } : undefined;
 }
-/** The toadstools: groups of them, metres into the country, metres to the side, how high the highest is (m), whether they stand in the lake, and how they are turned: by the walls so that no cap is stuck in the rock. Seen ahead one behind the other: at the first bend, along the hall's shore, by the way out. */
-export const CAPS: { s: number; d: number; h: number; wet?: boolean; round?: number }[] = [
-  { s: 1392, d: caveLine(1392) + 10, h: 5, round: 2.2 }, { s: 1446, d: caveLine(1446) - 13, h: 6.5, round: 0 }, { s: 1478, d: caveLine(1478) + 8, h: 8.5, round: 0 },
-  { s: 1540, d: 8, h: 8, wet: true }, { s: 1548, d: 84, h: 10, wet: true }, { s: 1612, d: -34, h: 12, wet: true }, { s: 1676, d: -88, h: 14, wet: true }, { s: 1706, d: 52, h: 6.5, wet: true },
-  { s: 1822, d: 62, h: 11, wet: true }, { s: 1846, d: -74, h: 12, wet: true }, { s: 1902, d: 26, h: 8, wet: true }, { s: 1936, d: -84, h: 9, wet: true }, { s: 1962, d: 40, h: 12, wet: true },
-  { s: 2068, d: caveLine(2068) - 10, h: 6, round: 1.4 }, { s: 2142, d: caveLine(2142) + 12, h: 4.5, round: 4.2 },
-];
-/** The lamps on the road, to its right and to its left by turns (which of three pieces each belongs to: `t`). */
-export const LAMPS = [0, 1, 2].flatMap((t) => Array.from({ length: 15 }, (_, i) => CAVE.mouth + 50 + 62 * i).filter((s, i) => i % 3 === t && s < CAVE.out - 20 && Math.abs(s - MID) > 34).map((s, i) => ({ t, i, s, d: caveLine(s) + ((i + t) % 2 ? 3.7 : -3.7) })));
-/** And the huts by the lake. */
-export const HUTS: [s: number, d: number, seed: number, round: number][] = [[1610, 92, 0, 3.0], [1640, 112, 1, 3.4], [1668, 88, 2, 2.7], [1700, 116, 3, 3.2], [1728, 94, 0, 2.9], [1582, 96, 2, 3.5]];
+
+// ---- How a day is laid out ------------------------------------------------------------------------------------------------------------------------------------------------
+const KINDS = ["lake", "shore", "pools"] as const;
+function lay(seed: number, go: number): Cave {
+  // (it comes on two days of every four: which kind it is goes round, and so does where a second hall lies)
+  const day = dayOf(seed), nth = 2 * Math.floor(day / 4) + (((day % 4) + 4) % 4 & 1), D = new Dice(Math.imul(seed % 1e8, 6373) + go * 104729 + 29), kind = KINDS[((nth % 3) + 3) % 3], second = (["after", "before", "none", "before", "after"] as const)[((nth % 5) + 5) % 5], turn = D.chance(0.5) ? 1 : -1,
+    halls: Hall[] = [], line: [number, number][] = [], half = D.from(16.5, 20.5), small = () => ({ long: D.from(130, 205), w: D.from(54, 82), high: D.from(36, 48) }), big = { long: D.from(400, 640), w: D.from(112, 176), high: D.from(50, 72) },
+    list = [...(second === "before" ? [small()] : []), big, ...(second === "after" ? [small()] : [])], ways = Array.from({ length: list.length + 1 }, () => D.from(135, 215)), all = list.reduce((a, q) => a + q.long, 0) + ways.reduce((a, q) => a + q, 0), mouth = D.from(930, Math.min(1480, 2740 - all));
+  let s = mouth, v = 0, hand = turn; line.push([mouth - 20, 0]);
+  list.forEach((q, i) => {
+    // (a bend that hides the hall one comes to; through it, or along one of its walls)
+    s += ways[i]; const a = v + hand * D.from(0.19, 0.25) * ways[i] * (i ? 0.8 : 1), over = q === big ? (D.chance(0.6) ? -a * D.from(0.7, 1.25) : a * D.from(0.4, 1.1)) : a + hand * D.from(-18, 6), from = s, to = s + q.long; line.push([from + 12, a]);
+    const mid = (from + to) / 2, h: Hall = { from, to, mid, reach: q.long / 2, d: q === big ? 0 : (a + over) / 2, w: q.w, high: q.high }; halls.push(h); line.push([to - 12, over]); v = over; s = to; hand = v > 0 ? -1 : 1;
+  });
+  const out = s + ways[ways.length - 1], great = halls[list.indexOf(big)], C = { seed, go, n: 1000 * D.whole(1, 9000), kind, mouth, out, half, high: D.from(23, 27), ridge: D.from(205, 290), lake: -1.7, halls, great, line, river: D.chance(0.5) ? 1 : -1, dry: D.chance(0.5) ? 1 : -1, hole: D.from(11.5, 19), isle: D.from(25, 34), caps: [], lamps: [], huts: [] } as unknown as Cave;
+  line.push([out + 20, 0]);
+  C.mid = great.mid + D.from(-0.14, 0.14) * big.long; const l = caveLine(C.mid, C), over = kind === "lake" && D.chance(0.55); C.hd = over ? l : l + (kind === "shore" ? -C.dry : l > 0 ? -1 : 1) * D.from(46, Math.max(50, 0.42 * great.w)); C.foot = [D.from(-9, 9), D.pick([-1, 1]) * D.from(9, 15)];
+  // ---- the light: toadstools in every passage and hall, more of them the further in; none in the rock, in the road or on the island
+  const wets = (s: number, d: number) => kind === "lake" ? true : kind === "shore" ? (d - caveLine(s, C)) * C.dry < -14 : Math.abs(Math.hypot(s - C.mid, d - C.hd) - C.isle - 12) < 8,
+    cap = (from: number, to: number, side: number, h0: number, h1: number, inHall?: Hall) => { for (let i = 0; i < 50; i++) { const s = D.from(from, to), h = D.from(h0, h1), at = caveLine(s, C), sign = D.chance(0.5) ? 1 : -1, d = inHall ? inHall.d + D.from(-0.92, 0.92) * side : at + sign * D.from(8.6, side), off = Math.abs(d - at); if (off < 0.85 * h + 3.6 || [[-0.8 * h, 0], [0.8 * h, 0], [0, 0.8 * h], [0, -0.8 * h], [0, 0]].some(([a, b]) => caveIn(s + a, d + b, C) < 2 + 0.25 * h) || (inHall === great && Math.hypot(s - C.mid, d - C.hd) < C.isle + 0.9 * h + 4) || (s < great.mid && (d - at) * C.river > 0 && !inHall && off < 0) || C.caps.some((q) => Math.hypot(q.s - s, q.d - d) < 1.1 * (q.h + h) + 6)) continue; C.caps.push({ s, d, h, round: D.from(0, 6.28), ...(inHall === great && wets(s, d) ? { wet: true } : {}) }); return; } };
+  let at = mouth + 30; for (const h of halls) { for (let q = at; q < h.from - 20; q += 62) cap(q, Math.min(h.from, q + 50), 11.5, 3.6, 5.6); const many = h === great ? D.whole(8, 11) : D.whole(4, 7); for (let i = 0; i < many; i++) cap(h.from + 20, h.to - 20, h.w, h === great ? 6.5 : 5, h === great ? 14 : 10, h); at = h.to + 20; } for (let q = at; q < out - 50; q += 74) cap(q, Math.min(out - 30, q + 60), 11.5, 3.4, 5.2);
+  // ---- lamps by the road, to its right and to its left by turns
+  const every = Math.max(60, (out - mouth) / 19); C.lamps = [0, 1, 2].flatMap((t) => Array.from({ length: 30 }, (_, i) => mouth + 46 + every * i).filter((s, i) => i % 3 === t && s < out - 20 && Math.hypot(s - C.mid, caveLine(s, C) - C.hd) > C.isle + 3).map((s, i) => ({ t, i, s, d: caveLine(s, C) + ((i + t) % 2 ? 3.7 : -3.7) })));
+  // ---- and who lives by the water: huts on stilts, close together under a wall
+  if (kind !== "pools" && D.chance(0.72)) { const n = D.whole(4, 7); for (let t = 0; t < 40 && C.huts.length < 3; t++) { C.huts = []; const s0 = D.from(great.from + 70, great.to - 70), d0 = D.from(-0.75, 0.75) * great.w; for (let i = 0; i < 60 && C.huts.length < n; i++) { const s = s0 + D.from(-60, 60), d = d0 + D.from(-20, 20); if (caveIn(s, d, C) > 20 && wets(s, d) && Math.abs(d - caveLine(s, C)) > 26 && Math.hypot(s - C.mid, d - C.hd) > C.isle + 18 && C.caps.every((q) => Math.hypot(q.s - s, q.d - d) > q.h + 9) && C.huts.every((q) => Math.hypot(q[0] - s, q[1] - d) > 18)) C.huts.push([s, d, C.huts.length % 4, (d > caveLine(s, C) ? 3.1 : 0) + D.from(-0.4, 0.4)]); } } if (C.huts.length < 3) C.huts = []; }
+  return C;
+}
+const faults = (C: Cave): string[] => {
+  const out: string[] = [], inHalls = C.halls.filter((h) => C.caps.filter((q) => q.s > h.from && q.s < h.to).length < 3); if (inHalls.length) out.push("a dark hall"); if (C.out > 2760) out.push("no room behind it");
+  for (let s = C.mouth; s < C.out; s += 10) { if (caveIn(s, caveLine(s, C), C) < 9) { out.push("the road too near the rock"); break; } if (Math.abs(caveLine(s + 10, C) - caveLine(s, C)) > 4.3) { out.push("a sharp bend"); break; } }
+  if (caveIn(C.mid, C.hd, C) < C.isle + 14) out.push("the island in the wall"); return out;
+};
+export const CAVELAND: LandOf<Cave> = { name: "Glowing caves", lay, faults };
+export function setCave(seed: number, go?: number): number { if (CAVE?.seed !== seed || (go !== undefined && CAVE.go !== go)) CAVE = go === undefined ? chosen(CAVELAND, seed).score : lay(seed, go); return CAVE.go; }
