@@ -3,7 +3,8 @@
 const o = { from: [640], pace: 6, names: undefined, at: undefined, secs: 130, wait: 110, ...O }, out = [], st = P.herds.stage, cam = P.parts.cam, g = P.parts.grids, r = (v) => Math.round(v), v3 = cam.position.clone();
 const ch = new MessageChannel(), calls = []; ch.port1.onmessage = () => calls.shift()?.(); const rest = async (n = 0) => { const t = performance.now(); do await new Promise((f) => { calls.push(f); ch.port2.postMessage(0); }); while (performance.now() - t < n); };
 const all = [...st.planned].filter((p) => (o.names ? o.names.includes(p.scene) : p.stop || st.of(p)?.size === "great")).sort((a, b) => a.s - b.s), some = o.at ? o.at.map((i) => all[i]) : all; let well = 0, n0 = 0, /* (metres of the day's walk are not those of the road) */ by0 = 0;
-for (const p of some) { const was = { ...p }; for (const from of o.from) {
+const first = (st.first ??= new Map()); // (each as the day has it, however often it has been asked)
+for (const p of some) { if (!first.has(p)) first.set(p, { ...p }); const was = first.get(p); for (const from of o.from) {
   // (as if we had never been here)
   for (const q of st.on) if (q.p.seed === p.seed) q.over = true; P.step(1e-3); for (const k of Object.keys(p)) if (!(k in was)) delete p[k]; Object.assign(p, was), st.placed.delete(p), st.had.delete(p);
   const s0 = p.s, to = Math.max(20, s0 - from); let km = to + by0, there = false; P.walk(false, o.pace);

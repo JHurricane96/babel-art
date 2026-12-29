@@ -256,10 +256,11 @@ export class Herds {
     room: (n) => this.spare().length >= n + 1,
     sees: (a, b, x, z) => this.seen(a, b, x, z),
     open: (a, b, x, z) => {
-      const n = Math.max(2, Math.round(Math.hypot(x - a, z - b) / 5)), y0 = this.g.height(a, b) + 3, y1 = this.g.height(x, z) + 0.9; let k = 0;
+      const n = Math.max(2, Math.round(Math.hypot(x - a, z - b) / 5)), y0 = this.g.height(a, b) + 3, y1 = this.g.height(x, z) + 0.9; let k = 0, wall = false;
       // (over a bush near us one looks; a boulder before them hides them)
-      for (let i = 1; i <= n; i++) { const u = a + ((x - a) * i) / n, v = b + ((z - b) * i) / n; const y = y0 + ((y1 - y0) * i) / n; if (!this.g.crowns(u, v, 1.6) && !(this.g.low(u, v, 0.6) > y) && !(this.g.built(u, v, 0.5) > y)) k++; }
-      return k / n;
+      for (let i = 1; i <= n; i++) { const u = a + ((x - a) * i) / n, v = b + ((z - b) * i) / n; const y = y0 + ((y1 - y0) * i) / n; if (this.g.built(u, v, 0.5) > y) wall = true; else if (!this.g.crowns(u, v, 1.6) && !(this.g.low(u, v, 0.6) > y)) k++; }
+      // (a tower or a house hides all of them, not a part)
+      return (k / n) * (wall ? 0.3 : 1);
     },
     lives: (kind, x, z) => groupsOf(this.g.film(x, z) ? this.g.here() : this.g.kind(x, z)).some((g) => g.some(([k]) => (PLAYED[k] ?? k) === kind)),
     bring: (o, soft) => {
