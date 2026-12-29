@@ -67,7 +67,7 @@ export interface Build {
   /** Neck and nose, in degrees up from level: walking, running, looking up; and the nose when it grazes. */
   carry: { walk: [number, number]; run: [number, number]; look: [number, number]; graze: number; /** Degrees its fore end goes down to reach the grass. */ stoop: number; /** Where it holds neck and nose to feed, if not at the ground. */ feed?: [number, number]; /** How far it tugs (9 degrees). */ tug?: number };
   walk: { stride: number; lift: number; seconds: number; /** When each foot lands, and how folded each leg gets behind and in front. */ land?: number[]; fold?: [number, number] };
-  run: { stride: number; lift: number; seconds: number; /** It never gallops: this is its walk, faster. */ amble?: boolean; /** Degrees it rocks, metres it rises, degrees its back bows. */ rock: number; rise: number; bow: number };
+  run: { stride: number; lift: number; seconds: number; /** It never gallops: this is its walk, faster. */ amble?: boolean; /** Degrees it rocks, metres it rises, degrees its back bows. */ rock: number; rise: number; bow: number; /** Metres its body is higher than when it stands: one that sits low on folded legs. */ up?: number };
   /** Metres its body is higher when it stands than when it walks, and lower when it feeds at the ground. */
   tall?: number;
   crouch?: number;
@@ -246,7 +246,7 @@ export function poseAt(b: Build, clip: ClipName, u: number): Pose {
       };
     return {
       pitch: g.rock * Math.cos(w - 0.12 * TAU),
-      rise: g.rise * Math.cos(w - 0.9 * TAU) - 0.045 * leg,
+      rise: g.rise * Math.cos(w - 0.9 * TAU) - 0.045 * leg + (g.up ?? 0),
       bow: g.bow * (0.15 + Math.cos(w - 0.9 * TAU)),
       neck: b.carry.run[0] - 0.9 * g.rock * Math.cos(w - 0.2 * TAU),
       nose: b.carry.run[1] - 0.5 * g.rock * Math.cos(w - 0.26 * TAU),
