@@ -73,7 +73,10 @@ if (!isMainThread) {
       ask({ type: "land", data: land });
     }
     const { plots } = ask({ type: "plots", road, places: spots, seed });
-    parentPort.postMessage({ seed, file: deflateRawSync(ask({ type: "pack", day: { land, spots, road, plots } }).bytes, { level: 9 }), views: spots.length });
+    // (and its animals, who live through the whole day once the road is known. As long as the page takes the day to be: main.ts, `dayLong`)
+    const long = Math.max(spots[spots.length - 1].at + 2000, ends ?? 0),
+      { scenes, life, took } = ask({ type: "wild", land, road, long });
+    parentPort.postMessage({ seed, file: deflateRawSync(ask({ type: "pack", day: { land, spots, road, plots, scenes, life, long } }).bytes, { level: 9 }), views: spots.length, scenes: scenes.length, took: took.reduce((a, b) => a + b, 0) });
   });
 } else {
   const args = process.argv.slice(2),
@@ -96,11 +99,11 @@ if (!isMainThread) {
       return new Promise((ok, no) => {
         const next = () => (left.length ? w.postMessage(left.shift()) : void w.terminate().then(ok));
         w.on("error", no);
-        w.on("message", ({ seed, file, views }) => {
+        w.on("message", ({ seed, file, views, scenes, took }) => {
           // (whole or not at all: another may be waiting for it)
           writeFileSync(`${path(seed)}.${process.pid}`, as === "json" ? JSON.stringify(Buffer.from(file).toString("base64")) : file);
           renameSync(`${path(seed)}.${process.pid}`, path(seed));
-          console.log(`${seed}: ${(file.length / 1024).toFixed(0)} KB, ${views} views`);
+          console.log(`${seed}: ${(file.length / 1024).toFixed(0)} KB, ${views} views, ${scenes} scenes (${took.toFixed(1)} s for the animals)`);
           next();
         });
         next();

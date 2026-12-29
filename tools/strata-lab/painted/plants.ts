@@ -7,7 +7,7 @@ import { rng } from "../concept/models/mesh";
 import { flowing, EYE } from "../concept/stage/flow";
 import { blade } from "../concept/stage/leaves";
 import { VN3 } from "../concept/stage/wind";
-import { type Box, GRID, Pass, lit } from "./air";
+import { type Box, GRID, Pass, SUNLIT, lit } from "./air";
 import { CLEARS, Cards, LEAVES, type Pictures, type Slot } from "./cards";
 import { HEADED, LAND, READ, SPARE, groundShader } from "./ground";
 import { BED_COLOURS, LOW_SEEDS, isRock, isStill } from "./low";
@@ -1112,6 +1112,11 @@ export class Grass {
     comes: THREE.Vector3;
     /** Its tufts that are drawn just now, by number (`pick`); the shares of tiles it has, those first that nothing is known of yet; and what is known of each share: where every tuft of it stands, and how tall it could be at most. */
     pick: THREE.InstancedBufferAttribute;
+    /** The same as a picture; what the sun gives each (`shine`); and what it is drawn with, without that and with it. */
+    picks: THREE.DataTexture;
+    sun: THREE.WebGLRenderTarget;
+    sorts: [THREE.Material, THREE.Material | undefined];
+    other: () => THREE.Material;
     has: number[];
     known: Map<number, Float32Array>;
     /** What has been asked of the card about them, and not been answered yet. */
@@ -1264,13 +1269,16 @@ export class Grass {
         g = blades(o, i),
         // (between how many metres its tufts begin to come up, each at its own; and at which part of that each is as tall as it gets)
         comes = new THREE.Vector3(o.near, o.to, i ? 0.62 : 0.6),
-        pick = new THREE.InstancedBufferAttribute(new Float32Array(most * o.per), 1).setUsage(THREE.DynamicDrawUsage),
-        mesh = flowing(g, {
-          lit,
+        pick = new THREE.InstancedBufferAttribute(new Float32Array(rows * COLS), 1).setUsage(THREE.DynamicDrawUsage),
+        // (the same list as a picture, and what the sun gives each tuft of it: at its foot and at its tips)
+        picks = Object.assign(new THREE.DataTexture(pick.array as Float32Array<ArrayBuffer>, COLS, rows, THREE.RedFormat, THREE.FloatType), { needsUpdate: true }),
+        sun = new THREE.WebGLRenderTarget(COLS, rows, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }),
+        made = (once: boolean) => flowing(g, {
+          lit: once ? (m) => lit(m, undefined, "vSun") : lit,
           shadow: false, // (only the nearest could, and then a dark disc would walk along with us: blades are dark at the foot instead)
           leafy: "vGrass",
-          uniforms: { eyeAt: this.eye, ...GUSTS, bladeA: BLADE, bladeB: LEAN, fine: this.fine, growAt: this.at, comes: { value: comes }, t0: { value: to.textures[0] }, t1: { value: to.textures[1] }, t2: { value: to.textures[2] } },
-          decl: `attribute vec3 blade; attribute float pick; uniform vec4 bladeA, bladeB; uniform vec3 comes; uniform highp sampler2D t0, t1, t2; uniform vec3 eyeAt, growAt; uniform float fine; varying float vGrass; ivec2 mine() { int i = int(pick + 0.5); return ivec2(i % ${COLS}, i / ${COLS}); }
+          uniforms: { eyeAt: this.eye, ...GUSTS, bladeA: BLADE, bladeB: LEAN, fine: this.fine, growAt: this.at, comes: { value: comes }, t0: { value: to.textures[0] }, t1: { value: to.textures[1] }, t2: { value: to.textures[2] }, sunT: { value: sun.texture } },
+          decl: `${once ? "varying vec2 vSun; uniform highp sampler2D sunT;" : ""} attribute vec3 blade; attribute float pick; uniform vec4 bladeA, bladeB; uniform vec3 comes; uniform highp sampler2D t0, t1, t2; uniform vec3 eyeAt, growAt; uniform float fine; varying float vGrass; ivec2 mine() { int i = int(pick + 0.5); return ivec2(i % ${COLS}, i / ${COLS}); }
             ${NEARBY} float gHere = -1.0; // (the gust at this tuft, once asked)
             ${HEADED} float grown(vec2 at, float rank) { float mine = fine * mix(comes.x, comes.y, rank); return 1.0 - smoothstep(comes.z * mine, mine, distance(at, growAt.xz)); }`,
           pose: `vec4 tuft = texelFetch(t0, mine(), 0), more = texelFetch(t1, mine(), 0); float grow = grown(tuft.xz, floor(more.w) * 0.001); more.w = fract(more.w);
@@ -1284,12 +1292,13 @@ export class Grass {
             float far = distance(eyeAt, q), wide = max(${o.thick.toFixed(4)}, far * 0.0021 / fine) * // (about as wide as a brush's mark: so the grass covers the ground, and more of it coming up does not show)
               (plume > 0.5 ? mix(0.6, 1.15, smoothstep(0.45, 0.65, v)) : 1.0 - 0.55 * v);
             p = q + side * blade.x * wide; n = normalize(vec3(-more.x, 1.0, -more.y) + bladeB.x * vec3(-d.x * sin(ang), 0.0, -d.y * sin(ang))); a = r + vec3(0.0, h * v, 0.0); vGrass = mix(0.2, 1.0, smoothstep(0.0, 0.8, v));`,
-          tint: `{ vec4 tuft = texelFetch(t0, mine(), 0), more = texelFetch(t1, mine(), 0); float rank = floor(more.w) * 0.001; more.w = fract(more.w); vec3 hue = texelFetch(t2, mine(), 0).rgb; float thin = clamp(log(max(distance(tuft.xz, growAt.xz) / fine, 1.0) / bladeB.y) / log(bladeB.z / bladeB.y), 0.0, 1.0), v = blade.y, plume = step(position.z + 0.02, more.z), g = gHere = max(0.0, gustsAt(tuft.xz).x); vec3 c = hue * (0.84 + 0.32 * fract(blade.z * 7.7 + more.w)) * mix(mix(bladeA.x, bladeA.y, thin), mix(bladeA.z, bladeA.w, thin), smoothstep(0.0, 0.85, v)); c = mix(c, 1.12 * headed(hue), plume * smoothstep(0.4, 0.7, v) * 0.42); c *= 1.0 + 0.5 * (g - 0.45 * gust) * (0.4 + 0.9 * v); /* (we see more of their light tips than of their feet, but for those right before us: a meadow was 2 to 7% lighter than its ground from 11 to 50 m off, and that disc walked along. With twice this it was up to 6% darker: ring.js) */ { float off = distance(tuft.xz, growAt.xz) / fine; c *= 1.0 - 0.1 * smoothstep(4.0, 16.0, off) * (1.0 - 0.35 * smoothstep(20.0, 34.0, off)) * (1.0 - smoothstep(46.0, 75.0, off)); } vColor.rgb = mix(hue, c, smoothstep(0.05, 0.9, grown(tuft.xz, rank))); } // (a tuft comes up in the colour of the ground it stands on)`,
-        });
+          tint: `{ vec4 tuft = texelFetch(t0, mine(), 0), more = texelFetch(t1, mine(), 0); float rank = floor(more.w) * 0.001; more.w = fract(more.w); vec3 hue = texelFetch(t2, mine(), 0).rgb; float thin = clamp(log(max(distance(tuft.xz, growAt.xz) / fine, 1.0) / bladeB.y) / log(bladeB.z / bladeB.y), 0.0, 1.0), v = blade.y, plume = step(position.z + 0.02, more.z), g = gHere = max(0.0, gustsAt(tuft.xz).x); vec3 c = hue * (0.84 + 0.32 * fract(blade.z * 7.7 + more.w)) * mix(mix(bladeA.x, bladeA.y, thin), mix(bladeA.z, bladeA.w, thin), smoothstep(0.0, 0.85, v)); c = mix(c, 1.12 * headed(hue), plume * smoothstep(0.4, 0.7, v) * 0.42); c *= 1.0 + 0.5 * (g - 0.45 * gust) * (0.4 + 0.9 * v); /* (we see more of their light tips than of their feet, but for those right before us: a meadow was 2 to 7% lighter than its ground from 11 to 50 m off, and that disc walked along. With twice this it was up to 6% darker: ring.js) */ { float off = distance(tuft.xz, growAt.xz) / fine; c *= 1.0 - 0.1 * smoothstep(4.0, 16.0, off) * (1.0 - 0.35 * smoothstep(20.0, 34.0, off)) * (1.0 - smoothstep(46.0, 75.0, off)); } vColor.rgb = mix(hue, c, smoothstep(0.05, 0.9, grown(tuft.xz, rank)));${once ? ` vec4 lit4 = texelFetch(sunT, ivec2(gl_InstanceID % ${COLS}, gl_InstanceID / ${COLS}), 0); vSun = mix(lit4.xy, lit4.zw, clamp(v * grown(tuft.xz, rank) * (0.55 + 0.7 * fract(blade.z + more.w * 7.13)) / 1.2, 0.0, 1.0));` : ""} } // (a tuft comes up in the colour of the ground it stands on)`,
+        }),
+        mesh = made(false);
       delete mesh.userData.moves; // (it stands where it stands)
       g.setAttribute("pick", pick);
       this.group.add(mesh);
-      return { o, comes, tiles: t, rows, to, mesh, g, last: "", pick, has: [], known: new Map<number, Float32Array>(), anew: true };
+      return { o, comes, tiles: t, rows, to, mesh, g, last: "", pick, picks, sun, sorts: [mesh.material as THREE.Material, undefined as THREE.Material | undefined], other: () => made(true).material as THREE.Material, has: [], known: new Map<number, Float32Array>(), anew: true };
     });
   }
   /** `eye`: the camera, if only what it lets in is to be drawn. */
@@ -1421,14 +1430,15 @@ export class Grass {
       }
       if (moved || R.anew) {
         const P = R.pick.array as Float32Array,
-          late = R.comes.z;
+          late = R.comes.z,
+          D = this.offs.length < P.length ? (this.offs = new Uint8Array(P.length)) : this.offs;
         let n = 0;
         R.has.forEach((key, i) => {
           const a = R.known.get(key),
             o = i * per,
             first = (key % SHARES) * per;
           if (!a) {
-            for (let j = 0; j < per; j++) P[n++] = o + j;
+            for (let j = 0; j < per; j++) (D[n] = 255), (P[n++] = o + j);
             return;
           }
           for (let j = 0; j < per; j++) {
@@ -1447,10 +1457,17 @@ export class Grass {
               const more = wide + 1.7 * h + 1.5 + d * (0.037 + 0.0025 / f);
               if (S[0] * x + S[1] * y + S[2] * z + S[3] < -more || S[4] * x + S[5] * y + S[6] * z + S[7] < -more || S[8] * x + S[9] * y + S[10] * z + S[11] < -more || S[12] * x + S[13] * y + S[14] * z + S[15] < -more) continue;
             }
-            P[n++] = o + j;
+            (D[n] = Math.min(254, 16 * Math.sqrt(d))), (P[n++] = o + j);
           }
         });
+        if (this.nearFirst) {
+          const at = new Uint32Array(257), had = P.slice(0, n);
+          for (let i = 0; i < n; i++) at[D[i] + 1]++;
+          for (let i = 0; i < 256; i++) at[i + 1] += at[i];
+          for (let i = 0; i < n; i++) P[at[D[i]]++] = had[i];
+        }
         R.g.instanceCount = n;
+        if (this.once) R.picks.needsUpdate = true;
         R.pick.clearUpdateRanges();
         R.pick.addUpdateRange(0, n);
         R.pick.needsUpdate = true;
@@ -1459,8 +1476,38 @@ export class Grass {
       this.tufts += R.g.instanceCount;
     }
   }
+  /** What the sun gives a tuft past hills, clouds and what stands far off is worked out once for each (at its foot and at its tips), not at each point of each blade; only the sharp shadows are still asked for there. */
+  private once = false;
+  single(on: boolean) {
+    this.once = on;
+    if (on) this.anew();
+    for (const R of this.rings) R.mesh.material = on ? (R.sorts[1] ??= R.other()) : R.sorts[0];
+  }
+  private rays?: Pass;
+  /** For this picture: after the far shadows have been drawn, and before the grass is. */
+  shine(r: THREE.WebGLRenderer, eye: THREE.Vector3) {
+    if (!this.once) return;
+    const p = (this.rays ??= new Pass(`uniform highp sampler2D picks, tufts; ${SUNLIT.code} layout(location = 0) out vec4 o0;
+      void main(){ int i = int(texelFetch(picks, ivec2(gl_FragCoord.xy), 0).r + 0.5); vec4 t = texelFetch(tufts, ivec2(i % ${COLS}, i / ${COLS}), 0); o0 = vec4(sunlit(t.xyz), sunlit(t.xyz + vec3(0.0, 1.2 * t.w, 0.0))); }`, { ...SUNLIT.uniforms(), picks: { value: null }, tufts: { value: null } }, { glslVersion: THREE.GLSL3 }));
+    const u = p.m.uniforms, to = r.getRenderTarget(), dirty = r.shadowMap.needsUpdate, clear = r.autoClear;
+    r.shadowMap.needsUpdate = r.autoClear = false;
+    u.sunEye.value.copy(eye);
+    for (const R of this.rings) {
+      const n = Math.ceil(R.g.instanceCount / COLS);
+      if (!n) continue;
+      (u.picks.value = R.picks), (u.tufts.value = R.to.textures[0]);
+      R.sun.viewport.set(0, 0, COLS, n);
+      p.run(r, R.sun);
+    }
+    r.setRenderTarget(to);
+    (r.shadowMap.needsUpdate = dirty), (r.autoClear = clear);
+  }
+  /** Those nearest to us are drawn first, so that most of what they hide need not be lit: a third less to light, and the same picture. (Not yet: first what it is worth on the owner's phone, tester/thrift.js; so with `single`, and with `Posed.byPoint`.) */
+  nearFirst = false;
   /** For whom they were last chosen. */
   private chose = { at: undefined as THREE.Vector3 | undefined, eye: undefined as THREE.PerspectiveCamera | undefined, from: new THREE.Vector3(), turn: new THREE.Quaternion(), lens: new THREE.Matrix4(), look: new THREE.Matrix4(), sees: new THREE.Frustum(), sides: new Float64Array(16) };
+  /** How far off each of them is, in 255 steps. */
+  private offs = new Uint8Array(0);
   /** Counts up whenever what is known of the tufts holds no more. */
   private epoch = 0;
   /** Where each tuft of a ring stands, and how tall: worked out by the card, for the tiles it has. */
@@ -1472,6 +1519,10 @@ export class Grass {
     u.tallest.value = R.o.tall;
     u.rough.value = noise;
     this.place.run(r, R.to);
+  }
+  /** Choose them all once more. */
+  anew() {
+    for (const R of this.rings) R.anew = true;
   }
   /** The land has changed under it. */
   again() {
