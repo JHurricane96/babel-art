@@ -13,7 +13,7 @@ export const LAMP = { value: 0.3 };
 const DECL = `attribute vec4 more; uniform vec3 siteAt; uniform vec4 shown; uniform float hangs, lamp; uniform vec3 eyeAt; uniform vec4 spinAt; uniform vec3 spinAxis; varying vec2 vFade; varying float vGlow, vPours; varying vec3 vRock;
     vec3 spun(vec3 v, float t) { float a = mod(spinAt.w * t, 6.2831853); return v * cos(a) + cross(spinAxis, v) * sin(a) + spinAxis * dot(spinAxis, v) * (1.0 - cos(a)); }
     vec3 blown(vec3 q, float t) { if (abs(more.x - 0.5) < 0.1) return more.y * more.y * (0.5 + 1.6 * gust) * vec3(blow.x + 0.35 * sin(t * 0.9 + q.y * 0.07), 0.0, blow.y + 0.35 * cos(t * 0.7 + q.y * 0.05)); if (more.x < 0.5 && more.y > 0.5) { vec2 w = q.xz + siteAt.xz; return vec3(0.0, 0.07 * sin(t * 1.1 + w.x * 0.22 + w.y * 0.1) + 0.05 * sin(t * 1.7 + w.y * 0.3), 0.0); } return more.x * more.y * 0.07 * (0.35 + gust) * vec3(sin(t * 2.6 + q.x * 0.9 + q.y), 0.5 * sin(t * 3.1 + q.z), sin(t * 2.2 + q.z * 0.8 + q.y)) + vec3(0.0, hangs * (0.55 * sin(t * 0.21 + siteAt.x * 0.01) + 0.2 * sin(t * 0.37)), 0.0); }`,
-  POSE = `{ float d = distance(siteAt.xz, eyeAt.xz); vFade = vec2(shown.x * smoothstep(shown.y - 20.0, shown.y, d + 0.01), shown.z > 0.0 ? smoothstep(shown.z - 20.0, shown.z, d) : 0.0); vGlow = more.w; vRock = position; vPours = abs(more.x - 0.5) < 0.1 ? more.y : -1.0; }
+  POSE = `{ float d = distance(siteAt.xz, eyeAt.xz); vFade = vec2(shown.x * smoothstep(shown.y - 20.0, shown.y, d + 0.01), shown.z > 0.0 ? smoothstep(shown.z - 20.0, shown.z, d) : 0.0); vGlow = more.w; vRock = position; vPours = abs(more.x - 0.5) < 0.1 ? more.y : abs(more.x - 0.25) < 0.1 ? -2.0 : -1.0; }
     n = normal; a = position + siteAt; p = a + blown(position, T);
     if (spinAt.w != 0.0) { n = spun(normal, T); p += spinAt.xyz + spun(position - spinAt.xyz, T) - position; }`,
   /** Nothing of it turns. */
@@ -40,6 +40,10 @@ const POURS = `if (vPours >= 0.0) { vec3 q = cameraPosition - transpose(mat3(vie
       side = smoothstep(0.0, 0.2, min(u, 1.0 - u) + 0.16 * (s2 - 0.5)), gone = mix(0.24, 0.66, pow(vPours, 0.65)) + 0.34 * (1.0 - side) + 0.75 * vColor.b; /* (blue: how much it is still the water it comes from; there it lies on that in single tongues) */
     if (body + 0.07 * (grain - 0.5) < gone) discard;
     diffuseColor.rgb = mix(mix(mix(vec3(0.05, 0.17, 0.36), vec3(0.3, 0.46, 0.66), smoothstep(0.48, 0.66, s2)), vec3(0.2, 0.36, 0.44), smoothstep(0.0, 0.1, vPours)), vec3(0.88, 0.95, 0.97), smoothstep(0.4, 0.62, body + 0.5 * smoothstep(0.02, 0.5, vPours) - 0.2 * (1.0 - smoothstep(0.0, 0.05, vPours)))); }`;
+/** Water that stands in a bowl of stone (a hot spring's): as clear as it looks from above, and the flatter one looks over it the more it is the sky, which trembles in it a little (never more than a third of it: its own color is what tells it). */
+const STANDS = `if (vPours < -1.5) { vec3 q = cameraPosition - transpose(mat3(viewMatrix)) * vViewPosition, v = normalize(q - cameraPosition); float far1 = 1.0 - smoothstep(20.0, 90.0, length(vViewPosition));
+    vec2 rip = vec2(vn3(vec3(q.xz * 1.7, windT * 0.5)), vn3(vec3(q.xz * 1.7 + 19.0, windT * 0.5 + 7.0))) - 0.5; vec3 n = normalize(vec3(0.16 * far1 * rip.x, 1.0, 0.16 * far1 * rip.y)), r = reflect(v, n); float fr = 0.03 + 0.34 * pow(1.0 - max(dot(-v, n), 0.0), 5.0);
+    diffuseColor.rgb *= 1.0 - fr; totalEmissiveRadiance += fr * mix(poolLow, poolTop, pow(smoothstep(0.0, poolBand, max(r.y, 0.0)), 0.7)); }`;
 /** Windows and lanterns give light of their own. */
 function glowing<M extends THREE.Material>(m: M): M {
   lit(m, [0.9, 2]);
@@ -49,7 +53,8 @@ function glowing<M extends THREE.Material>(m: M): M {
     skylit(sh);
     const at = "#include <emissivemap_fragment>";
     if (!sh.fragmentShader.includes(at) || !sh.fragmentShader.includes("#include <color_fragment>")) throw new Error("three's emissive light is put in another way now");
-    sh.fragmentShader = `varying float vGlow, vPours; uniform float lamp;\n${ROCK}\n${sh.fragmentShader.replace("void main() {", GRAIN).replace("#include <color_fragment>", `#include <color_fragment>\n diffuseColor.rgb = rocked(diffuseColor.rgb);\n${POURS}`).replace(at, `${at}\n totalEmissiveRadiance += vGlow * lamp * (vColor.b > vColor.r * 1.5 ? vColor * 2.4 : vec3(3.4, 1.9, 0.75)); if (vGlow > 0.5) diffuseColor.rgb *= 0.25 + min(0.75, lamp);`)}`;
+    Object.assign(sh.uniforms, { poolTop: SKY.top, poolLow: SKY.low, poolBand: SKY.skyBand });
+    sh.fragmentShader = `varying float vGlow, vPours; uniform float lamp, poolBand; uniform vec3 poolTop, poolLow;\n${ROCK}\n${sh.fragmentShader.replace("void main() {", GRAIN).replace("#include <color_fragment>", `#include <color_fragment>\n diffuseColor.rgb = rocked(diffuseColor.rgb);\n${POURS}`).replace(at, `${at}\n ${STANDS}\n totalEmissiveRadiance += vGlow * lamp * (vColor.b > vColor.r * 1.5 ? vColor * 2.4 : vec3(3.4, 1.9, 0.75)); if (vGlow > 0.5) diffuseColor.rgb *= 0.25 + min(0.75, lamp);`)}`;
   };
   return m;
 }

@@ -103,8 +103,8 @@ function merge(parts: Part[], detail: (p: Part) => number, ox: number, oy: numbe
       c = p.fx,
       s = -p.fz,
       e = p.size ?? 1,
-      // (falling water, half as much: works.ts, `POURS`. Its `wind` is how far down it has come)
-      leaf = m.kind === "foliage" ? 255 : m.kind === "water" ? 128 : 0,
+      // (falling water, half as much: works.ts, `POURS`. Its `wind` is how far down it has come. And water that stands, a quarter: `STANDS`)
+      leaf = m.kind === "foliage" ? 255 : m.kind === "water" ? 128 : m.kind === "pool" ? 64 : 0,
       glow = m.kind === "emissive" ? 255 : 0,
       X = p.on?.axis,
       lay = (u: number, v: number, w: number, at: number[]): [number, number, number] => {

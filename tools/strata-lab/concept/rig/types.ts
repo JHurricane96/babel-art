@@ -8,7 +8,7 @@ export interface MeshData {
   colors: Float32Array;
   indices?: Uint32Array;
   normals?: Float32Array;
-  kind?: "solid" | "foliage" | "bark" | "water" | "emissive";
+  kind?: "solid" | "foliage" | "bark" | "water" | "emissive" | "pool";
   wind?: Float32Array;
 }
 /** A model: code that makes a mesh (or several, one per material kind) from a seed and params. */
