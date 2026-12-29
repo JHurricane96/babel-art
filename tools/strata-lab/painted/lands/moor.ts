@@ -18,8 +18,9 @@ export interface Moor {
   tor?: { s: number; d: number; r: number; up: number; seed: number };
   tarn?: { s: number; d: number; long: number; broad: number; isle: number; seed: number };
   peat: { s: number; d: number }[]; huts: { s: number; d: number; seed: number }[]; stones: { s: number; d: number; seed: number }[]; lone: { s: number; d: number; tall: number }[];
-  /** What looms beside the way every two or three hundred metres: a stone or three, a pine by itself, a cairn, a wall that is left of a house. */
-  looms: { s: number; d: number; kind: "stone" | "three" | "pine" | "cairn" | "wall"; seed: number }[];
+  /** What looms beside the way every two or three hundred metres: a stone or three, a pine by itself or a clump of them bent by the wind, a cairn, a wall that is left of a house, an old field wall that goes along with the way for a while, blocks of granite. Near enough to be
+   * large: at 24 to 120 m they were specks on the heath (30 December 2026). */
+  looms: { s: number; d: number; kind: "stone" | "three" | "pine" | "cairn" | "wall" | "grove" | "oldwall" | "blocks"; seed: number }[];
   /** How high the heath swells, how far apart; how high the ridge far off. */
   swell: number; wide: number; ridge: number;
 }
@@ -52,11 +53,13 @@ function lay(seed: number, go: number): Moor {
   M.huts.push({ s: M.brooks[0] + (D.chance(0.5) ? 1 : -1) * D.from(70, 115), d: hand() * D.from(28, 44), seed: D.whole(0, 3) }); if (at.hut) M.huts.push({ s: at.hut, d: hand() * D.from(24, 60), seed: D.whole(0, 3) });
   for (const q of [D.from(120, 220), D.from(0.4, 0.6) * LONG, LONG - D.from(120, 260)]) M.stones.push({ s: q, d: hand() * D.from(6, 7.4), seed: D.whole(0, 5) });
   if (at.lone) { const n = D.whole(1, 3), h = hand(), d = D.from(14, 60); for (let i = 0; i < n; i++) M.lone.push({ s: at.lone + 14 * i, d: h * (d + 5 * (i % 2)), tall: D.from(3.8, 5.5) }); }
-  for (let q = 180 + D.from(0, 90); q < LONG - 120; q += D.from(150, 290)) {
-    const kind = D.pick(["stone", "stone", "three", "pine", "pine", "cairn", "wall"] as const), d = hand() * D.from(kind === "cairn" ? 12 : 24, kind === "wall" ? 70 : 120); if (M.looms.length && M.looms[M.looms.length - 1].kind === kind && D.chance(0.7)) continue;
+  // (one after another, never a gap for long: what may not stand in one place stands a little further on, or on the other side, and is another kind than the last. Dropped without anything in its place it left up to 1400 m of bare heath, 30 December 2026: sums/bare.ts)
+  const FAR: Record<string, [number, number]> = { stone: [9, 20], three: [12, 26], pine: [11, 26], grove: [18, 40], oldwall: [8, 14], blocks: [14, 30], cairn: [8, 12], wall: [16, 32] }, HOLDS: Record<string, number> = { oldwall: 34, blocks: 20, grove: 30 };
+  let was = ""; for (let q = 150 + D.from(0, 80), tries = 0; q < LONG - 120; ) {
+    const bog = M.bogs.some(([a2, c2]) => q > a2 - 20 && q < c2 + 20), kind = bog ? D.pick(["stone", "three", "pine"] as const) : D.pick(["stone", "three", "pine", "grove", "grove", "oldwall", "blocks", "blocks", "cairn", "wall", "wall"] as const), half = HOLDS[kind] ?? 8, d = hand() * D.from(...FAR[kind]);
     // (not before the great thing, nor in the wet)
-    if ([M.castle, M.ring, M.tor, M.tarn].some((o) => o && Math.abs(o.s - q) < 150 && (o.d === 0 || Math.sign(o.d) === Math.sign(d))) || M.bogs.some(([a2, c2]) => q > a2 + 60 && q < c2 - 60 && kind !== "stone") || M.brooks.some((k) => Math.abs(k - q) < 45)) continue;
-    M.looms.push({ s: q, d, kind, seed: D.whole(0, 5) });
+    if ((kind === was && kind !== "stone") || [M.castle, M.ring, M.tor, M.tarn].some((o) => o && Math.abs(o.s - q) < (o === M.tarn ? M.tarn!.long + 20 : 90) + half && (o.d === 0 || Math.sign(o.d) === Math.sign(d))) || M.brooks.some((k) => Math.abs(k - q) < 34 + half) || [...M.huts, ...M.peat].some((o) => Math.abs(o.s - q) < 26 + half && Math.sign(o.d) === Math.sign(d)) || (M.rows && q > M.rows.from - half - 10 && q < M.rows.to + half + 10)) { if (++tries % 5 === 0) q += 25; continue; }
+    M.looms.push({ s: q, d, kind, seed: D.whole(0, 5) }); was = kind; q += half + D.from(95, 190);
   }
   return M;
 }
@@ -115,7 +118,12 @@ export function moorMarks(): Piece[][] {
   for (const p of M.huts) out.push([{ model: "painted-moorhut", seed: p.seed, s: p.s, d: p.d, to: "out", round: toWay(p.d) + 0.2 }, { model: "painted-peatcut", seed: 1, s: p.s + 18, d: p.d + 6 * Math.sign(p.d), round: 1.2 }]);
   for (const p of M.stones) out.push([{ model: "painted-waystone", seed: p.seed % 3, s: p.s, d: p.d, to: "out", round: toWay(p.d) }]);
   for (const p of M.lone) out.push([{ model: "menhir", seed: Math.round(p.s) % 6, params: { h: p.tall }, s: p.s, d: p.d, round: p.s }]);
-  for (const p of M.looms) out.push(p.kind === "stone" ? [{ model: "menhir", seed: p.seed, params: { h: 3 + 0.5 * p.seed }, s: p.s, d: p.d, round: p.s }] : p.kind === "three" ? [0, 1, 2].map((i): Piece => ({ model: "menhir", seed: (p.seed + i) % 6, params: { h: 2.2 + 0.9 * ((i + p.seed) % 3) }, s: p.s + 3.4 * Math.cos(2.1 * i + p.s), d: p.d + 3.4 * Math.sin(2.1 * i + p.s), round: 2.1 * i }))
+  const pine = (p: Moor["looms"][number], i: number, s: number, d: number, h: number): Piece => ({ model: "onetree", seed: (p.seed + i) % 6, params: { kind: "cliff-pine", h }, s, d, round: p.s });
+  for (const p of M.looms) out.push(p.kind === "grove" ? Array.from({ length: 5 + (p.seed % 3) }, (_, i): Piece => { const k = Math.sign(p.d); return pine(p, i, p.s + 9 * (i - 2.5) + 5 * hash2(i, p.seed, 588), p.d + k * 13 * hash2(i, p.seed, 589), 7.5 + 4.5 * hash2(i, p.seed, 590)); })
+    // (in pieces, some of them gone: the heath goes through between)
+    : p.kind === "oldwall" ? Array.from({ length: 11 }, (_, i): Piece => ({ model: "fieldwall", seed: (p.seed + i) % 6, to: "out", s: p.s + 6.1 * (i - 5), d: p.d + Math.sign(p.d) * 2.2 * Math.sin(i / 2.6 + p.seed), round: 0.12 * Math.cos(i / 2.6 + p.seed) })).filter((_, i) => hash2(i, p.seed + M.seed, 591) > 0.24)
+    : p.kind === "blocks" ? Array.from({ length: 7 }, (_, i): Piece => ({ model: `painted-${["outcrop", "erratic", "boulder"][i % 3]}-granite`, seed: (p.seed + i) % 6, s: p.s + 34 * (hash2(i, p.seed, 592) - 0.5), d: p.d + Math.sign(p.d) * 16 * hash2(i, p.seed, 593), round: 2 * i, size: (i < 2 ? 1.2 : 0.8) + 0.7 * hash2(i, p.seed, 594) }))
+    : p.kind === "stone" ? [{ model: "menhir", seed: p.seed, params: { h: 3.8 + 0.5 * p.seed }, s: p.s, d: p.d, round: p.s }] : p.kind === "three" ? [0, 1, 2].map((i): Piece => ({ model: "menhir", seed: (p.seed + i) % 6, params: { h: 2.8 + 1.1 * ((i + p.seed) % 3) }, s: p.s + 3.4 * Math.cos(2.1 * i + p.s), d: p.d + 3.4 * Math.sin(2.1 * i + p.s), round: 2.1 * i }))
     : p.kind === "pine" ? [{ model: "onetree", seed: p.seed, params: { kind: "cliff-pine", h: 6 + 0.9 * p.seed }, s: p.s, d: p.d, round: p.s }] : p.kind === "cairn" ? [{ model: "cairn", seed: p.seed, s: p.s, d: p.d, size: 1.5 }] : [{ model: "ruin", seed: p.seed, s: p.s, d: p.d, to: "out", round: toWay(p.d), size: 0.95 }]);
   return out;
 }

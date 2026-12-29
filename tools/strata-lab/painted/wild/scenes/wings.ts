@@ -91,7 +91,7 @@ class Eagle extends Sky {
 }
 class Claws extends Sky {
   long = 24; private lock = -1; private c = { x: 0, y: 0, z: 0, a: 0 }; private free = false;
-  constructor(p: Planned, g: Place) { super(p, g); for (const i of [0, 1]) { const [x, z] = this.spot(i ? 15 : -15, 0), b = this.bird("eagle", x, 19, z, p.face + (i ? Math.PI / 2 : -Math.PI / 2)); b.round = { x: p.x, z: p.z, r: 15, h: 19, way: 1 }; } for (let i = 0; i < 200; i++) this.flying(); for (const b of this.birds) { b.t = 0; b.set(b.x, b.y, b.z, b.yaw); } }
+  constructor(p: Planned, g: Place) { super(p, g); for (const i of [0, 1]) { const [x, z] = this.spot(i ? 15 : -15, 0), b = this.bird("eagle", x, 16, z, p.face + (i ? Math.PI / 2 : -Math.PI / 2)); b.round = { x: p.x, z: p.z, r: 15, h: 16, way: 1 }; } for (let i = 0; i < 200; i++) this.flying(); for (const b of this.birds) { b.t = 0; b.set(b.x, b.y, b.z, b.yaw); } }
   about() { const [a, b] = this.birds, x = (a.x + b.x) / 2, z = (a.z + b.z) / 2; const y = (a.y + b.y) / 2 - this.g.height(x, z); return { x, z, r: this.lock >= 0 && !this.free ? 7 : clamp(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) * 0.6 + 3, 6, 18), y }; }
   says() { return this.b < 0 || this.lock < 0 ? "Two circle round each other" : this.free ? "And let go" : "Claws locked, and down"; }
   step() {
@@ -99,12 +99,12 @@ class Claws extends Sky {
     this.flying();
     if (this.lock >= 0 && !this.free) { // round and round their claws, wings half open, falling
       const u = t - this.lock, c = this.c, g = this.g.height(c.x, c.z), spin = 5.2 * sm(0, 0.8, u), fall = 6.5 * sm(0, 1.1, u); c.a += spin * TICK; c.y -= fall * TICK; const r = lerp(1.2, -0.08, sm(0, 0.6, u)) * a.size; [a, b].forEach((q, i) => { const s = i ? -1 : 1, x = c.x + Math.sin(c.a) * r * s, z = c.z + Math.cos(c.a) * r * s, y = c.y + 0.22 * Math.sin(c.a * 0.5) * s, k = 0.1 + 0.9 * sm(0.15, 0.9, u); (q.x += (x - q.x) * k), (q.y += (y - q.y) * k), (q.z += (z - q.z) * k); q.yaw += near(q.yaw, c.a + (i ? 0 : Math.PI)) * k; q.tip += (0.95 - q.tip) * 0.08; q.lean += (0.25 * Math.sin(u * 3 + i) - q.lean) * 0.1; });
-      if (c.y - g < 5.5 || u > 4.5) { this.free = true; [a, b].forEach((q, i) => { q.v = 2; q.round = { x: this.p.x + (i ? 14 : -14), z: this.p.z, r: 14, h: 19, way: 1 }; q.is("peels"); }); } }
+      if (c.y - g < 4.5 || u > 4.5) { this.free = true; [a, b].forEach((q, i) => { q.v = 2; q.round = { x: this.p.x + (i ? 14 : -14), z: this.p.z, r: 14, h: 16, way: 1 }; q.is("peels"); }); } }
   }
 }
 const wide = (p: Planned, g: Place) => (g.free(p.x, p.z, 4) ? 1 : 0), make = (C: new (p: Planned, g: Place) => Sky) => (p: Planned, g: Place, now: number) => { const s = new C(p, g); s.live(now); return s; };
 export const wings: Record<string, Scene> = {
-  vultures: { name: "vultures", size: "middle", clips: true, mixed: true, cast: [[["vulture", 3, 8]]], room: 9, near: 20, long: [40, 46], best: 9, needs: wide, make: make(Vultures) },
+  vultures: { name: "vultures", size: "middle", clips: true, mixed: true, cast: [[["vulture", 3, 8]]], room: 9, near: 14, long: [40, 46], best: 12, needs: wide, make: make(Vultures) },
   "from the air": { name: "from the air", size: "middle", clips: true, mixed: true, cast: [[["eagle", 1, 1], ["hare", 1, 4]], [["eagle", 1, 1]]], room: 18, long: [24, 28], best: 4, needs: wide, make: make(Eagle) },
-  "claws locked": { name: "claws locked", size: "middle", clips: true, mixed: true, cast: [[["eagle", 2, 2]]], room: 8, near: 34, long: [22, 26], best: 6, needs: () => 1, make: make(Claws) },
+  "claws locked": { name: "claws locked", size: "middle", clips: true, mixed: true, cast: [[["eagle", 2, 2]]], room: 8, near: 18, long: [22, 26], best: 6, needs: () => 1, make: make(Claws) },
 };
