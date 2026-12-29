@@ -49,6 +49,8 @@ export interface Planned {
   off?: number;
   /** Where that is then, if it has been tried: no bushes stand on the way there, nor before it. */
   spot?: [x: number, z: number];
+  /** It runs toward us, not the way we go. */
+  toward?: boolean;
   /** So long they lived before it began when it was gone through beforehand (s): the same in earnest, or they stand elsewhere by then. */
   lived?: number;
   /** What it was told of the road and of us then (stage.ts, `known`). */
@@ -113,7 +115,9 @@ export interface Scene {
   clips?: boolean;
   /** Birds by their clips, and beside them others that hang on the skeleton. */
   mixed?: boolean;
-  /** How far along its `face` it has gone by its best moment (m): it is put so much before the place, and goes the way we go. */
+  /** How far along its `face` it has gone by its best moment (m): it is put so much before the place, and goes the way we go. `either`: or so much beyond it, and comes toward us: whichever is seen better when it is gone through beforehand. */
+  either?: boolean;
+  /** (see `either`) */
   goes?: number | ((cast: [string, number][]) => number);
   /** Its middle lies no nearer to the road than that (m). */
   near?: number | ((cast: [kind: string, n: number][]) => number);
