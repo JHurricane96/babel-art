@@ -17,7 +17,7 @@ import { Thrown } from "./wild/thrown";
 import { type Show, Stage, drawn, part } from "./wild/stage";
 import { SCENES } from "./wild/scenes";
 import { Wayfarer } from "./wayfarer";
-import { BATHING, BOAT, BOAT2, BUFFALO, CARAVAN, DOGTEAM, EGRETS, FLAMINGOS, GIRAFFES, type Group, HAULER, HERONS, groupsOf } from "./wild/who";
+import { BATHING, BEAVERS, BOAT, BOAT2, BUFFALO, CARAVAN, CROCODILES, DOGTEAM, EGRETS, FLAMINGOS, GIRAFFES, type Group, HAULER, HERONS, HIPPOS, OTTERS, PELICANS, groupsOf } from "./wild/who";
 
 export type { Group };
 
@@ -779,8 +779,13 @@ export class Herds {
           for (let k = 0; k < 8 && waders === HERONS; k++) {
             const x = bx + Math.cos(k * 0.785) * 4.5,
               z = bz + Math.sin(k * 0.785) * 4.5;
-            if (this.shoal(x, z)) (waders = FLAMINGOS), (bank = [x, z, bs]);
+            if (this.shoal(x, z)) (waders = R(223) < 0.3 ? PELICANS : FLAMINGOS), (bank = [x, z, bs]);
           }
+        }
+        if (bank && waders === HERONS) {
+          const zone: number = BIOMES[biome]?.zone ?? -1, r = R(224);
+          if (HOT.has(zone)) waders = r < 0.3 ? CROCODILES : r < 0.6 && zone === ZONE.SAVANNA ? HIPPOS : HERONS;
+          else if (zone !== ZONE.TUNDRA && zone !== ZONE.ICE && zone !== ZONE.DESERT) waders = r < 0.22 ? OTTERS : r < 0.4 && (zone === ZONE.BOREAL || zone === ZONE.CONTINENTAL) ? BEAVERS : HERONS;
         }
         // (the flooded forest has its own)
         if (BIOMES[biome]?.name === "Flooded forest") {
@@ -793,11 +798,11 @@ export class Herds {
               if (ok(x, z)) at = [x, z, s];
             }
           if (at) (bank = at), (waders = down ? BATHING : BUFFALO);
-          else if (bank) waders = EGRETS;
+          else if (bank && waders === HERONS) waders = EGRETS;
         }
         if ((g && !ready(g)) || (bank && !ready(waders))) break; // (its kinds are being made)
         this.done.add(i);
-        if (bank) this.put(waders, bank[0], bank[1], bank[2], i, now, this.met1 || Math.hypot(bank[0] - w.x, bank[1] - w.z) > 90 || !this.inView(w, bank[0], bank[1]), i * 37 + 5, waders === FLAMINGOS ? this.shoal : waders === BUFFALO || waders === BATHING ? this.ford : waders === EGRETS ? this.wades : this.shore);
+        if (bank) this.put(waders, bank[0], bank[1], bank[2], i, now, this.met1 || Math.hypot(bank[0] - w.x, bank[1] - w.z) > 90 || !this.inView(w, bank[0], bank[1]), i * 37 + 5, waders === FLAMINGOS || waders === PELICANS ? this.shoal : waders === BUFFALO || waders === BATHING ? this.ford : waders === EGRETS ? this.wades : this.shore);
         if (!g) continue;
         if (GOERS.has(g)) {
           const from = [110, 75, 40].map((b) => w.at(Math.max(w.along, s0 - b))),
@@ -941,7 +946,7 @@ export class Herds {
       const come = h.soft ? 1 - Math.min(1, (now - h.since) / 3) : 0,
         go = h.until === undefined ? 0 : Math.min(1, (now - h.until) / 1.5),
         fade = Math.max(come, go);
-      h.band.tell(h.herd.animals.map((a, i): Seen => ({ at: (t) => a.at(t), size: a.size, who: h.who[i], fade })), now, this.g.origin, h.herd instanceof Wayfarer || h.herd instanceof Member ? this.g.tread : h.kind === "flamingo" || h.kind === "egret" ? this.sunk : h.kind === "buffalo-lying" ? this.couch : h.kind.startsWith("buffalo") ? this.belly : this.g.height);
+      h.band.tell(h.herd.animals.map((a, i): Seen => ({ at: (t) => a.at(t), size: a.size, who: h.who[i], fade })), now, this.g.origin, h.herd instanceof Wayfarer || h.herd instanceof Member ? this.g.tread : h.kind === "flamingo" || h.kind === "pelican" || h.kind === "egret" ? this.sunk : h.kind === "buffalo-lying" ? this.couch : h.kind.startsWith("buffalo") ? this.belly : this.g.height);
     }
   }
 }

@@ -19,6 +19,12 @@ export const HERONS: Group = [["heron", 1, 3]],
   CARIBOU: Group = [["caribou", 16, 34], ["caribou-calf", 2, 6]],
   MUSKOXEN: Group = [["muskox", 6, 13], ["muskox-calf", 1, 3]],
   FLAMINGOS: Group = [["flamingo", 9, 26]],
+  // at the water, now and then instead of herons or flamingos (herds.ts, `atBank`)
+  PELICANS: Group = [["pelican", 4, 11]],
+  HIPPOS: Group = [["hippo", 3, 7]],
+  CROCODILES: Group = [["crocodile", 1, 4]],
+  OTTERS: Group = [["otter", 2, 4]],
+  BEAVERS: Group = [["beaver", 1, 3]],
   /** In the flooded forest: white egrets in the shallows, and buffalo to their bellies in the water, now and then with an egret on its back. */
   EGRETS: Group = [["egret", 2, 6]],
   BUFFALO: Group = [["buffalo", 2, 4], ["buffalo-egret", 1, 1]],
