@@ -7,7 +7,7 @@ import { Four, STANCE, Soft } from "./four";
 import { COUNT, type V3, matrices, rigOf } from "./rig";
 const G = 9.81, DEG = Math.PI / 180, TAU2 = 2 * Math.PI, sm = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, near = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 /** What it is at while it goes or stands. */
-export type Is = "goes" | "grazes" | "looks" | "stalks" | "charges" | "howls" | "feeds" | "pants" | "sniffs" | "butts" | "drinks" | "roars" | "shakes" | "proud" | "sits" | "grooms";
+export type Is = "goes" | "grazes" | "looks" | "stalks" | "charges" | "howls" | "feeds" | "pants" | "sniffs" | "butts" | "drinks" | "roars" | "shakes" | "proud" | "sits" | "grooms" | "necks";
 /** Neck and nose of one who stands brow to brow (degrees up from level). */
 export const BUTTS: Record<string, [number, number]> = { stag: [-14, -84], caribou: [-20, -80], oryx: [-18, -92], bison: [-42, -84], muskox: [-22, -74], ibex: [4, -72], bighorn: [2, -66], buffalo: [-24, -78], cow: [-26, -80], wildebeest: [-28, -84], gazelle: [-16, -84], pronghorn: [-16, -84], goat: [0, -70] };
 /** The steps a scene is worked out in (s), and every how many of them its bones are kept. */
@@ -53,6 +53,8 @@ export class Body {
     else if (I === "roars") say({ much: 1, neck: c.look[0] * 0.4 + 6, nose: 24 + 5 * Math.sin(this.t * 17), turn, lowH: 0.03 * L, bow: 5, tail: 0.3, tailMuch: 1 });
     else if (I === "proud") say({ much: 1, neck: c.look[0] + 9, nose: c.look[1] - 10, turn, tail: 0.45, tailMuch: 1 });
     else if (I === "shakes") { const q = Math.sin(this.t * 27); say({ much: 1, neck: c.walk[0], nose: c.walk[1], roll: 9 * q, tilt: 30 * Math.sin(this.t * 27 - 1.2), tail: 0.3 + 0.2 * q, tailMuch: 1 }); }
+    // (a giraffe's neck swung at the other: `swing` -1 drawn back, 1 against it; `beside`: on which side that one stands)
+    else if (I === "necks") { const q = this.swing, back = clamp(-q), hit = clamp(q); say({ much: 1, neck: 60 - 16 * back - 38 * hit, nose: -20 + 10 * back - 22 * hit, turn: this.beside * (72 * hit - 62 * back), tilt: this.beside * (18 * hit - 10 * back), roll: this.beside * (-3 * back - 4 * hit), lowF: 0.03 * L * hit, tail: 0.3, tailMuch: 1 }); }
     // (its chin over the other's back, nibbling)
     else if (I === "grooms") say({ much: 1, neck: 14 + 3 * slow, nose: -44 + 7 * Math.sin(this.t * 13) * Math.max(0, Math.sin(this.t * 1.1 + this.seed)), turn: turn * 0.45, tail: 0.1 + 0.06 * slow, tailMuch: 1 });
     // (on its haunches: the hind legs folded under it, the fore legs straight; `howling`: head thrown back)
@@ -76,6 +78,7 @@ export class Body {
   }
   /** An elephant's trunk: how each quarter is to lean (degrees up from level, -90 hangs straight down, beyond -180 curled back to the mouth), and how far aside. */ nosing = [-78, -90, -96, -80]; noseSide = 0; private nose4 = [-78, -90, -96, -80].map((q, i) => new Soft(q, 5 - 0.4 * i)); private nose4side = new Soft(0, 4);
   /** Head thrown back, as it sits or stands. */ howling = false;
+  /** A giraffe's neck. */ swing = 0; beside: 1 | -1 = 1;
   /** How hard it pushes, head to head (0 to 1). */ strain = 0;
   /** Muzzle down to the water (m under or over the ground it stands on, its own size): the neck as far down as it goes, and the shoulders for the rest. */ water = 0; private drinks?: { pitch: number; low: number; neck: number; nose: number; splay: number; far: number };
   private drinking() { if (this.drinks) return this.drinks; const { b } = this.four.rig, L = this.four.rig.leg, h = b.head[b.head.length - 1], q = poseAt({ ...b, rests: false }, "graze", 0), long = this.kind === "giraffe" || this.kind === "elephant"; let low = 0, neck = q.neck, y = 1, far = 0; const nose = this.kind === "giraffe" ? -66 : long ? q.nose : Math.max(-85, q.nose - 6); for (let i = 0; i < 60 && y > this.water; i++) { if (this.kind === "giraffe") neck = Math.max(-62, 60 - i * 6); else neck = Math.max(-118, neck - 1); if (i > 8) low += 0.012 * L; const H = frame(b, { ...q, neck, nose, pitch: q.pitch - ((Math.atan2(low, this.four.D) / DEG) as number), rise: q.rise - low / 2 }).H; [far, y] = H(h[0], h[1]); if (low > (this.kind === "giraffe" ? 0.36 : 0.3) * L) break; } return (this.drinks = { pitch: q.pitch, low: low - q.rise, neck, nose, splay: this.kind === "giraffe" ? 0.42 * L : 0.25 * low, far: far - b.fore.at[0] }); }

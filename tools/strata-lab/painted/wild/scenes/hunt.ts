@@ -12,6 +12,7 @@ const HUNTERS: Record<string, { v: number; tires: number; long: number; near: nu
   lioness: { v: 1.42, tires: 0.03, long: 9, near: 13, from: 23, picks: 1.4, splits: 0.6, tries: [1, 2.6], cat: true }, lion: { v: 1.32, tires: 0.035, long: 7, near: 12, from: 22, picks: 1.4, splits: 0.5, tries: [1, 2.2], cat: true },
   tiger: { v: 1.45, tires: 0.035, long: 8, near: 10, from: 24, picks: 0.8, splits: 0.2, tries: [1, 2], cat: true }, leopard: { v: 1.5, tires: 0.04, long: 7, near: 9, from: 22, picks: 0.6, splits: 0.2, tries: [1, 2], cat: true }, "snow-leopard": { v: 1.5, tires: 0.04, long: 8, near: 9, from: 22, picks: 0.6, splits: 0.2, tries: [1, 2.5], cat: true }, jaguar: { v: 1.4, tires: 0.04, long: 6, near: 8, from: 20, picks: 0.5, splits: 0.1, tries: [1, 2], cat: true },
   cheetah: { v: 1.5, tires: 0.015, long: 11, near: 18, from: 29, picks: 0.8, splits: 0.1, tries: [1, 3], cat: true }, puma: { v: 1.5, tires: 0.04, long: 8, near: 10, from: 24, picks: 0.7, splits: 0.2, tries: [1, 2.4], cat: true },
+  hyena: { v: 1.22, tires: 0.009, long: 19, near: 18, from: 34, picks: 3, splits: 1.6, tries: [2, 4] }, coyote: { v: 1.25, tires: 0.014, long: 13, near: 15, from: 30, picks: 1.8, splits: 1, tries: [1, 3] }, jackal: { v: 1.3, tires: 0.016, long: 12, near: 14, from: 28, picks: 1.6, splits: 0.8, tries: [1, 3] },
   bear: { v: 1.15, tires: 0.02, long: 9, near: 18, from: 34, picks: 1.5, splits: 0.6, tries: [1, 1.9] }, "bear-white": { v: 1.1, tires: 0.02, long: 8, near: 16, from: 32, picks: 1.5, splits: 0.6, tries: [1, 1.9] },
 };
 const HERD_FIRST = /^(caribou|stag|hind)$/;
@@ -100,7 +101,7 @@ class Hunt extends Scene0 {
   }
 }
 export const hunt: Scene = {
-  name: "hunt", size: "great", cast: [[["caribou", 9, 18], ["wolf", 3, 6]], [["hind", 7, 12], ["wolf", 3, 5]], [["zebra", 7, 12], ["lioness", 2, 4]], [["wildebeest", 9, 16], ["lioness", 2, 4]], [["gazelle", 8, 16], ["cheetah", 1, 1]], [["ibex", 6, 11], ["snow-leopard", 1, 1]], [["hind", 5, 9], ["tiger", 1, 1]], [["bison", 8, 14], ["wolf", 4, 6]]], room: ROOM, from: Math.PI / 2, long: [38, 55], best: 17,
+  name: "hunt", size: "great", cast: [[["caribou", 9, 18], ["wolf", 3, 6]], [["hind", 7, 12], ["wolf", 3, 5]], [["zebra", 7, 12], ["lioness", 2, 4]], [["wildebeest", 9, 16], ["lioness", 2, 4]], [["gazelle", 8, 16], ["cheetah", 1, 1]], [["ibex", 6, 11], ["snow-leopard", 1, 1]], [["hind", 5, 9], ["tiger", 1, 1]], [["bison", 8, 14], ["wolf", 4, 6]], [["wildebeest", 9, 15], ["hyena", 3, 6]], [["pronghorn", 7, 12], ["coyote", 2, 4]], [["gazelle", 7, 12], ["jackal", 2, 3]], [["sheep", 7, 12], ["wolf", 2, 4]]], room: ROOM, from: Math.PI / 2, long: [38, 55], best: 17,
   needs: (p, g) => { let bad = 0, n = 0; const h0 = g.height(p.x, p.z); for (let i = 0; i < 24; i++) { const a = i * 2.4, r = ROOM * Math.sqrt((i + 0.5) / 24), x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r; n++; if (g.deep(x, z) > 0.1 || !g.free(x, z, 3) || Math.abs(g.height(x, z) - h0) > 0.22 * r + 1.5) bad++; } const u = 1 - bad / n; return u < 0.8 ? 0 : (u - 0.8) / 0.2; },
   make: (p, g, now) => { const s = new Hunt(p, g); s.live(now); return s; },
 };

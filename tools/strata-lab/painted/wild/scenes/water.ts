@@ -16,9 +16,9 @@ export function shoreOf(g: Place, x: number, z: number, far = 45, way?: number):
 }
 interface Act { size: Size; long: [number, number]; best: number; room: number; cast: [string, number, number][][]; water: boolean; says: (s: Water) => string }
 export const ACTS: Record<string, Act> = {
-  "a long drink": { size: "middle", long: [24, 38], best: 8, room: 17, water: true, says: (s) => (s.b < 5 ? "Down to the water" : "All in a row, and one keeps watch"), cast: [[["zebra", 5, 9]], [["wildebeest", 6, 12]], [["camel", 4, 8]], [["oryx", 4, 9]], [["horse-bay", 4, 7], ["horse-dun", 1, 3]], [["bison", 5, 9]], [["elephant", 4, 7]], [["hind", 4, 8]], [["gazelle", 6, 12]]] },
+  "a long drink": { size: "middle", long: [24, 38], best: 8, room: 17, water: true, says: (s) => (s.b < 5 ? "Down to the water" : "All in a row, and one keeps watch"), cast: [[["zebra", 5, 9]], [["wildebeest", 6, 12]], [["camel", 4, 8]], [["oryx", 4, 9]], [["horse-bay", 4, 7], ["horse-dun", 1, 3]], [["bison", 5, 9]], [["elephant", 4, 7]], [["hind", 4, 8]], [["gazelle", 6, 12]], [["rhino", 2, 4]], [["moose", 1, 1], ["moose-cow", 1, 2]], [["warthog", 3, 6]], [["yak", 5, 9]], [["tapir", 2, 3]]] },
   "spread to drink": { size: "small", long: [18, 28], best: 7, room: 15, water: true, says: () => "Legs apart, and down", cast: [[["giraffe", 2, 5]]] },
-  bathing: { size: "middle", long: [30, 46], best: 10, room: 20, water: true, says: () => "In, and water over their backs", cast: [[["elephant", 4, 8]], [["buffalo", 4, 8]]] },
+  bathing: { size: "middle", long: [30, 46], best: 10, room: 20, water: true, says: () => "In, and water over their backs", cast: [[["elephant", 4, 8]], [["buffalo", 4, 8]], [["hippo", 4, 8]], [["rhino", 2, 3]]] },
   "dust bath": { size: "middle", long: [20, 32], best: 6, room: 12, water: false, says: () => "Dust over their backs", cast: [[["elephant", 3, 7]]] },
   crossing: { size: "great", long: [34, 55], best: 14, room: 34, water: true, says: (s) => (s.b < s.first ? "Nobody wants to be the first" : "One goes, and all go"), cast: [[["wildebeest", 12, 20]], [["zebra", 8, 14]], [["caribou", 10, 18]], [["bison", 8, 14]], [["elephant", 4, 8]], [["horse-bay", 6, 10], ["horse-dun", 2, 4]]] },
 };
