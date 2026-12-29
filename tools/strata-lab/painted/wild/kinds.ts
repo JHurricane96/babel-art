@@ -114,7 +114,7 @@ export interface Scene {
   /** How far along its `face` it has gone by its best moment (m): it is put so much before the place, and goes the way we go. */
   goes?: number | ((cast: [string, number][]) => number);
   /** Its middle lies no nearer to the road than that (m). */
-  near?: number;
+  near?: number | ((cast: [kind: string, n: number][]) => number);
   /** From `begin` to its end (s): the shortest and longest; and when its best moment comes. */
   long: [number, number];
   best: number;
