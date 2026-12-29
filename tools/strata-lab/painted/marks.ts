@@ -3,13 +3,14 @@
 import { G, ground } from "../vista/land";
 import type { Params } from "../concept/models/types";
 import { CAPS, CAVE, HUTS, LAMPS } from "./caves";
-import { CANYON, COAST, DWELLINGS, TOWN, GREAT, ISLES, onRim, onStep, PASS, RIDGE, aloftWay, FLOOD, MOOR, OVERHANG, SPRING, canyonWay, coastEdge, overhangAt, rimAt, springGreen, springRun } from "./newlands";
+import { canyonMarks } from "./lands/canyon-things";
+import { COAST, GREAT, ISLES, onRim, onStep, PASS, RIDGE, aloftWay, FLOOD, MOOR, coastEdge } from "./newlands";
 import { hash2 } from "../vista/common";
 import { ropeWay } from "../concept/models/painted-canyon";
-import { type Placed, placed } from "./regions";
+import { type Placed, inCanyon, placed } from "./regions";
 
 /** One piece: how it is turned: its x goes on along the way, or out to the side (as `d` does), and so far round from there (radians); whether its foot is on the ground or at the water; and how much higher or lower. */
-interface Piece { model: string; seed?: number; params?: Params; s: number; d: number; /** ("world": as the world lies, for what is told in it: canyon.ts) */ to?: "on" | "out" | "world"; round?: number; /** As high as the ground so many metres behind it. */ foot?: number; /** ("rim": as high as the way is there; "air": as high as the way of the cliffs and islands is there, bridge or not) */ at?: "ground" | "water" | "rim" | "air"; up?: number; size?: number; afloat?: boolean }
+export interface Piece { model: string; seed?: number; params?: Params; s: number; d: number; /** ("world": as the world lies, for what is told in it: canyon.ts) */ to?: "on" | "out" | "world"; round?: number; /** As high as the ground so many metres behind it. */ foot?: number; /** ("rim": as high as the way is there; "air": as high as the way of the cliffs and islands is there, bridge or not) */ at?: "ground" | "water" | "rim" | "air"; up?: number; size?: number; afloat?: boolean }
 /** A house that hangs out over an island's edge, so many metres along its rim from where the way comes onto it (its foot as high as the turf two metres in). */
 const rimHouse = (k: number, side: 1 | -1, metres: number, seed: number): Piece => { const { ds, dd, turn } = onRim(k, side, metres); return { model: "edgehouse", seed, params: { lit: 0.6 }, s: ISLES[k].s + ds, d: ISLES[k].d + dd, to: "out", round: turn + (side < 0 ? Math.PI : 0), size: 1.3, foot: 2.6 }; };
 /** A pine that grows out over an island's edge. */
@@ -30,12 +31,6 @@ export const ROPE = (rim: number, gap: number) => {
     y = ropeWay(span, sag);
   return { span, sag, up, out: (k: number) => rim + gap / 2 + k * span, at: (u: number) => up + y(u) };
 };
-/** The houses of the town in the canyon's near wall: metres from its middle, metres to the side, which, how large (a round one is a tower). */
-const townHouses = (): Piece[] => ([[-77, -14.5, 1, 1.1], [-46, -16, 3, 1.25], [-19, -16.4, 0, 1.3], [-3, -17, 4, 1.2], [25, -16, 2, 1.25], [39.5, -17.4, 1, 1.3], [53, -15, -1, 1.55], [67, -15.4, 3, 1.15], [-52, -33.5, 4, 1.15], [-17, -34.4, 1, 1.2], [-3.5, -33, -1, 1.9], [23, -34.6, 0, 1.25], [36, -33.4, 3, 1.2], [49, -34.4, -1, 1.7], [60, -32.6, 1, 1.05]] as const)
-  .map(([ds, d, seed, size], i): Piece => (seed < 0 ? { model: "beehive", seed: 5, s: TOWN.s + ds, d, to: "out", size } : { model: "mudhouse", seed, params: { lit: 1, earth: ["#efdcb4", "#e2bf92", "#f2e2c2", "#d9a987"][i % 4] }, s: TOWN.s + ds, d, to: "out", round: 0.22 * (hash2(i, 5, 682) - 0.5), size }));
-/** Where the canyon's own models are told from: metres in, metres to the side, height over the rim. */
-export const SITS = { town: [CANYON.town, -20, CANYON.bench + 20], roof: [OVERHANG.s, overhangAt(0, 40)[1], OVERHANG.roof], spring: [CANYON.spring, -60, CANYON.bench] } as const;
-const sits = (model: string, [s, d, h]: readonly [number, number, number]): Piece => ({ model, s, d, to: "world", at: "rim", up: h - canyonWay(s) });
 /** The town at the foot of the great island's mountain: a house to each level place on its steps, their doors to the way and to the drop. */
 const GREATS = 2216, GARDENS = 3274;
 const town = (): Piece[] => ([[-62, 38, 1], [-40, 41, 0], [-16, 36, 2], [8, 40, 3], [30, 37, 1], [54, 42, 0], [82, 38, 2], [-52, 58, 3], [-26, 62, 1], [2, 58, 0], [26, 63, 2], [50, 60, 3], [76, 64, 1], [-34, 82, 0], [-6, 84, 2], [22, 83, 1], [48, 86, 3], [72, 84, 0], [104, 46, 3], [112, 70, 2]] as const).map(([ds, d, seed], i): Piece => { const u = ds + 5 * (hash2(i, 1, 692) - 0.5); return { model: "timberhouse", seed, params: { lit: 0.25 + 0.5 * hash2(i, 3, 692) }, s: GREATS + u, d: onStep(2, u, d), to: "out", round: Math.PI + 0.5 * (hash2(i, 4, 692) - 0.5) }; });
@@ -46,9 +41,6 @@ const loose = (): Piece[] => Array.from({ length: 120 }, (_, i): Piece => {
   const big = hash2(i, 1, 691) ** 1.8, s = 1240 + 2550 * hash2(i, 2, 691);
   return { model: "skystone", seed: 40 + i, params: { size: 3.2 + 12 * big, trees: big > 0.6 ? 1 : 0, isle: 1 }, s, d: (hash2(i, 3, 691) < 0.5 ? -1 : 1) * (30 + 120 * hash2(i, 4, 691) ** 1.4), at: "air", up: -58 + 105 * hash2(i, 5, 691), round: i };
 }).filter((p) => ISLES.every((o) => Math.hypot(p.s - o.s, p.d - o.d) > o.r * 1.25 + 2 * Number(p.params!.size))).filter((p) => !(p.s > 1880 && p.s < 2550 && p.d > 0 && p.d < 380) && !(p.s > 2900 && p.s < 3650 && p.d < 0)).slice(0, 44);
-/** Bananas and reeds on the garden steps, by the water and away from it, never in it nor by the house. */
-const garden = (): Piece[] => Array.from({ length: 90 }, (_, i): [number, number] => [-104 + 208 * hash2(i, 1, 671), -20 - 84 * hash2(i, 2, 671)]).filter(([a, d]) => springGreen(CANYON.spring + a, d, a, d) > 0.6 && Math.abs(a - springRun(d)) > 5 && Math.hypot(a - SPRING.house[0], d - SPRING.house[1]) > 11 && Math.hypot(a - SPRING.hut[0], d - SPRING.hut[1]) > 9)
-  .slice(0, 26).map(([a, d], i) => ({ model: "onetree", seed: i % 6, params: { kind: "banana", h: 2.4 + 2 * hash2(i, 3, 671) }, s: CANYON.spring + a, d, round: i }));
 const MARKS: Record<string, () => Piece[][]> = {
   "Sea cliffs": () => {
     const h1 = bay(900, 250), h2 = bay(2050, 250), f1 = head(1390, 30), f2 = head(2480, 40);
@@ -70,32 +62,7 @@ const MARKS: Record<string, () => Piece[][]> = {
       [{ model: "lighttower", seed: 3, s: f2, d: coastEdge(f2) - 14, to: "out", round: -Math.PI / 2, size: 1.2 }],
     ];
   },
-  "Great canyon": () => [
-    // (its wall's face lies 1.5 m behind its middle; one sees it from the bench)
-    [{ model: "giantbones", seed: 0, params: { wall: 0 }, s: CANYON.bones, d: -17.2, up: -0.4 },
-      // (and who digs them out)
-      { model: "folk-hoe", s: CANYON.bones - 11, d: -7.5, round: 2.4 }, { model: "folk-hoe-2", s: CANYON.bones + 5, d: -8.5, round: 1.7 }, { model: "folk-pails", s: CANYON.bones + 15, d: -6, round: 0.4 }],
-    // (from the rim over to a piece of the plain that was left standing: newlands.ts, `CANYON.lookout`)
-    ...[-1, 1].map((k): Piece[] => { const [ss, , gap, by] = CANYON.lookout, { span, sag, up, out } = ROPE(rimAt(ss + k * by), gap); return [{ model: "ropebridge", seed: 0, params: { span, sag }, up, s: ss + k * by, d: out(0), to: "out", at: "rim" }]; }),
-    [{ model: "cairn", seed: 2, s: CANYON.lookout[0] + 14, d: rimAt(CANYON.lookout[0] + 14) + CANYON.lookout[2] + 33, size: 1.4 }],
-    // (standing stones of the canyon's own beds, on the plain across from the rim, each alone in sight. Models, not land: newlands.ts, at `DRY`)
-    [{ model: "rocktower", seed: 1, s: 262, d: -66, round: 0.6 }],
-    [{ model: "rocktower", seed: 0, s: 745, d: -118, round: 2 }],
-    [{ model: "rocktower", seed: 3, s: 4690, d: -80, round: 1.2 }],
-    // (the spring that breaks out of the wall, and the gardens on the steps under it: a house, a store, palms, somebody at work)
-    [sits("canyonfalls", SITS.spring), { ...sits("canyonbrow", SITS.spring) }, ...SPRING.palms.map(([a, d], i): Piece => ({ model: "onetree", seed: i, params: { kind: "palm", h: 9 + 5 * hash2(i, 4, 671) }, s: CANYON.spring + a, d, round: i * 2 })), ...garden(),
-      { model: "mudhouse", seed: 2, params: { lit: 0.4 }, s: CANYON.spring + SPRING.house[0], d: SPRING.house[1], to: "out", round: 0.3 }, { model: "mudhouse", seed: 5, s: CANYON.spring + SPRING.hut[0], d: SPRING.hut[1], to: "out", round: -0.4 },
-      { model: "folk-hoe", s: CANYON.spring - 24, d: -27, round: 1.1 }, { model: "folk-hoe-2", s: CANYON.spring + 34, d: -47, round: 2.4 }, { model: "folk-pails", s: CANYON.spring - 14, d: -31, round: 0.2 }],
-    // the town in the near wall, through which one walks (newlands.ts, `TOWN`): its roof and its walls; the houses on the street and on the step behind them, by halves; what hangs out over the drop; what goes on there
-    [sits("townvault", SITS.town), sits("townwork", SITS.town)],
-    ...[-1, 1].map((k) => townHouses().filter((p) => Math.sign(p.s - TOWN.s + 0.5) === k)),
-    ...([[-66, 1, 22], [57, 2, 30]] as const).map(([ds, seed, drop]): Piece[] => [{ model: "hoist", seed, params: { drop }, s: TOWN.s + ds, d: TOWN.edge + 3, to: "out", foot: 4.5 }]),
-    [...[-46, 14, 40].map((ds, i): Piece => ({ model: "flagline", seed: i, params: { span: 19 + 2 * i, sag: 0.08 }, s: TOWN.s + ds, d: -3.5, to: "out", round: 0.16 * (i - 1), up: 11.2 + 0.7 * i })), ...[-76, -19, 26, 49, 74].map((ds, i): Piece => ({ model: "polelantern", seed: i, params: { lit: 1 }, s: TOWN.s + ds, d: i % 2 ? 6.2 : -7.4, to: "out", round: i % 2 ? Math.PI : 0 })), ...[-60, -27, 6, 43, 70].map((ds, i): Piece => ({ model: "polelantern", seed: i + 2, params: { lit: 1 }, s: TOWN.s + ds, d: i < 1 || i > 3 ? -21 : -29.6, to: "out" })), { model: "washline", seed: 1, s: TOWN.s - 9.5, d: -26.8, up: 7.6 }, { model: "washline", seed: 3, s: TOWN.s + 46, d: -9.4, up: 4.1, size: 0.9 }],
-    [["folk-tea", -14, -8.4, 0.2], ["folk-sit", -47, -8.2, 0.4], ["folk-pails", -27, -6.2, 0.1], ["folk-child", 5, -7, 2.2], ["folk-child-2", 7, -8.4, 0.6], ["folk-well", 30, -8.8, 1.2], ["folk-sit-2", 41, 3.9, 3.3], ["folk-pails-2", 62, -6.4, 3], ["folk-tea", 20, -27.6, 0.3], ["folk-sit", -70, 3.8, 3]].map(([model, ds, d, round]): Piece => ({ model: String(model), s: TOWN.s + Number(ds), d: Number(d), to: "out", round: Number(round) })),
-    [["stall", -24, -8.6, 0], ["pots", -20.5, -7.6, 1], ["crates", 27, -8.2, 0.4], ["stall", 34.5, -8.4, 0], ["pots", 37.6, -7.8, 2], ["handcart", -52, -7.2, 1.3], ["pots", 65, -8.6, 0.5], ["crates", -71, -8, 0.2]].map(([model, ds, d, round], i): Piece => ({ model: String(model), seed: i, s: TOWN.s + Number(ds), d: Number(d), to: "out", round: Number(round), size: 1.15 })),
-    // (the dwellings under the long overhang in the far wall, seen from the path across the gorge; lights in every one, for they are 380 m away and more)
-    [sits("canyonroof", SITS.roof), sits("canyonlights", SITS.roof), ...DWELLINGS.map(({ ds, q, w, h, round }, i): Piece => { const [s, d] = overhangAt(ds, q); return round ? { model: "beehive", seed: 5, s, d, to: "out", round: Math.PI, size: h / 4.4 } : { model: "mudhouse", seed: h > 8 ? 2 : i % 5, params: { lit: 1, earth: ["#efdcb4", "#e6cba0", "#f2e2c2"][i % 3] }, s, d, to: "out", round: Math.PI + 0.24 * (hash2(i, 5, 671) - 0.5), size: Math.max(w / 6, h / 8) }; })],
-  ],
+  "Great canyon": canyonMarks,
   "Misty moor": () => [
     [...ring(9, 13.5, MOOR.ring[0], MOOR.ring[1], (i) => ({ seed: i % 6, params: { h: 3.4 + ((i * 7) % 5) * 0.4 } })), { model: "trilithon", seed: 1, s: MOOR.ring[0], d: MOOR.ring[1], round: 0.5 }],
     // (two rows of stones that lead to it)
@@ -211,7 +178,8 @@ export function marksOf(name: string): Stood[] | undefined {
   const [land, nth] = name.split("/"),
     l = MARKS[land]?.()[Number(nth)];
   return l?.flatMap((p) => {
-    const o = placed(land, p.s, p.d);
+    // (in the canyon `d` goes toward the gorge, whichever side that lies on there)
+    const o = land === "Great canyon" ? inCanyon(p.s, p.d) : placed(land, p.s, p.d);
     if (!o) return [];
     const [ax, az] = p.to === "world" ? [1, 0] : p.to === "out" ? o.out : o.on,
       // (what is told by the side has its other side where that is mirrored: seen from the way it is the same)

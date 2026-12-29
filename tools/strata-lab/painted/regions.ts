@@ -9,7 +9,8 @@ import { KIND, fbm, hash2, hypot2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
 import { Top } from "../vista/aloft";
 import { CAVE, caveIn, caves } from "./caves";
-import { aloft, ALOFT, canyon, COAST, coast, coastEdge, flood, floodIn, floodYoung, floodStands, floodWood, isleLand, isleOutline, ISLES, isleTop, LONG, moor, type NewShape, openSide, pass, PASS, passRock, shoreAt, aloftWay, springGreen } from "./newlands";
+import { aloft, ALOFT, COAST, coast, coastEdge, flood, floodIn, floodYoung, floodStands, floodWood, isleLand, isleOutline, ISLES, isleTop, LONG, moor, type NewShape, openSide, pass, PASS, passRock, shoreAt, aloftWay } from "./newlands";
+import { canyon, handAt, layCanyon, setCanyon, springGreen } from "./lands/canyon";
 import { G, type LandData, RIVER, type Shaper, WANDER, baseAt, baseRound, ground, landFromWorld, setLand, shaped, tops, wander } from "../vista/land";
 import { STEP, bankOf, edgeOf } from "./wade";
 
@@ -176,6 +177,8 @@ function choose(w: World2D, coarse: [number, number][], coarseAt: number[], tria
     run = fits.map((f) => f.reduce((a, v) => (a.push(a[a.length - 1] + v), a), [0]));
   /** At how many places a country that is laid along the way has another part of the way where its own land should lie, 1200 m out to its open side: its sea or its lake begins there. (Where the way turned back sharply, the sea
    * came up to the flooded forest, and neither had room: on five of nine trial days, 2026-12-25.) */
+  // (where the way goes over the canyon, the gorge lies to both sides of it)
+  const across = orders.some((l) => l.includes(AT["Great canyon"])) && !!layCanyon(w.seed).crossing;
   const tight = (order: number[], from: number) => {
     let bad = 0, at = 0;
     const ends = order.map((q) => (at += share[q])), long = at;
@@ -188,7 +191,7 @@ function choose(w: World2D, coarse: [number, number][], coarseAt: number[], tria
         // (nor a lake or a sea of the world's own: it keeps its water and its shore, and the country has no land there)
         // (nor may the way come back beside it, on either side: on 27 December it did 2.5 km off, and the giant forest took 900 m out of the middle of the pass: the road fell 170 m there and rose again)
         for (let j = Math.floor(from / STEP); j < Math.min(pts.length, (from + long) / STEP); j++) if (Math.abs(j - i) * STEP > 5000 && Math.hypot(pts[j][0] - pts[i][0], pts[j][1] - pts[i][1]) < 2600) { bad++; break; }
-        const out = [-600, 0, 600, 1200, 1800].some((d) => { const c = cell(pts[i][0] + (d * side * (nz - pz)) / l, pts[i][1] - (d * side * (nx - px)) / l); return w.lake[c] > 0 || w.sea[c]; });
+        const out = (across && REGIONS[q].name === "Great canyon" ? [-1800, -1200, -600, 0, 600, 1200, 1800] : [-600, 0, 600, 1200, 1800]).some((d) => { const c = cell(pts[i][0] + (d * side * (nz - pz)) / l, pts[i][1] - (d * side * (nx - px)) / l); return w.lake[c] > 0 || w.sea[c]; });
         if (out) bad++;
       }
     });
@@ -250,6 +253,7 @@ export function countries(w: World2D, trial: Trial = false): LandData {
     L = landFromWorld(w);
   L.region = region;
   L.route = route;
+  if (route.parts.some((p) => REGIONS[p.region].name === "Great canyon")) L.scores = { "Great canyon": setCanyon(w.seed) };
   L.rivers = outside(L.rivers, region, w.n, w.cell);
   return L;
 }
@@ -1041,6 +1045,11 @@ export function placed(name: string, s: number, d: number): Placed | undefined {
   const [x, z, dx, dz] = o.way.spot(o.way.of(s)), out: [number, number] = [dz * o.side, -dx * o.side];
   return { x: x + out[0] * d, z: z + out[1] * d, on: [dx, dz], out, side: o.side };
 }
+/** A place in the great canyon, told from the way toward the gorge (`u` metres), whichever side that lies on there (lands/canyon.ts). */
+export function inCanyon(s: number, u: number): Placed | undefined {
+  const hand = handAt(s), o = placed("Great canyon", s, u * hand);
+  return o && (hand > 0 ? o : { ...o, out: [-o.out[0], -o.out[1]], side: -o.side as 1 | -1 });
+}
 /** The other way round: how far into such a country a place lies, and how far to its side. */
 export function told(name: string, x: number, z: number): [s: number, d: number] | undefined {
   const o = ways.get(AT[name] + 1);
@@ -1224,6 +1233,8 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
   let begun = 0;
   ways.clear();
   SEA = undefined;
+  // (the day's layout of a land that is made anew each day: which of its tries it was lies in the day's file)
+  if (L.route?.parts.some((p) => REGIONS[p.region].name === "Great canyon")) setCanyon(L.seed, L.scores?.["Great canyon"]);
   for (const p of L.route?.parts ?? []) {
     if (BYWAY[REGIONS[p.region].name]) {
       const a = begun,

@@ -2,7 +2,7 @@
   "extends": "../../tsconfig.json",
   "include": [
     "vista/*.ts",
-    "painted/*.ts",
+    "painted/*.ts", "painted/lands/*.ts",
     "atlas/*.ts",
     "../../engine/**/*.ts",
     "concept/rig/*.ts",
