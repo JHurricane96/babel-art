@@ -318,10 +318,11 @@ function resize() {
   else style = new Styler("paint", lw, lh, 0.75, smear);
   style.clear = clear;
 }
-/** What stands between a place and the sun: the land, and for who is outside the mountain over the caves, too. (At their way out the grass, the trees and the three were all but black at noon, for the eye did not open to a shade it knew nothing of; the tester, 2026-12-30.) */
-function mountains(p: { x: number; z: number }) { const r = roofs; return r && r.top(p.x, p.z) === -Infinity ? (x: number, z: number) => Math.max(grids.land(x, z), r.top(x, z)) : grids.land; }
 /** How much of what lies in front is in the sun (0 to 1): the sun toward `a`, `up` up for one along. */
-function sunny(p: { x: number; z: number; az: number }, a: number, up: number, height = (x: number, z: number) => grids.height(x, z), hills = mountains(p)) {
+function sunny(p: { x: number; z: number; az: number }, a: number, up: number, height = (x: number, z: number) => grids.height(x, z), hills = grids.land) {
+  // (at the caves' way out the mountain over them stands between us and the sun, and the land knows nothing of it: the grass, the trees and the three were all but black at noon, for the eye did not open to that shade; the tester, 2026-12-30. There what is near
+  // counts for most: it fills the lower half of the picture, before a valley in the sun. What lies under the rock is as it was)
+  const by = hills === grids.land && roofs && roofs.past(p.x, p.z) > -40 && roofs.past(p.x, p.z) < 260 ? roofs : undefined;
   let lit = 0,
     n = 0;
   for (const [d, r, k] of [[8, 0, 2], [20, 8, 2], [30, -12, 2], [60, 20, 2], [90, -30, 1.5], [150, 0, 1.5], [260, 70, 1], [260, -70, 1], [500, 0, 1], [900, 200, 1], [900, -200, 1], [1800, 0, 1]]) {
@@ -330,8 +331,10 @@ function sunny(p: { x: number; z: number; az: number }, a: number, up: number, h
       h = height(x, z) + 1.5;
     let free = 1;
     for (let t = 12; t < 12000; t *= 1.25) if (hills(x + Math.sin(a) * t, z + Math.cos(a) * t) > h + up * t) (free = 0), (t = 1e9);
-    lit += free * k;
-    n += k;
+    if (by && by.top(x, z) === -Infinity) for (let t = 6; t < 320 && free; t += 6) if (by.top(x + Math.sin(a) * t, z + Math.cos(a) * t) > h + up * t) free = 0;
+    const m = by && d < 40 ? 6 * k : k;
+    lit += free * m;
+    n += m;
   }
   return lit / n;
 }
