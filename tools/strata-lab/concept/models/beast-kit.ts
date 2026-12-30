@@ -116,6 +116,9 @@ export interface Ring {
   down: number;
   col: V3;
 }
+/** The colour of hair seen from a step away: a lock of it (rooted a little inside the skin) starts in the colour of that skin and takes the light as the skin does that faces `out`, so that many are one coat and not so many quills; it is soft at its end. */
+export type Soft = V3 & { skin: V3; out: V3 };
+export const soft = (c: V3, skin: V3, out: V3): Soft => Object.assign([...c] as V3, { skin, out });
 export interface Kit {
   B: (x: number, y: number, z?: number) => V3;
   /** Where its coat is: at x along the trunk, `up` round it (-1 under, 1 on top), on one side. */
@@ -130,7 +133,7 @@ export interface Kit {
   /** A thin sheet with two faces over rows of points (an ear): rows go down it, points out from where it is held. */
   sheet: (rows: V3[][], thick: number, c: (out: number, down: number, face: number) => V3, swing?: number) => void;
   /** A lock of hair: from a root, along a way it falls, so long and so thick. `swing`: how far its tip is moved by the card. */
-  lock: (root: V3, way: V3, long: number, thick: number, c: V3, swing?: number, fall?: number) => void;
+  lock: (root: V3, way: V3, long: number, thick: number, c: V3 | Soft, swing?: number, fall?: number) => void;
 }
 
 export const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
@@ -505,7 +508,7 @@ export function skins(m: Mesh, flow: number[], R: () => number, detail: number) 
       throw new Error("no such place on a skin");
     }, own);
   };
-  const tubes = (pts: V3[], rs: number[], c: (i: number) => V3, sides: number, along: (i: number) => number, stiff = false) => {
+  const tubes = (pts: V3[], rs: number[], c: (i: number) => V3, sides: number, along: (i: number) => number, stiff = false, face?: V3) => {
       const own = R(),
         // (what is thin and hard says so: it is bent as it is swung, never made thicker; ../stage/flow.ts, `PULLED`)
         id = stiff ? -0.02 : own,
@@ -517,7 +520,7 @@ export function skins(m: Mesh, flow: number[], R: () => number, detail: number) 
             row = Array.from({ length: sides }, (_, k) => {
               const a = (k / sides) * TAU,
                 n = add(add([0, 0, 0], s, Math.cos(a)), e, Math.sin(a));
-              return m.v(add(q, n, rs[i]), c(i), norm(n));
+              return m.v(add(q, n, rs[i]), c(i), norm(face ? add(face, n, 0.12) : n));
             });
           seen(along(i), id);
           return row;
@@ -529,6 +532,18 @@ export function skins(m: Mesh, flow: number[], R: () => number, detail: number) 
     lock: (root, way, long, thick, c, swing = 0, fall = 0) => {
       const n = [2, 3, 4][detail],
         d = norm(way);
+      if ("skin" in c) {
+        const at = [[0, 0.5, 1], [0, 0.35, 0.72, 1], [0, 0.25, 0.52, 0.8, 1]][detail];
+        return tubes(
+          at.map((s) => add(add(root, d, long * s), [0, -1, 0], fall * long * s * s)),
+          at.map((s) => thick * (s === 1 ? 0.24 : 1 - 0.45 * smooth(0.3, 1, s))),
+          (i) => mix(c.skin, tone(c, 0.96 + 0.08 * at[i]), smooth(0, 0.55, at[i])),
+          3,
+          (i) => swing * at[i],
+          false,
+          norm(c.out),
+        );
+      }
       tubes(
         Array.from({ length: n + 1 }, (_, i) => {
           const s = i / n;
@@ -836,3 +851,22 @@ export const tail = (k: Kit, x: number, y: number, long: number, thick: number, 
     k.lock(at(s), add(norm(d), [0, 0, k.R() - 0.5], 0.35), tuft * (0.8 + 0.4 * k.R()), thick * 1.5, tone(hair, 0.85 + 0.3 * k.R()), long * 0.5 + tuft, 0.1);
   });
 };
+/** Hair down the underside of a neck, from `from` to `to` along it: it grows out of the skin all round the throat, lies partly along it and hangs, in every pose. `long` and `thick` in metres. */
+export function throat(k: Kit, neck: Slice[], [from, to]: [number, number], count: number, long: number, thick: number, c: V3, skin: V3, swing = 0.08) {
+  const at = (s: number) => {
+    const j = clamp(neck.findIndex((r) => r[0] >= s), 1, neck.length - 1),
+      [a, b] = [neck[j - 1], neck[j]],
+      f = clamp((s - a[0]) / (b[0] - a[0]));
+    return [1, 2, 4].map((i) => lerp(a[i] as number, b[i] as number, f));
+  };
+  each(count, (t, i) => {
+    const s = lerp(from, to, t),
+      [mid, half, down] = at(s),
+      a = 1.9 * (((i * 0.618034) % 1) - 0.5),
+      root = k.N(s, mid - 0.82 * down * Math.cos(a), 0.82 * half * Math.sin(a)),
+      out = norm(sub(k.N(s, mid - down * Math.cos(a), half * Math.sin(a)), k.N(s, mid))),
+      // down, and mostly along the skin rather than off it
+      way = add([-0.08, -1, 0.3 * (k.R() - 0.5)], out, 0.75 * Math.min(0, out[1]));
+    k.lock(root, way, long * (0.6 + 0.4 * Math.sin(Math.PI * (0.15 + 0.7 * t))) * (0.7 + 0.6 * k.R()), thick, soft(tone(c, 0.94 + 0.12 * k.R()), skin, out), swing, 0.05);
+  });
+}

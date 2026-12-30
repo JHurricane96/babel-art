@@ -1,7 +1,7 @@
 // The grazing animals of the woods (red deer, a stag and a hind), the north (caribou), the mountains (ibex) and the desert
 // (camel). Built and posed as the others are (beast-kit.ts).
 import { hex, lerp, mix, smooth, sub, tone, type V3 } from "./mesh";
-import { add, each, ears, tail, type Build, type Kit, type Leg, type Slice } from "./beast-kit";
+import { add, each, ears, soft, tail, throat, type Build, type Kit, type Leg, type Slice } from "./beast-kit";
 
 /** A way in the head's own frame: forward, up, out. */
 const inHead = (k: Kit, f: number, up: number, z: number): V3 => sub(k.H(f, up, z), k.H(0, 0));
@@ -123,6 +123,7 @@ const HD = 0.9,
 // ---- The caribou, 1.15 m at the shoulder: grey brown, with a pale neck and mane carried low, a pale line along the flank, broad
 // hooves, and antlers that sweep back, up and over.
 const CB = { coat: hex("#62584f"), pale: hex("#b4ac9e"), under: hex("#a29a8c"), leg: hex("#463f3a"), face: hex("#544a43"), nose: hex("#8d857a"), horn: hex("#5f5349") };
+const CARIBOU_NECK: Slice[] = [[-0.16, -0.01, 0.12, 0.12, 0.18, mix(CB.pale, CB.coat, 0.3)], [0.15, 0, 0.13, 0.155, 0.22, mix(CB.pale, CB.coat, 0.1)], [0.45, 0, 0.108, 0.126, 0.18, CB.pale], [0.75, 0, 0.088, 0.1, 0.13, mix(CB.pale, CB.coat, 0.25)], [1, 0, 0.074, 0.084, 0.094, mix(CB.pale, CB.coat, 0.6)]];
 const CARIBOU: Build = {
   coat: CB.coat,
   under: CB.under,
@@ -142,7 +143,7 @@ const CARIBOU: Build = {
   mark: (x, up, own) => mix(own, CB.pale, Math.max(0.6 * smooth(-0.62, -0.46, up) * smooth(-0.16, -0.26, up) * smooth(-0.5, -0.25, x), 0.92 * smooth(0.26, 0.66, x - 0.16 * up + 0.03 * Math.sin(up * 9)))),
   hind: { at: [-0.54, 0.945], z: 0.135, len: [0.285, 0.335, 0.305, 0.13], r: [[0.115, 0.195], [0.08, 0.115], [0.04, 0.058], [0.031, 0.037], [0.041, 0.048], [0.054, 0.068]], low: CB.leg, hoof: hex("#231f1d") },
   fore: { at: [0.42, 0.85], z: 0.12, len: [0.225, 0.31, 0.265, 0.13], r: [[0.097, 0.16], [0.074, 0.098], [0.039, 0.045], [0.03, 0.034], [0.041, 0.046], [0.054, 0.067]], low: CB.leg, hoof: hex("#231f1d") },
-  neck: { at: [0.46, 1], long: 0.6, lie: 6, r: [[-0.16, -0.01, 0.12, 0.12, 0.18, mix(CB.pale, CB.coat, 0.3)], [0.15, 0, 0.13, 0.155, 0.22, mix(CB.pale, CB.coat, 0.1)], [0.45, 0, 0.108, 0.126, 0.18, CB.pale], [0.75, 0, 0.088, 0.1, 0.13, mix(CB.pale, CB.coat, 0.25)], [1, 0, 0.074, 0.084, 0.094, mix(CB.pale, CB.coat, 0.6)]] },
+  neck: { at: [0.46, 1], long: 0.6, lie: 6, r: CARIBOU_NECK },
   head: [
     [-0.07, 0.005, 0.047, 0.054, 0.062, CB.coat],
     [0, 0.015, 0.082, 0.085, 0.095, CB.coat],
@@ -176,7 +177,7 @@ const CARIBOU: Build = {
         CB.horn,
       );
     ears(k, -0.045, 0.035, 0.06, 0.13, 0.034, CB.coat, 0.12);
-    each([7, 18, 44][k.detail], (t) => k.lock(k.N(lerp(-0.05, 0.95, t), lerp(-0.18, -0.09, t), 0.15 * (k.R() - 0.5)), [-0.2, -1, 0.5 * (k.R() - 0.5)], 0.17 + 0.09 * k.R(), [0.052, 0.04, 0.03][k.detail], tone(CB.pale, 0.86 + 0.24 * k.R()), 0.12));
+    throat(k, CARIBOU_NECK, [-0.05, 0.93], [9, 28, 84][k.detail], 0.25, [0.052, 0.034, 0.021][k.detail], CB.pale, CB.pale, 0.1);
     tail(k, -0.78, 1.07, 0.14, 0.024, CB.pale, CB.pale, 0.2, 0.06);
   },
 };
@@ -223,13 +224,14 @@ const IBEX: Build = {
       k.rod(Array.from({ length: n + 1 }, (_, i) => at(i / n)), Array.from({ length: n + 1 }, (_, i) => 0.037 * (1 - 0.88 * (i / n) ** 1.5) * (i % 2 && i < n - 2 ? 1.16 : 0.94)), (i) => tone(IX.horn, i % 2 ? 1.2 : 0.8));
     }
     ears(k, -0.035, 0.02, 0.05, 0.12, 0.024, IX.coat, 0.1);
-    each([3, 5, 9][k.detail], (t) => k.lock(k.H(0.1 + 0.05 * t, -0.07, 0.03 * (k.R() - 0.5)), [-0.1, -1, 0], 0.11 + 0.05 * k.R(), [0.024, 0.02, 0.014][k.detail], IX.dark, 0.08));
+    each([3, 5, 9][k.detail], (t) => k.lock(k.H(0.1 + 0.05 * t, -0.05, 0.03 * (k.R() - 0.5)), [-0.1, -1, 0], 0.13 + 0.05 * k.R(), [0.024, 0.02, 0.015][k.detail], soft(IX.dark, IX.dark, [0.3, -0.3, k.R() - 0.5]), 0.08));
     tail(k, -0.545, 0.86, 0.12, 0.017, IX.coat, IX.dark, 0.2, 0.05);
   },
 };
 
 // ---- The camel, 1.85 m at the shoulder and 2.1 at its one hump: long legs, a neck that dips and rises, wool on hump, throat and shoulder.
 export const CM = { coat: hex("#97826b"), wool: hex("#5e4d3f"), under: hex("#a8957d"), leg: hex("#8a7763"), foot: hex("#5b4d42"), nose: hex("#7a6757") };
+const CAMEL_NECK: Slice[] = [[-0.2, 0, 0.185, 0.22, 0.3], [0.1, 0, 0.162, 0.185, 0.25], [0.36, 0, 0.115, 0.13, 0.17], [0.7, 0, 0.082, 0.097, 0.11], [1, 0, 0.073, 0.084, 0.085]];
 export const camel = (CM: Record<"coat" | "wool" | "under" | "leg" | "foot" | "nose", V3>, laden = false): Build => ({
   coat: CM.coat,
   under: CM.under,
@@ -248,7 +250,7 @@ export const camel = (CM: Record<"coat" | "wool" | "under" | "leg" | "foot" | "n
   mark: (x, up, own) => mix(own, CM.wool, Math.max(0.9 * smooth(0.1, 0.62, up + 0.05 * Math.sin(x * 31)) * smooth(-0.5, -0.24, x) * smooth(0.34, 0.12, x), 0.6 * smooth(0.36, 0.66, x + 0.1 * up))),
   hind: { at: [-0.68, 1.42], z: 0.165, len: [0.44, 0.51, 0.45, 0.17], r: [[0.135, 0.225], [0.092, 0.13], [0.053, 0.072], [0.037, 0.043], [0.047, 0.054], [0.078, 0.108]], low: CM.leg, hoof: CM.foot },
   fore: { at: [0.52, 1.26], z: 0.17, len: [0.33, 0.49, 0.37, 0.17], r: [[0.115, 0.19], [0.092, 0.118], [0.062, 0.068], [0.039, 0.045], [0.049, 0.054], [0.08, 0.108]], low: CM.leg, hoof: CM.foot },
-  neck: { at: [0.68, 1.42], long: 1.15, lie: -16, r: [[-0.2, 0, 0.185, 0.22, 0.3], [0.1, 0, 0.162, 0.185, 0.25], [0.36, 0, 0.115, 0.13, 0.17], [0.7, 0, 0.082, 0.097, 0.11], [1, 0, 0.073, 0.084, 0.085]] },
+  neck: { at: [0.68, 1.42], long: 1.15, lie: -16, r: CAMEL_NECK },
   // wool down the underside of its neck
   nape: (s, up, own) => mix(own, CM.wool, Math.max(0.6 * smooth(0.3, 0, s), 0.7 * smooth(-0.1, -0.7, up) * smooth(1, 0.7, s))),
   head: [
@@ -266,9 +268,9 @@ export const camel = (CM: Record<"coat" | "wool" | "under" | "leg" | "foot" | "n
   more(k) {
     ears(k, -0.05, 0.075, 0.06, 0.1, 0.028, CM.wool, -0.3);
     // wool on the crown of its hump, along its throat, over its shoulders
-    if (!laden) each([5, 14, 36][k.detail], (t) => k.lock(k.B(lerp(-0.2, 0.14, t), 2.045 - 1.6 * (lerp(-0.2, 0.14, t) + 0.04) ** 2, 0.16 * (k.R() - 0.5)), [-0.9, 0.15 - 0.5 * k.R(), 1.2 * (k.R() - 0.5)], 0.11 + 0.06 * k.R(), [0.06, 0.045, 0.032][k.detail], tone(CM.wool, 0.85 + 0.35 * k.R()), 0.05, 0.4));
-    each([5, 13, 34][k.detail], (t) => k.lock(k.N(lerp(0.02, 0.8, t), lerp(-0.18, -0.09, t), 0.12 * (k.R() - 0.5)), [-0.2, -1, 0.4 * (k.R() - 0.5)], 0.14 + 0.08 * k.R(), [0.05, 0.04, 0.03][k.detail], tone(CM.wool, 0.9 + 0.35 * k.R()), 0.1));
-    each([2, 5, 10][k.detail], (t) => k.lock(k.H(0.05 * t - 0.03, 0.09, 0.1 * (k.R() - 0.5)), inHead(k, -0.6, 0.6, k.R() - 0.5), 0.07 + 0.04 * k.R(), 0.022, CM.wool, 0.02));
+    if (!laden) each([5, 14, 36][k.detail], (t) => k.lock(k.B(lerp(-0.2, 0.14, t), 2.025 - 1.6 * (lerp(-0.2, 0.14, t) + 0.04) ** 2, 0.16 * (k.R() - 0.5)), [-0.9, 0.15 - 0.5 * k.R(), 1.2 * (k.R() - 0.5)], 0.11 + 0.06 * k.R(), [0.055, 0.042, 0.032][k.detail], soft(tone(CM.wool, 0.9 + 0.2 * k.R()), CM.wool, [0, 1, 0]), 0.03, 0.5));
+    throat(k, CAMEL_NECK, [0, 0.82], (laden ? [5, 13, 39] : [8, 28, 84])[k.detail], 0.23, (laden ? [0.07, 0.048, 0.03] : [0.055, 0.036, 0.022])[k.detail], CM.wool, mix(CM.coat, CM.wool, 0.75));
+    each([2, 5, 10][k.detail], (t, i) => k.lock(k.H(0.09 * t - 0.05, 0.065, 0.1 * (((i * 0.618) % 1) - 0.5)), inHead(k, -1, 0.35, 0.8 * (k.R() - 0.5)), 0.08 + 0.03 * k.R(), [0.03, 0.026, 0.02][k.detail], soft(CM.wool, CM.wool, sub(k.H(0, 1), k.H(0, 0))), 0.01, 0.2));
     tail(k, -0.98, 1.62, 0.55, 0.024, CM.coat, CM.wool, 0.6, 0.12);
   },
 });

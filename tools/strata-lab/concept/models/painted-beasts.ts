@@ -3,7 +3,7 @@
 import { moreCalves } from "./painted-calves-more";
 import { WET_BEASTS } from "./painted-beasts-wet";
 import { clamp, hex, lerp, mix, rng, smooth, sub, tone, type V3 } from "./mesh";
-import { add, build, each, ears, frame, poseAt, tail, type Build, type ClipName, type Posed } from "./beast-kit";
+import { add, build, each, ears, frame, poseAt, soft, tail, throat, type Build, type ClipName, type Posed, type Slice } from "./beast-kit";
 import { FAR_BEASTS } from "./painted-beasts-far";
 import { GREAT_BEASTS } from "./painted-beasts-great";
 import { HORSES } from "./painted-horses";
@@ -31,6 +31,7 @@ export { CLIPS, beastBudget, type Clip, type ClipName, type Posed } from "./beas
 // ---- The steppe's: the bison, 1.8 m at the hump, tawny over the shoulder and near black at the head.
 const HORN = hex("#3a332f"),
   BI = { coat: hex("#4b4039"), cape: hex("#6f6254"), dark: hex("#2f2a29"), beard: hex("#262221") };
+const BISON_NECK: Slice[] = [[-0.2, 0, 0.24, 0.3, 0.32, BI.dark], [0.2, 0, 0.3, 0.3, 0.38, BI.dark], [0.62, 0.01, 0.26, 0.26, 0.33, BI.dark], [1, 0, 0.21, 0.23, 0.26, BI.dark]];
 const BISON: Build = {
   coat: BI.coat,
   under: hex("#352d2a"),
@@ -55,7 +56,7 @@ const BISON: Build = {
   },
   hind: { at: [-0.8, 1.08], z: 0.2, len: [0.37, 0.4, 0.31, 0.13], r: [[0.16, 0.27], [0.115, 0.165], [0.056, 0.082], [0.044, 0.054], [0.056, 0.062], [0.07, 0.078]], low: tone(BI.dark, 1.1), hoof: hex("#1f1a18") },
   fore: { at: [0.5, 0.9], z: 0.19, len: [0.27, 0.35, 0.22, 0.12], r: [[0.15, 0.25], [0.115, 0.15], [0.07, 0.078], [0.048, 0.056], [0.058, 0.064], [0.072, 0.08]], low: BI.dark, hoof: hex("#1f1a18") },
-  neck: { at: [0.62, 1.14], long: 0.56, lie: -8, r: [[-0.2, 0, 0.24, 0.3, 0.32, BI.dark], [0.2, 0, 0.3, 0.3, 0.38, BI.dark], [0.62, 0.01, 0.26, 0.26, 0.33, BI.dark], [1, 0, 0.21, 0.23, 0.26, BI.dark]] },
+  neck: { at: [0.62, 1.14], long: 0.56, lie: -8, r: BISON_NECK },
   head: [
     [-0.16, 0.02, 0.12, 0.16, 0.16, BI.beard],
     [-0.02, 0.04, 0.21, 0.23, 0.22, BI.beard],
@@ -76,21 +77,21 @@ const BISON: Build = {
       // the hair of its fore legs
       each([4, 9, 18][k.detail], (t, i) => {
         const x = 0.42 + 0.2 * ((i * 0.618) % 1);
-        k.lock(k.B(x, 0.88 - 0.12 * t, (0.17 + 0.09 * k.R()) * s), [-0.05 + 0.1 * k.R(), -1, 0.12 * s], 0.24 + 0.1 * k.R(), 0.05, tone(BI.dark, 0.9 + 0.3 * k.R()), 0.1);
+        k.lock(k.B(x, 0.93 - 0.12 * t, (0.17 + 0.07 * k.R()) * s), [-0.05 + 0.1 * k.R(), -1, 0.08 * s], 0.28 + 0.12 * k.R(), [0.06, 0.05, 0.036][k.detail], soft(tone(BI.dark, 0.95 + 0.2 * k.R()), BI.dark, [0.3, -0.2, s]), 0.08);
       });
     }
     ears(k, -0.06, 0.06, 0.19, 0.15, 0.036, BI.dark, 0.35);
     // the cap between its horns, the beard, and the mane down its throat and chest
     each([4, 9, 20][k.detail], (t) => k.lock(k.H(-0.1 + 0.16 * k.R(), 0.2, 0.3 * (t - 0.5)), k.H(1, 0.35 + 0.5 * k.R(), t - 0.5).map((v, i) => v - k.H(0, 0, 0)[i]) as V3, 0.13 + 0.08 * k.R(), 0.045, tone(BI.beard, 0.9 + 0.5 * k.R()), 0.03));
-    each([5, 11, 24][k.detail], (t) => k.lock(k.H(0.05 + 0.24 * k.R(), -0.13, 0.22 * (t - 0.5)), [-0.15, -1, 0.3 * (t - 0.5)], 0.17 + 0.1 * k.R(), 0.05, tone(BI.beard, 0.8 + 0.4 * k.R()), 0.22));
-    each([6, 14, 30][k.detail], (t) => k.lock(k.N(lerp(-0.1, 0.95, t), lerp(-0.36, -0.2, t), 0.26 * (k.R() - 0.5)), [-0.1, -1, 0.4 * (k.R() - 0.5)], 0.2 + 0.13 * k.R(), 0.055, tone(BI.dark, 0.8 + 0.4 * k.R()), 0.16));
+    each([5, 11, 24][k.detail], (t) => k.lock(k.H(0.05 + 0.24 * k.R(), -0.1, 0.2 * (t - 0.5)), [-0.15, -1, 0.15 * (t - 0.5)], 0.2 + 0.12 * k.R(), [0.06, 0.05, 0.034][k.detail], soft(tone(BI.beard, 0.85 + 0.25 * k.R()), BI.dark, [0.3, -0.5, 1.6 * (t - 0.5)]), 0.2));
+    throat(k, BISON_NECK, [-0.1, 0.95], [8, 24, 48][k.detail], 0.34, [0.08, 0.055, 0.036][k.detail], BI.dark, BI.dark, 0.14);
     // the cape's ragged edge, lying close
     each([8, 24, 60][k.detail], (t, i) => {
       const s = i % 2 ? 1 : -1,
-        a = lerp(1.45, -0.5, (t + k.R() * 0.05) ** 0.9),
+        a = lerp(0.55, -0.5, (t + k.R() * 0.05) ** 0.9),
         up = Math.sin(a),
         x = -0.1 + 0.3 * smooth(0.6, -0.7, up) + 0.16 * (k.R() - 0.3);
-      k.lock(k.B(x, 1.135 + (up > 0 ? 0.5 : 0.47) * up, 0.415 * Math.cos(a) * (1 - 0.16 * Math.max(0, up)) * s), [-1, -0.7 - 0.5 * (1 - up), 0.12 * s], 0.15 + 0.08 * k.R(), [0.06, 0.052, 0.04][k.detail], tone(mix(BI.cape, BI.coat, 0.08 + 0.45 * smooth(0.2, -0.6, up)), 0.98 + 0.16 * k.R()), 0.03, 0.15);
+      k.lock(k.B(x + 0.05, 1.135 + (up > 0 ? 0.47 : 0.45) * up, 0.385 * Math.cos(a) * (1 - 0.16 * Math.max(0, up)) * s), [-1, -0.7 - 0.5 * (1 - up), 0.03 * s], 0.2 + 0.08 * k.R(), [0.07, 0.054, 0.04][k.detail], soft(tone(mix(BI.cape, BI.coat, 0.08 + 0.45 * smooth(0.2, -0.6, up)), 0.98 + 0.1 * k.R()), mix(BI.cape, BI.coat, 0.3), [0, 0.6 * up, Math.cos(a) * s]), 0.02, 0.15);
     });
     tail(k, -1.1, 1.32, 0.55, 0.026, BI.coat, BI.dark, 0.72, 0.17);
   },
@@ -191,6 +192,7 @@ const GAZELLE: Build = {
 
 // ---- The wildebeest, 1.35 m at the shoulder and lower behind: slate, with a black mane and face, a pale beard, dark bars at the shoulder.
 const WB = { coat: hex("#665f59"), dark: hex("#2b2727"), face: hex("#262323"), beard: hex("#a39a88") };
+const GNU_NECK: Slice[] = [[-0.16, 0, 0.12, 0.13, 0.2], [0.2, 0, 0.122, 0.17, 0.215], [0.5, 0, 0.1, 0.14, 0.165], [0.8, 0, 0.085, 0.11, 0.125], [1, 0, 0.078, 0.1, 0.105]];
 const WILDEBEEST: Build = {
   coat: WB.coat,
   under: hex("#4a4441"),
@@ -209,7 +211,7 @@ const WILDEBEEST: Build = {
   nape: (s, up, own) => mix(own, WB.dark, Math.max(0.6 * smooth(0.1, 0.6, Math.sin(s * 23 + 1)) * smooth(-0.6, 0, up), smooth(0.6, 1, s))),
   hind: { at: [-0.6, 0.985], z: 0.13, len: [0.3, 0.35, 0.33, 0.13], r: [[0.115, 0.2], [0.08, 0.12], [0.038, 0.058], [0.028, 0.034], [0.036, 0.042], [0.044, 0.054]], low: tone(WB.coat, 0.72), hoof: hex("#1f1c1b") },
   fore: { at: [0.4, 0.865], z: 0.12, len: [0.24, 0.33, 0.25, 0.12], r: [[0.1, 0.17], [0.075, 0.1], [0.038, 0.044], [0.028, 0.032], [0.036, 0.04], [0.044, 0.052]], low: tone(WB.coat, 0.72), hoof: hex("#1f1c1b") },
-  neck: { at: [0.48, 1.13], long: 0.54, lie: 10, r: [[-0.16, 0, 0.12, 0.13, 0.2], [0.2, 0, 0.122, 0.17, 0.215], [0.5, 0, 0.1, 0.14, 0.165], [0.8, 0, 0.085, 0.11, 0.125], [1, 0, 0.078, 0.1, 0.105]] },
+  neck: { at: [0.48, 1.13], long: 0.54, lie: 10, r: GNU_NECK },
   head: [
     [-0.08, 0.01, 0.05, 0.07, 0.08, WB.dark],
     [0, 0.02, 0.09, 0.1, 0.105, WB.dark],
@@ -230,7 +232,7 @@ const WILDEBEEST: Build = {
     }
     ears(k, -0.05, 0.03, 0.08, 0.17, 0.028, tone(WB.coat, 0.8), 0.3);
     each([7, 22, 56][k.detail], (t, i) => k.lock(k.N(lerp(-0.12, 1, t), lerp(0.13, 0.085, t), 0.035 * (i % 2 ? 1 : -1)), [-0.3 + 0.3 * k.R(), i % 4 ? -0.5 : 0.4, (i % 2 ? 1 : -1) * 0.55], 0.16 + 0.11 * k.R(), [0.05, 0.034, 0.028][k.detail], tone(WB.dark, 0.85 + 0.25 * k.R()), 0.12, 0.7));
-    each([5, 13, 30][k.detail], (t) => k.lock(k.N(lerp(0.12, 1, t), lerp(-0.19, -0.09, t), 0.08 * (k.R() - 0.5)), [-0.15, -1, 0.3 * (k.R() - 0.5)], 0.17 + 0.1 * k.R(), 0.034, tone(WB.beard, 0.8 + 0.3 * k.R()), 0.16));
+    throat(k, GNU_NECK, [0.1, 0.97], [7, 22, 64][k.detail], 0.29, [0.046, 0.03, 0.019][k.detail], WB.beard, mix(WB.beard, WB.dark, 0.4), 0.14);
     tail(k, -0.85, 1.1, 0.72, 0.022, WB.coat, WB.dark, 0.35, 0.2);
   },
 };

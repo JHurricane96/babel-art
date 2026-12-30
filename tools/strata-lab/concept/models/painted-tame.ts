@@ -2,7 +2,7 @@
 // black and white), a donkey under a pack, hens and a cock. Built and posed as the painted land's other animals are (beast-kit.ts), the
 // birds as its waders are (painted-waders.ts).
 import { hex, lerp, mix, smooth, sub, tone, type V3 } from "./mesh";
-import { add, each, ears, tail, type Build, type Kit, type Leg, type Slice } from "./beast-kit";
+import { add, each, ears, soft, tail, type Build, type Kit, type Leg, type Slice } from "./beast-kit";
 import { sized } from "./painted-beasts-far";
 import { HORSES } from "./painted-horses";
 import type { Wader } from "./painted-waders";
@@ -62,11 +62,11 @@ const sheep = (wool: V3, shade: V3, face: V3): Build => ({
     each([12, 34, 72][k.detail], (_t, i) => {
       const s = i % 2 ? 1 : -1,
         x = lerp(-0.47, 0.4, (i * 0.618034) % 1),
-        up = -0.42 - 0.5 * h1(i + 1);
-      k.lock(k.on(x, up, s, -0.012), [-0.35 + 0.3 * h1(i + 7), -1, 0.25 * s], 0.045 + 0.03 * k.R(), [0.05, 0.036, 0.027][k.detail], tone(mix(wool, shade, 0.75 * smooth(-0.1, -0.75, up)), 0.96 + 0.16 * k.R()), 0.008, 0.1);
+        up = -0.68 - 0.27 * h1(i + 1);
+      k.lock(k.on(x, up, s, -0.036), [-0.4 + 0.5 * h1(i + 7), -1, 0.1 * s], 0.075 + 0.03 * k.R(), [0.044, 0.032, 0.023][k.detail], soft(tone(mix(wool, shade, 0.75 * smooth(-0.1, -0.75, up)), 0.98 + 0.1 * k.R()), mix(wool, shade, 0.75 * smooth(-0.1, -0.75, up)), [0, 0.3 * up, s]), 0.008, 0.1);
     });
     each([3, 8, 18][k.detail], (t, i) => k.lock(k.N(lerp(-0.05, 0.92, t), lerp(-0.13, -0.075, t), 0.06 * (h1(i + 5) - 0.5)), [-0.35, -1, 0.4 * (h1(i + 9) - 0.5)], 0.045 + 0.03 * k.R(), [0.044, 0.034, 0.026][k.detail], tone(mix(wool, shade, 0.4), 0.95 + 0.16 * k.R()), 0.01, 0.1));
-    each([2, 5, 11][k.detail], (t) => k.lock(k.H(-0.03, 0.062, 0.07 * (t - 0.5)), sub(k.H(1, 0.12, 0.8 * (t - 0.5)), k.H(0, 0)), 0.055 + 0.02 * k.R(), [0.036, 0.028, 0.022][k.detail], tone(wool, 1 + 0.12 * k.R()), 0));
+    each([2, 5, 11][k.detail], (t) => k.lock(k.H(-0.035, 0.05, 0.07 * (t - 0.5)), sub(k.H(1, 0.1, 0.8 * (t - 0.5)), k.H(0, 0)), 0.065 + 0.02 * k.R(), [0.036, 0.029, 0.024][k.detail], soft(tone(wool, 1 + 0.08 * k.R()), wool, sub(k.H(0.3, 1), k.H(0, 0))), 0, 0.15));
     k.rod([k.B(-0.5, 0.62), k.B(-0.545, 0.55), k.B(-0.55, 0.46), k.B(-0.545, 0.4)], [0.04, 0.042, 0.036, 0.012], (i) => tone(wool, 0.95 - 0.06 * i), 0.05);
   },
 });
@@ -109,16 +109,16 @@ const goat = (C: Hide): Build => ({
       const at = (t: number) => k.H(0.02 - 0.05 * t - 0.17 * t * t, 0.05 + 0.15 * Math.sin(t * 1.75), (0.024 + 0.1 * t ** 1.6) * s);
       k.rod(Array.from({ length: 9 }, (_, i) => at(i / 8)), Array.from({ length: 9 }, (_, i) => 0.0235 * (1 - 0.88 * (i / 8) ** 1.4) * (i % 2 ? 1.1 : 0.93)), (i) => tone(HORN, i % 2 ? 1.15 : 0.85));
       // the long hair of flank and haunch, in a fringe
-      each([5, 13, 30][k.detail], (t, i) => {
+      each([5, 16, 48][k.detail], (t, i) => {
         const x = lerp(-0.42, 0.3, t),
-          up = -0.35 - 0.42 * h1(i + 2);
-        k.lock(k.on(x, up, s, -0.004), [-0.3 + 0.2 * k.R(), -1, 0.05 * s], 0.1 + 0.06 * k.R(), [0.034, 0.024, 0.017][k.detail], tone(C.mark(x, up, C.hair), 0.88 + 0.25 * k.R()), 0.05, 0.1);
+          up = -0.52 - 0.33 * h1(i + 2);
+        k.lock(k.on(x, up, s, -0.01), [-0.3 + 0.3 * k.R(), -1, 0.02 * s], 0.12 + 0.08 * k.R(), [0.034, 0.025, 0.018][k.detail], soft(tone(C.mark(x, up, C.hair), 0.98 + 0.12 * k.R()), C.mark(x, up, C.coat), [0, 0.25 - 0.2 * up, s]), 0.04, 0.1);
       });
     }
     // rough along the spine
-    each([5, 12, 26][k.detail], (t) => k.lock(k.on(lerp(-0.44, 0.33, t), 0.97, k.R() < 0.5 ? 1 : -1, -0.004), [-1, -0.05, 0.5 * (k.R() - 0.5)], 0.07 + 0.03 * k.R(), [0.028, 0.02, 0.014][k.detail], tone(C.mark(lerp(-0.44, 0.33, t), 0.97, C.hair), 0.85 + 0.25 * k.R()), 0.02, 0.3));
+    each([5, 12, 26][k.detail], (t) => k.lock(k.on(lerp(-0.42, 0.33, t), 0.97, k.R() < 0.5 ? 1 : -1, -0.012), [-1, 0, 0.5 * (k.R() - 0.5)], 0.08 + 0.03 * k.R(), [0.028, 0.021, 0.016][k.detail], soft(tone(C.mark(lerp(-0.44, 0.33, t), 0.97, C.hair), 0.9 + 0.15 * k.R()), C.mark(lerp(-0.44, 0.33, t), 0.97, C.coat), [0, 1, 0]), 0.01, 0.15));
     ears(k, -0.03, 0.022, 0.042, 0.125, 0.022, tone(C.head, 1.05), 0.42);
-    each([2, 5, 11][k.detail], (t) => k.lock(k.H(0.125 + 0.04 * t, -0.048, 0.02 * (k.R() - 0.5)), [-0.12, -1, 0], 0.11 + 0.04 * k.R(), [0.022, 0.016, 0.011][k.detail], tone(C.hair, 0.8 + 0.2 * k.R()), 0.08));
+    each([2, 5, 11][k.detail], (t) => k.lock(k.H(0.125 + 0.04 * t, -0.03, 0.02 * (k.R() - 0.5)), [-0.12, -1, 0], 0.12 + 0.04 * k.R(), [0.022, 0.017, 0.013][k.detail], soft(tone(C.hair, 0.85 + 0.15 * k.R()), C.head, [0.3, -0.3, k.R() - 0.5]), 0.07));
     // the scut, up
     k.rod([k.B(-0.475, 0.73), k.B(-0.52, 0.79), k.B(-0.555, 0.83)], [0.02, 0.024, 0.006], tone(C.hair, 0.9));
   },

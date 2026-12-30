@@ -542,3 +542,5 @@ floor sits above its waterline, but a flat sheet of water passes through the hul
 - Variety comes from `seed`, `age` and `crowd`, and from the rig's turn and lean. No two trees in
   a frame should be the same model with the same seed.
 - The look is the owner's call.
+
+Hair that is seen from a step away (a throat, a beard, a fringe): `k.lock(…, soft(colour, skin, out), …)`, rooted a little inside the skin, or `throat(k, neck rings, …)` for the underside of a neck. A plain `lock` rooted on the skin reads as a thorn from 3 m.
