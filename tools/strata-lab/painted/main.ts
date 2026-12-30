@@ -1972,7 +1972,7 @@ function walk(dt: number) {
     // (and drawn in a little while they stand and watch; then low enough that their feet are not cut off)
     if (show && watched) {
       const [mx, mz] = onWay(party.mid()), x0 = me.x + shot.x, z0 = me.z + shot.z, y0 = cam.position.y, d = Math.max(4, Math.hypot(mx - x0, mz - z0) - /* (the nearest of them) */ 2.2), far1 = Math.max(6, Math.hypot(show.x - x0, show.z - z0)), up = (wideOpen * deg) / 2, feet = Math.atan2(y0 - under(party.mid())(mx, mz), d);
-      near1 = Lens.room(asEver(), up, Math.abs(turn(Math.atan2(show.x - x0, show.z - z0) - Math.atan2(mx - x0, mz - z0))), Math.atan2(/* (how far they are spread: the stage will say) */ ((show as { wide?: number }).wide ?? 14) + lens.runs(show.id, show.x, show.z, time), far1), feet, Math.atan2(y0 - show.y - 2.5, far1));
+      near1 = Lens.room(asEver(), up, Math.abs(turn(Math.atan2(show.x - x0, show.z - z0) - Math.atan2(mx - x0, mz - z0))), Math.atan2(/* (to where they stand or go, and a body's length) */ show.wide + 2 + lens.runs(show.id, show.x, show.z, time), far1), feet, Math.atan2(y0 - show.y - 2.5, far1), /* (one of them was cut off at the edge, 20261230, 36.02 km: they stand up to two metres apart) */ Math.atan2(2.4, d));
       if (lens.now > 1.01) to.pitch = Math.min(to.pitch, 0.88 * Math.atan(Math.tan(up) / lens.now) - feet);
     }
     gaze.step(dt, to.yaw, to.pitch, GAZE[0], () => 0, 0.22 + (vista ? 0.14 : watched ? /* (a herd at a gallop was at the picture's edge three seconds after its best moment) */ 0.3 : 0.22 * to.k * smooth(2, 7, going)));

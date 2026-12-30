@@ -153,8 +153,8 @@ export class Lens {
   }
   /** How far it may draw in. `half`, `up`: from the picture's middle to its side and to its top (radians), as ever; `a`: how far the scene is seen from the three to the side; `wide`: from its middle to its edge; `feet`, `top`: how far below the horizon
    * their feet are seen, and the scene's upper edge. */
-  static room(half: number, up: number, a: number, wide: number, feet: number, top: number) {
-    const side = Math.max((0.64 * a + 0.06) / 0.85, (0.36 * a + wide) / 0.92, a / 1.4), high = Math.max(0.05, (feet - top) / 1.48);
+  static room(half: number, up: number, a: number, wide: number, feet: number, top: number, /** From the middle of the three to the outermost. */ they = 0.06) {
+    const side = Math.max((0.64 * a + they) / 0.88, (0.36 * a + wide) / 0.88, a / 1.4), high = Math.max(0.05, (feet - top) / 1.48);
     return Math.max(1, Math.min(Lens.MOST, Math.tan(half) / Math.tan(Math.min(half, side)), Math.tan(up) / Math.tan(Math.min(up, high))));
   }
   /** Softly there and softly back, some two and a half seconds each way. */
