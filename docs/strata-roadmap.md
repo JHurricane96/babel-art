@@ -184,7 +184,7 @@ and most of the engine items below go away with the sprites; the ones about the 
    (keep or drop: the owner's call).
 5. **Running unattended**: the page picks the day's world once, at load, so it shows yesterday's
    until reloaded; nothing recovers a lost GPU context; never run for a whole day.
-6. **Speed on the mini PC**: never measured (not bought yet). What to run it on is open again: by the laptop's times a Radeon 780M is too slow, and the owner wants it cheap ([hardware](hardware.md), 30 December: live, on a used desktop of its own; no films, not the laptop). The concept street is timed on a cloud graphics card,
+6. **Speed on the mini PC**: never measured (not bought yet). What to run it on is open again: by the laptop's times a Radeon 780M misses 30 at the worst places, and the owner wants it cheap ([hardware](hardware.md), 30 December: live, on a used desktop of its own; no films, not the laptop). The concept street is timed on a cloud graphics card,
    with what to optimize ([numbers](strata-concept-art.md)): ink and painted both run at 45 to 67 frames a second on four screens there.
    On a phone the painted page must show what a wall shows (the owner's rule), so there only what cannot be seen at its size is left out: about half its triangles, so far. Timed there on 27 December in ten countries: 55 ms a picture at first, 160 to 380 once the phone has slowed itself down (after any hard work, the loading too, and for good); so each picture and the loading are being made to ask less of it. The ground painted once for each point takes a fifth off there (218 to 168 ms on average in ten countries); walking, it draws some 10 pictures a second, where 30 is the aim.
 7. **Smaller**: the last frame held 2 to 3 s after a seek.

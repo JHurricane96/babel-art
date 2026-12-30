@@ -12,11 +12,13 @@ Decided by the owner, 30 December: $2,100 is too much for a hobby. **No films dr
 | | What | About |
 | --- | --- | --- |
 | **Screen (proposed)** | A plain 50-inch 4K TV | $150 to $250 |
-| **Computer (proposed)** | A second-hand desktop with a used Radeon RX 6600 put in | $220 to $240 for the card (sold prices); $150 to $250 for the desktop is a guess, not looked up |
+| **Computer (proposed)** | A second-hand desktop with a used Radeon RX 6600 put in | $220 to $240 for the card (sold prices); some $180 to $350 for the desktop (asking prices, 10th-generation i5 with 16 GB) |
 | Computer, no tinkering | A complete used gaming PC of that class | $600 to $900 |
 | Computer, new and quiet | Valve Steam Machine | $1,050 |
 
-**The RX 6600:** Notebookcheck rates it a little above the RTX 3060 Laptop (10.3 to 9.1), so Vista should hold 30 pictures a second, without much to spare. It draws some 120 W in games; PowerColor's Fighter was measured at 29.7 dBA, others nearer 40, so the cooler matters. Vista has not been tried on an AMD card.
+**The RX 6600:** Notebookcheck rates it a little above the RTX 3060 Laptop (10.3 to 9.1), so by the timings below perhaps 8 to 13 ms a picture, under half of the 33 there are: room for Vista to grow, and little work for the fans. It draws some 120 W in games; PowerColor's Fighter was measured at 29.7 dBA, others nearer 40, so the cooler matters. Vista has not been tried on an AMD card.
+**If the desktop has no graphics plug:** a GeForce RTX 3050 6 GB ($204 used, $210 to $270 new) takes its power from the slot and comes in low versions. It costs the same and is about half as fast: perhaps 16 to 27 ms, so it just does today.
+
 **The desktop:** a standard tower, not a slim one: room for a full-height card, a power supply of 450 W or so with an 8-pin graphics plug (many office PCs have neither), 16 GB of memory, a processor of about 2019 or later (the page's own thread counts too).
 
 ## What Vista needs
@@ -24,12 +26,13 @@ Decided by the owner, 30 December: $2,100 is too much for a hobby. **No films dr
 | | | Known from |
 | --- | --- | --- |
 | Pace | 30 pictures a second, so 33 ms for each | the owner's decision, 22 December |
-| On the owner's laptop (RTX 3060 Laptop) | 15 to 23 ms at about 2258 x 1153; in one test the same place took 27 to 39 ms within seconds, as the chip changed its speed | measured, 29 December |
+| On the owner's laptop (RTX 3060 Laptop), 4K wall, newest version, twelve places | the card 11.6 ms on the mean, 9.2 to 14.9 by place; the page's main thread 6.9 on the mean, some 10 at most, at the same time | measured by the card's own clock, 30 December (the lead). Replaces the 15 to 23 ms of the day before, which added the two together |
+| The same card once warm | a third longer for the same work | measured, 30 December: go by sustained speed and cooling |
 | On an NVIDIA L4 at 3840 x 2160 | half the pictures under 8.5 ms in a wood | measured, 23 December, before the animals and the newer lands |
-| On a Radeon 780M | some 40 to 60 ms: too slow | estimate: Notebookcheck rates it at about 0.4 of the RTX 3060 Laptop |
+| On a Radeon 780M | some 24 to 39 ms: too slow at the worst places, until about a third of the work is taken out (planned, not begun) | estimate: Notebookcheck rates it at about 0.4 of the RTX 3060 Laptop |
 | Size of the screen | hardly matters: the scene is drawn 1920 across and the last strokes at 2560 x 1440 at most, whatever the screen | `tools/strata-lab/painted/README.md`, "On a wall" |
 
-So: at least the laptop's class, and clearly more if it is to be quiet. A chip that is busy half of
+So: at least half the real speed of the laptop's card, and clearly more if it is to be quiet. A chip that is busy half of
 the time needs little air; one that is always at its limit does not.
 
 ## Computer
@@ -38,10 +41,10 @@ Small boxes are loud for their small fans, not for running long. A larger case w
 
 | | For | Against |
 | --- | --- | --- |
-| **Desktop, RTX 5060**, from $1,200 ready-made (the pick if money mattered less) | By published comparisons at least 1.5 times the laptop's chip, so perhaps 10 to 17 ms. The same maker's chips as the two Vista was timed on. Any part can be replaced | How quiet it is depends on the parts; ready-made gaming PCs are not chosen for that |
+| **Desktop, RTX 5060**, from $1,200 ready-made (the pick if money mattered less) | By published comparisons at least 1.5 times the laptop's chip, so perhaps 6 to 10 ms. The same maker's chips as the two Vista was timed on. Any part can be replaced | How quiet it is depends on the parts; ready-made gaming PCs are not chosen for that |
 | **Valve Steam Machine**, 512 GB, $1,049 | A cube with one large fan; reviewers call it near silent under load. Of the RTX 4060's class, so a little above the laptop | Less room for Vista to grow, the graphics cannot be replaced, and Vista has not been tried on SteamOS or an AMD chip |
 | **Mac mini, M5 Pro**, from $1,699 | Very quiet by reviews | The dearest; Vista has not been tried on a Mac |
-| Mini PCs with Radeon 780M or 890M | Small, cheap | Too slow |
+| Mini PCs with Radeon 780M or 890M | Small | Too slow at the worst places today, and no cheaper than a used desktop |
 
 For the desktop: a card whose fans stop when it is cool (the MSI RTX 5060 Gaming OC does, and was
 measured at 29 dBA in games on an open bench), a case with 120 or 140 mm fans, a tower cooler, 16 GB of
@@ -95,6 +98,7 @@ Read as search results only; the pages themselves could not be opened from the s
 
 - Plain 50-inch TVs: [tracked prices, December 2026](https://www.dealblazers.com/blog/best-budget-4k-tvs), [Samsung U8000H](https://www.sammobile.com/news/heres-a-50-inch-2026-samsung-4k-tv-you-can-buy-for-just-250/)
 - Hisense CanvasTV: [alternatives to The Frame](https://cast-hub.com/samsung-frame-tv-alternatives/), [50-inch deal](https://theinventory.com/hisense-50-inch-canvastv-art-tv-deal-samsung-frame-alternative)
+- Used desktops: [OptiPlex, 10th generation](https://www.ebay.com/shop/dell-optiplex-10th-gen?_nkw=dell+optiplex+10th+gen); RTX 3050 6 GB: [price](https://www.adorama.com/used-msi-nvidia-geforce-rtx-3050-6gb-gddr6-low-profile-oc-graphics-card-with-dual-fan/p/cuxsig3050lp), [speed, laptop version](https://www.notebookcheck.net/GeForce-RTX-3060-Laptop-GPU-vs-GeForce-RTX-3050-6GB-Laptop-GPU_10478_11576.247598.0.html)
 - Used cards: [RX 6600](https://www.pcprice.watch/gpu-buying-guide/rx-6600-price-used-and-specs), [recent sales](https://gpusold.com/), [against the RTX 3060 Laptop](https://notebookcheck.com/Radeon-RX-6600-vs-GeForce-RTX-3060-Laptop-GPU-vs-NVIDIA-GeForce-RTX-3080-12-GB_10962_10478_11367.247532.0.html), [noise of the Fighter](https://techpowerup.com/review/powercolor-radeon-rx-6600-fighter/40.html); an RTX 3060 is dearer, some $320 to $400: [prices](https://dev.to/canirunlocal/used-gpu-prices-december-2026-what-12gb-16gb-and-24gb-cards-actually-sell-for-14a)
 - RTX 5060: [Notebookcheck, against the RTX 4060](https://www.notebookcheck.net/NVIDIA-GeForce-RTX-4060-vs-NVIDIA-GeForce-RTX-5060_11593_12954.247598.0.html),
   [TechPowerUp, MSI Gaming OC noise](https://www.techpowerup.com/review/msi-geforce-rtx-5060-gaming-oc/38.html),
