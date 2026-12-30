@@ -11,7 +11,7 @@ node tools/strata-lab/painted/tester/run.mjs sweep '{"at":[1.7,5,10.2]}' --pack=
 
 | | |
 | --- | --- |
-| `sweep.js` | walks on at places, with the camera held still a few frames at a time; what changes at once (`spikes`), what has changed most within one stand of the camera (`slow`), and small pictures of the way (`stills`) |
+| `sweep.js` | walks on at places, with the camera held still a few frames at a time; what changes at once (`spikes`), what has changed most within one stand of the camera (`slow`), and small pictures of the way (`stills`). In a light shower its frozen wind (`calm`) makes the whole ground step in brightness every ten frames or so, by 3 to 4 of 255: spikes of hundreds of patches by 9. The page itself does not (30 December, 23.3 and 34.1 km of the 29th: the frames differ from their neighbours by 0.3 at most); look there with `"calm":false` |
 | `angles.js` | where the camera looks on the walk with everything on: ahead, a little aside, to the side, back; whether the three are ever behind or the walk crawls; each viewpoint, with a picture as it holds (`"rush":15`: 30x for two seconds after 15) |
 | `herds.js` | each herd round a place from several distances: how much is seen of its bodies and of its reflections, and a picture (`"wet":true`: only those that stand in water; `"far":[0]`: from the way; `"lie":true`: how the land lies between) |
 | `refused.js` | why a scene of the day is not put there: from each place, whatever is planned on the next metres is looked for as the stage does it, and it says how many places were no good, whether land or trees stood before it, and what its rehearsals were worth: `{"at":[1.42],"far":600}` (`"only":"hunt"`). Nothing is drawn |
