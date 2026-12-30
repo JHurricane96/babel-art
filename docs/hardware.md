@@ -7,25 +7,17 @@ tried.** Prices are from search results of that day; check them, and the spec sh
 
 ## The proposal
 
-The owner, 30 December, on a first proposal of about $2,100: "pretty expensive for a hobby piece of art". So the cheap way comes first.
+Decided by the owner, 30 December: $2,100 is too much for a hobby. **No films drawn beforehand, and not the laptop:** they need it for other things, and it overheats and gets very loud with Vista. So Vista runs live on a computer of its own, as cheap and quiet as can be.
 
-| | What | About | What one gets |
-| --- | --- | --- | --- |
-| 0 | The laptop on a TV or monitor that is already there, by HDMI | $0 | Vista live, whenever the laptop is there |
-| **1 (proposed)** | **A plain 50-inch 4K TV that plays films of Vista** from a USB stick; the laptop makes the films | **$150 to $250**, and some $15 for the stick | A silent wall that runs for as long as one likes. Live too, whenever the laptop is plugged in |
-| 2 | The same with a matte art TV | $750 to $900 for the TV | It looks more like a painting, above all in a bright room |
-| 3 | A computer of its own | $1,050 to $1,200 more | Live all day, a new world each day |
+| | What | About |
+| --- | --- | --- |
+| **Screen (proposed)** | A plain 50-inch 4K TV | $150 to $250 |
+| **Computer (proposed)** | A second-hand desktop with a used Radeon RX 6600 put in | $220 to $240 for the card (sold prices); $150 to $250 for the desktop is a guess, not looked up |
+| Computer, no tinkering | A complete used gaming PC of that class | $600 to $900 |
+| Computer, new and quiet | Valve Steam Machine | $1,050 |
 
-### Films instead of a computer
-
-- **For:** no fan, nothing that can crash, no new day or lost graphics context to look after. A film is drawn picture by picture, so it never stutters, and it can be drawn finer than the live page.
-- **Against:** it repeats. It is a new world only when a new film is made, and one cannot steer it.
-- **Size:** at the 16 Mbit/s our films have at 1920 x 1080, an hour is about 7 GB and a whole day's walk of nine hours about 65 GB.
-- **Time:** not measured for the walk. A 20 s film of a stage scene took the laptop 38 s in all, so perhaps two hours for an hour of film; overnight, then.
-- **To be done:** the render desk hands films over in pieces of 28 MB through claude.ai, which has room for 1 GB in all. An hour has to be written straight to the laptop's disk. For a first try, a screen recorder on the laptop does.
-- **Check on the TV:** that its USB player repeats a film without a gap or a bar over the picture. A streaming stick is the way out if not.
-
-The rest of this page is about way 3, and the better screens.
+**The RX 6600:** Notebookcheck rates it a little above the RTX 3060 Laptop (10.3 to 9.1), so Vista should hold 30 pictures a second, without much to spare. It draws some 120 W in games; PowerColor's Fighter was measured at 29.7 dBA, others nearer 40, so the cooler matters. Vista has not been tried on an AMD card.
+**The desktop:** a standard tower, not a slim one: room for a full-height card, a power supply of 450 W or so with an 8-pin graphics plug (many office PCs have neither), 16 GB of memory, a processor of about 2019 or later (the page's own thread counts too).
 
 ## What Vista needs
 
@@ -46,7 +38,7 @@ Small boxes are loud for their small fans, not for running long. A larger case w
 
 | | For | Against |
 | --- | --- | --- |
-| **Desktop, RTX 5060**, from $1,200 ready-made (the pick for way 3) | By published comparisons at least 1.5 times the laptop's chip, so perhaps 10 to 17 ms. The same maker's chips as the two Vista was timed on. Any part can be replaced | How quiet it is depends on the parts; ready-made gaming PCs are not chosen for that |
+| **Desktop, RTX 5060**, from $1,200 ready-made (the pick if money mattered less) | By published comparisons at least 1.5 times the laptop's chip, so perhaps 10 to 17 ms. The same maker's chips as the two Vista was timed on. Any part can be replaced | How quiet it is depends on the parts; ready-made gaming PCs are not chosen for that |
 | **Valve Steam Machine**, 512 GB, $1,049 | A cube with one large fan; reviewers call it near silent under load. Of the RTX 4060's class, so a little above the laptop | Less room for Vista to grow, the graphics cannot be replaced, and Vista has not been tried on SteamOS or an AMD chip |
 | **Mac mini, M5 Pro**, from $1,699 | Very quiet by reviews | The dearest; Vista has not been tried on a Mac |
 | Mini PCs with Radeon 780M or 890M | Small, cheap | Too slow |
@@ -86,11 +78,9 @@ Any of them: 60 Hz (30 divides it evenly), PC or Game mode, motion smoothing off
 
 ## Before buying a computer
 
-1. Connect the laptop to any 4K TV by HDMI and open Vista full screen, on the RTX 3060 and not the
-   built-in Intel chip.
-2. Run **Test speed** in the giant forest and in the jungle. It is on the owner's private pages; the
-   public page is built without it.
-3. Leave it running for a whole day.
+1. Buy where it can be returned, or try the machine at the seller's: open the public page and look at the giant forest and the jungle.
+2. At home, run **Test speed** there too. It is on the owner's private pages; the public page is built without it.
+3. Leave it running for a whole day, and listen.
 
 ## What Vista still lacks for a wall
 
@@ -105,7 +95,7 @@ Read as search results only; the pages themselves could not be opened from the s
 
 - Plain 50-inch TVs: [tracked prices, December 2026](https://www.dealblazers.com/blog/best-budget-4k-tvs), [Samsung U8000H](https://www.sammobile.com/news/heres-a-50-inch-2026-samsung-4k-tv-you-can-buy-for-just-250/)
 - Hisense CanvasTV: [alternatives to The Frame](https://cast-hub.com/samsung-frame-tv-alternatives/), [50-inch deal](https://theinventory.com/hisense-50-inch-canvastv-art-tv-deal-samsung-frame-alternative)
-- Used RTX 3060 cards, about $320 to $400 for the card alone, so building from used parts saves little: [prices](https://dev.to/canirunlocal/used-gpu-prices-december-2026-what-12gb-16gb-and-24gb-cards-actually-sell-for-14a)
+- Used cards: [RX 6600](https://www.pcprice.watch/gpu-buying-guide/rx-6600-price-used-and-specs), [recent sales](https://gpusold.com/), [against the RTX 3060 Laptop](https://notebookcheck.com/Radeon-RX-6600-vs-GeForce-RTX-3060-Laptop-GPU-vs-NVIDIA-GeForce-RTX-3080-12-GB_10962_10478_11367.247532.0.html), [noise of the Fighter](https://techpowerup.com/review/powercolor-radeon-rx-6600-fighter/40.html); an RTX 3060 is dearer, some $320 to $400: [prices](https://dev.to/canirunlocal/used-gpu-prices-december-2026-what-12gb-16gb-and-24gb-cards-actually-sell-for-14a)
 - RTX 5060: [Notebookcheck, against the RTX 4060](https://www.notebookcheck.net/NVIDIA-GeForce-RTX-4060-vs-NVIDIA-GeForce-RTX-5060_11593_12954.247598.0.html),
   [TechPowerUp, MSI Gaming OC noise](https://www.techpowerup.com/review/msi-geforce-rtx-5060-gaming-oc/38.html),
   [PC Guide, ready-made PC](https://www.pcguide.com/deals/rtx-5060-prebuilt-pc-dips-under-1200-with-newegg-after-christmas-deal/)
