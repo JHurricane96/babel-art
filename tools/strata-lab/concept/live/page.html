@@ -1,0 +1,114 @@
+<title>Strata speed test</title>
+<meta name="claude:search" content="A speed test for the Strata concept scenes. It draws three landscapes live on the viewer's own graphics card, at one screen's size and at four, then shows frames a second and where each frame's time goes. There is also a live view of each scene. Also called: benchmark, frame rate test, FPS test.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf6,#141a15);--ink:light-dark(#18241b,#e9eee2);--soft:light-dark(#566156,#a3b0a1);--line:light-dark(#d9ddcf,#2f3a30);--moss:light-dark(#2f5d3a,#8fc08a);--on:light-dark(#fff,#10170f);--maple:light-dark(#b8321c,#f08a66);--gold:light-dark(#c98a12,#e6b64a);--sea:light-dark(#3a7f95,#7fbfd2);--rest:light-dark(#9aa694,#5d6b5c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3vw,44px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1180px;margin:auto}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;font-weight:800;margin:0 0 10px}
+h2{font-size:24px;line-height:1.2;font-weight:800;margin:0 0 6px}
+h3{font-size:18px;margin:26px 0 8px}
+p{margin:0 0 12px;max-width:66ch}.soft{color:var(--soft)}
+#view{aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#cfc9a4 url(poster.jpg) center/cover;position:relative}
+#view canvas{width:100%;height:100%;display:block}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:14px}
+button,select{font:600 16px Figtree,system-ui,sans-serif;min-height:46px;padding:0 20px;border-radius:8px;border:1.5px solid var(--moss);background:transparent;color:var(--ink);cursor:pointer}
+select{padding:0 12px;background:var(--bg)}
+button.go{background:var(--moss);color:var(--on)}
+button:disabled,select:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+progress{flex:1 1 180px;height:10px;accent-color:var(--moss)}
+#say{flex:1 1 100%;margin:0;min-height:1.55em}
+.row{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 118px;gap:12px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.track{display:flex;height:22px;background:color-mix(in srgb,var(--line) 55%,transparent);border-radius:4px;position:relative;overflow:hidden}
+.track i{display:block;height:100%}
+.num{font-weight:800;text-align:right;font-variant-numeric:tabular-nums}.num small{font-weight:400;color:var(--soft)}
+.mark{position:absolute;top:0;bottom:0;width:2px;background:var(--ink)}
+.key span{display:inline-flex;align-items:center;gap:7px;margin-right:18px}.key i{width:14px;height:14px;border-radius:3px;display:inline-block}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr) 110px}.row .track{grid-column:1/-1;grid-row:2}}
+</style>
+<div class="band"><div class="in">
+  <h1>Strata speed test</h1>
+  <p id="intro">Draws three of the concept pictures live on this computer, as fast as it can, then saves the numbers for Claude to read. It takes one to three minutes. Keep this tab in front, and plug a laptop in.</p>
+  <div id="view" role="img" aria-label="The scene being drawn"></div>
+  <div class="bar">
+    <button class="go" id="run" disabled>Run the test</button>
+    <progress id="bar" max="1" value="0" hidden></progress>
+    <p id="say" role="status">Loading the scenes…</p>
+  </div>
+</div></div>
+<div class="band" id="out" hidden><div class="in">
+  <h2 id="head">Frames a second</h2>
+  <p class="soft">The upright line marks 60, which looks fully smooth. 30 is acceptable for slow scenery. “Softer” draws fewer pixels and scales them up to fill four screens.</p>
+  <div id="fps"></div>
+  <h3>Where the time goes, on four sharp screens</h3>
+  <p class="key soft"><span><i style="background:var(--maple)"></i>Shadows</span><span><i style="background:var(--sea)"></i>Reflections</span><span><i style="background:var(--gold)"></i>Haze, light shafts and corner shade</span><span><i style="background:var(--rest)"></i>The scene itself</span></p>
+  <div id="cost"></div>
+  <p class="soft" id="card" style="margin-top:16px"></p>
+  <div class="bar"><button id="copy">Copy the numbers</button><span id="copied" role="status"></span></div>
+</div></div>
+<div class="band"><div class="in">
+  <h2>Look around live</h2>
+  <p class="soft">Runs one scene without stopping, with the camera swaying a little. The number here can’t go above your monitor’s own rate, often 60.</p>
+  <div class="bar">
+    <label class="soft" for="scene">Scene</label><select id="scene"></select>
+    <label class="soft" for="size">Size</label><select id="size"></select>
+    <button id="live" disabled>Start</button>
+  </div>
+  <h3>What this doesn’t count</h3>
+  <p>These are still scenes. The finished piece also has to move people, animals and leaves, and make new land as the walk goes on. Expect it to be slower than this unless the drawing is made cheaper as well.</p>
+</div></div>
+<script src="bench.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id), B=window.Bench, esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+let rows=[], busy=false, live=false;
+const say=t=>{$('say').textContent=t};
+const name=(list,id)=>list.find(x=>x.id===id)?.name||id;
+const fps=ms=>ms?1000/ms:0, show=f=>f>=10?Math.round(f):f.toFixed(1);
+function table(){
+  $('out').hidden=!rows.length; if(!rows.length) return;
+  const top=Math.max(90,...rows.map(r=>fps(r.ms.all)));
+  $('fps').innerHTML=B.SCENES.map(s=>{const rs=rows.filter(r=>r.scene===s.id); return rs.length?`<h3>${esc(s.name)}</h3>`+rs.map(r=>`<div class="row"><span>${esc(name(B.SIZES,r.size))}</span><div class="track"><i style="width:${100*fps(r.ms.all)/top}%;background:var(--moss)"></i><span class="mark" style="left:${6000/top}%"></span></div><span class="num">${r.ms.all?show(fps(r.ms.all)):'–'} <small>${r.note?esc(r.note):'a second'}</small></span></div>`).join(''):''}).join('');
+  const big=rows.filter(r=>r.size==='four'&&r.ms.air), most=Math.max(1,...big.map(r=>r.ms.all));
+  $('cost').innerHTML=big.map(r=>{const a=r.ms.all, p=['shadows','mirror','air'].map(k=>Math.max(0,a-r.ms[k])), sum=p.reduce((x,y)=>x+y,0), k=sum>a?a/sum:1, w=[...p.map(x=>x*k),Math.max(0,a-sum*k)];
+    return `<div class="row"><span>${esc(name(B.SCENES,r.scene))}</span><div class="track">${w.map((x,i)=>`<i style="width:${100*x/most}%;background:var(--${['maple','sea','gold','rest'][i]})" title="${x.toFixed(1)} ms"></i>`).join('')}</div><span class="num">${a.toFixed(1)} <small>ms a frame</small></span></div>`}).join('')||'<p>Not measured.</p>';
+}
+const pack=()=>({at:new Date().toISOString(),gpu:B.gpu(),browser:navigator.userAgent,cores:navigator.hardwareConcurrency||0,screen:`${screen.width}x${screen.height} @${devicePixelRatio}`,rows});
+async function save(d){
+  const db=await Promise.race([window.claude?.use?.('db')??null,new Promise(r=>setTimeout(()=>r(null),12000))]);
+  if(!db) return false;
+  await db.doc('results/r'+Date.now()).set(d); return true;
+}
+$('scene').innerHTML=B.SCENES.map((s,i)=>`<option value="${i}">${esc(s.name)}</option>`).join('');
+$('size').innerHTML=B.SIZES.map((s,i)=>`<option value="${i}">${esc(s.name)}</option>`).join('');
+const free=on=>{busy=!on; for(const id of ['run','live','scene','size']) $(id).disabled=!on};
+$('run').onclick=async()=>{
+  if(busy) return; free(false); live=false; $('live').textContent='Start'; rows=[]; table(); $('bar').hidden=false;
+  try{
+    await B.run($('view'),(t,k)=>{say(t);$('bar').value=k},r=>{rows.push(r);table()});
+    const d=pack(); $('card').textContent=`Graphics: ${d.gpu}`; $('head').textContent='Frames a second on this computer';
+    say('Done. Saving the numbers…');
+    let ok=false; try{ok=await save(d)}catch{}
+    say(ok?'Done and saved. Tell Claude the test has run.':'Done, but the numbers could not be saved. Use “Copy the numbers” below and paste them to Claude.');
+  }catch(e){say('The test stopped: '+(e?.message||e)+'. Copy what there is and send it to Claude.')}
+  $('bar').hidden=true; free(true);
+};
+$('live').onclick=async()=>{
+  if(busy) return;
+  if(live){live=false;B.close();$('view').replaceChildren();$('live').textContent='Start';say('Stopped.');return}
+  free(false); live=true;
+  $('view').scrollIntoView({block:'start'});
+  try{await B.watch($('view'),+$('scene').value,+$('size').value,say);$('live').textContent='Stop'}catch(e){live=false;say('Could not start: '+(e?.message||e))}
+  free(true);
+};
+$('copy').onclick=async()=>{const t=JSON.stringify(pack()); try{await navigator.clipboard.writeText(t);$('copied').textContent='Copied.'}catch{$('copied').textContent='Copying was refused. Select this: '+t}};
+const gl=document.createElement('canvas').getContext('webgl2');
+if(!gl) say('This browser has no WebGL 2, so the test can’t run here. Try Chrome or Edge on a computer.');
+else{ free(true); say(matchMedia('(pointer:coarse) and (max-width:900px)').matches?'This is meant for a computer. A phone may run out of memory.':'Ready.'); }
+}
+</script>

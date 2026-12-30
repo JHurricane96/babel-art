@@ -1,21 +1,32 @@
 // Strata Vista: the page. Makes today's world and its land in workers, packs the sprites,
 // walks the party along the route at a place, directs the camera, and draws.
-import { ART_H, ART_W, F, FOV, HORIZON, Renderer, type Camera, type PartsFrame, type Sprites, type SpriteData } from "./render";
+import { ART_H, ART_W, F, FLAG_INFO, FLAG_NEAR_ONLY, FLAG_WEATHER, FOV, HORIZON, MAT_PER_PLANT, NEAR, MAT_PLACE, MAT_ROW, MAT_TURNS, MAT_WHOLE, PAL_RAMPS, Renderer, type Camera, type PartsFrame, type Sprites, type SpriteData } from "./render";
 import { BIOMES as BIOME_DEFS, ZONE } from "../../../engine/strata/biomes";
 import { BIOMES as BIOME_MAP, ROCKS } from "../../../engine/strata/world2d";
-import { G, type LandData, biomeAt, ground, groundKind, land, rockAt, setLand, worldSize } from "./land";
+import { G, GK, type LandData, biomeAt, ground, groundKind, kindOf, land, rockAt, setLand, treesOf, worldSize } from "./land";
+import { treeAtCell } from "./grids";
+import { DEER_H } from "./fauna/deer";
+import { type FaunaLand, Herds, animalAt } from "./fauna/herds";
 import { type Journey, append, planJourney, refine } from "./journey";
-import { FINE, type GridSpec, GRIDS, KIND, ROUTE, along, cumulative, mulberry } from "./common";
+import { BUSHES_OF, BUSH_KINDS, FINE, type GridSpec, GRIDS, KIND, KIND_COUNT, LITHOLOGY_OF_ROCK, ROUTE, TREE_KINDS, along, cumulative, hash2, mulberry, smooth, vnoise } from "./common";
 import { M } from "../../../engine/strata/world";
 import { hex, rampOf, shiftColor } from "./color";
 import { HMAX, type Plan, type SlotPack } from "./pack";
-import { LEAF_HEX, TREE_NAMES, familyOf, slotDefs, slotIndex } from "./sprites";
-import { ROCK_KINDS } from "./rocks";
+import { BUSH_SPECIES, LEAF_HEX, TREE_NAMES, familyOf, rockRoleOf, slotDefs, slotIndex } from "./sprites";
 import { FORMAT, forget, list, load, save } from "./cache";
+import { previewAll } from "./art";
+import * as artPalette from "./art/palette";
+const { spriteRamp } = artPalette;
+
+/** ?art: every one of the artist's recipes (art/), live or not, in place of the old drawings. */
+const ART_PREVIEW = new URLSearchParams(location.search).has("art");
+if (ART_PREVIEW) previewAll(true);
 
 declare const WORKER_SOURCE: string;
-/** A hash of the code that makes the day's land (build.mjs): what a saved land must have been made by. */
+/** Hashes of the code that makes the day's land and that which draws and packs the sprites
+ * (build.mjs): what a saved land or saved sprites must have been made by. */
 declare const LAND_CODE: string;
+declare const SPRITE_CODE: string;
 const $ = (id: string) => document.getElementById(id)!;
 
 // ---- State ------------------------------------------------------------------------------------
@@ -32,8 +43,6 @@ const cam: Camera = { x: 0, y: 0, z: 0, yaw: 0 };
 let snap = true,
   autoPick: Shot = "follow",
   lastEval = -1e9,
-  hiddenRun = 0,
-  clearRun = 0,
   trailFrom = 0,
   followYaw = 0,
   followFx = 0.27,
@@ -92,6 +101,186 @@ const partyY = (v: number) => {
   return surfaceAt(p.x, p.z);
 };
 const journeyDone = () => cursor >= coarseTotal;
+
+// ---- The journey's clock -----------------------------------------------------------------------
+// Seconds since dawn as the party walks (slower up and down hill, as frame() walks it), from the
+// world's heights along the route: a function of where the party is alone, so a seek lands on the
+// same moment of the day as walking there. The animals' clock (fauna/herds.ts).
+const CLOCK_STEP = 8;
+let clockT = new Float64Array(4096),
+  clockN = 1;
+/** The clock along the walk as far as v (and no further than the walk is refined: past that the
+ * route may still change). */
+function clockTo(v: number) {
+  // (The walk's last 100 m or so are smoothed again as it grows (journey.ts append): not that.)
+  const need = Math.min(Math.ceil(v / CLOCK_STEP) + 2, Math.floor((journeyDone() ? TOTAL - 1 : TOTAL - 200) / CLOCK_STEP));
+  if (need > clockT.length) {
+    const a = new Float64Array(Math.max(need, clockT.length * 2));
+    a.set(clockT.subarray(0, clockN));
+    clockT = a;
+  }
+  for (; clockN < need; clockN++) {
+    const a = routeAt((clockN - 1) * CLOCK_STEP),
+      b = routeAt(clockN * CLOCK_STEP),
+      grade = (ground(b.x, b.z) - ground(a.x, a.z)) / CLOCK_STEP;
+    clockT[clockN] = clockT[clockN - 1] + (CLOCK_STEP * (1 + 5 * Math.max(0, grade) + 1.5 * Math.max(0, -grade))) / WALK;
+  }
+}
+/** The journey's time (s since dawn) when the party is v metres along. */
+function journeyClock(v: number) {
+  clockTo(v);
+  const k = Math.max(0, v / CLOCK_STEP),
+    i = Math.min(clockN - 1, Math.floor(k));
+  return i + 1 < clockN ? clockT[i] + (clockT[i + 1] - clockT[i]) * (k - i) : clockT[clockN - 1] + ((k - (clockN - 1)) * CLOCK_STEP) / WALK;
+}
+/** How far along the walk the party was at journey time t (no later than now). */
+function walkAtClock(t: number) {
+  let lo = 0,
+    hi = clockN - 1;
+  if (t >= clockT[hi]) return hi * CLOCK_STEP + ((t - clockT[hi]) * WALK);
+  while (lo < hi) {
+    const m = (lo + hi + 1) >> 1;
+    if (clockT[m] <= t) lo = m;
+    else hi = m - 1;
+  }
+  return (lo + (t - clockT[lo]) / Math.max(1e-6, clockT[lo + 1] - clockT[lo])) * CLOCK_STEP;
+}
+
+// ---- Animals (fauna/) ------------------------------------------------------------------------
+/** How much deer like each zone's land (0: none live there). */
+const DEER_ZONES: Partial<Record<number, number>> = {
+  [ZONE.OCEANIC]: 1,
+  [ZONE.CONTINENTAL]: 1,
+  [ZONE.BOREAL]: 0.8,
+  [ZONE.MEDITERRANEAN]: 0.7,
+  [ZONE.MONSOON]: 0.6,
+  [ZONE.STEPPE]: 0.35,
+  [ZONE.ALPINE]: 0.3,
+  [ZONE.TUNDRA]: 0.3,
+  [ZONE.RAINFOREST]: 0.25,
+  [ZONE.SAVANNA]: 0.2,
+};
+/** The land as the herds see it: the world's own heights and water, not the grids (which are only
+ * built round the party), so a herd is the same wherever the party is. */
+const faunaLand: FaunaLand = {
+  height: (x, z) => ground(x, z),
+  water(x, z) {
+    const h = ground(x, z);
+    return G.level > h || G.river < G.rw + 1;
+  },
+  liking(x, z) {
+    const h = ground(x, z);
+    if (G.level > h || G.river < G.rw + 3) return 0;
+    const b = biomeAt(x, z),
+      zone = DEER_ZONES[BIOME_DEFS[b].zone] ?? 0;
+    if (!zone) return 0;
+    const slope = Math.hypot(ground(x + 3, z) - ground(x - 3, z), ground(x, z + 3) - ground(x, z - 3)) / 6;
+    if (slope > 0.55) return 0;
+    // Open grass best, by the woods' edge better still; only the sparsest woods (a herd grazes no
+    // spot liked under 0.25, so not in woods: among trunks it is hidden, and stands in them);
+    // little on scree or sand.
+    const k = kindOf(x, z, h, slope, b),
+      open = k === KIND.GRASS || k === KIND.ALPINE ? 0.65 + 0.35 * GK.edge : k === KIND.FOREST || k === KIND.CONIFER ? 0.3 * (1 - GK.forest) : k === KIND.SAND || k === KIND.SCREE ? 0.15 : 0;
+    return zone * open * (slope > 0.35 ? 0.5 : 1);
+  },
+};
+let herds: Herds | null = null;
+/** Animals are drawn out to here (m): a deer is a pixel or so by then. */
+const ANIMAL_FAR = 1400;
+/** Each animal's facing as last drawn (turning a facing only past a margin, so one walking near
+ * the line between two does not flicker). */
+const animalFace = new Map<string, { fc: number; mirror: number }>();
+const deerSlots = new Map<string, number>();
+const deerSlot = (kind: string, pose: string, frame: number, fc: number) => {
+  const key = `deer ${kind} ${pose} ${frame} ${fc}`;
+  let v = deerSlots.get(key);
+  if (v === undefined) deerSlots.set(key, (v = SLOTS.get(key)!));
+  return v;
+};
+/** Where the party was at journey time u (u no later than now), for the herds. */
+const partyAtClock = (u: number) => {
+  const p = routeAt(walkAtClock(u));
+  return { x: p.x, z: p.z };
+};
+/** The animals as last handed to the GPU, for checks: which, what each is doing, and where. */
+let lastAnimals: { id: string; i: number; kind: string; mode: string; pose: string; frame: number; fc: number; mirror: number; x: number; y: number; z: number; heading: number }[] = [],
+  lastAnimalData = new Float32Array(0);
+/** The animals within ANIMAL_FAR of the camera, as sprites: (x, y, z, height, slot, mirrored). */
+function animals(c: { x: number; z: number }) {
+  lastAnimals = [];
+  if (!herds || !journey) return (lastAnimalData = new Float32Array(0));
+  const t = journeyClock(s),
+    out: number[] = [];
+  if (animalFace.size > 4000) animalFace.clear();
+  for (const h of herds.near(c.x, c.z, ANIMAL_FAR)) {
+    const st = herds.at(h, t, partyAtClock),
+      // The trees round the herd: a deer is moved off any trunk it would stand in (the herds do not
+      // know where trees stand; the fine grid's trees, round the party, are all that is drawn near).
+      trunks = trunksNear(st.x, st.z, 40);
+    h.members.forEach((m, i) => {
+      const a = animalAt(m, i, st, t);
+      if (trunks.length) clearOfTrunks(a, trunks);
+      const dx = a.x - c.x,
+        dz = a.z - c.z,
+        d = Math.hypot(dx, dz) || 1;
+      if (d > ANIMAL_FAR) return;
+      // Which way it faces as seen along the line to it: across (right +) and away.
+      const hx = Math.sin(a.heading),
+        hz = Math.cos(a.heading),
+        dep = (hx * dx + hz * dz) / d,
+        lat = (hx * dz - hz * dx) / d,
+        key = `${h.id}:${i}`,
+        was = animalFace.get(key),
+        three = Math.abs(dep) > (was && was.fc ? 0.35 : 0.45),
+        fc = three ? (dep < 0 ? 1 : 2) : 0,
+        mirror = lat < -0.08 ? 1 : lat > 0.08 ? 0 : (was?.mirror ?? 0);
+      animalFace.set(key, { fc, mirror });
+      const y = surfaceAt(a.x, a.z);
+      out.push(a.x, y, a.z, DEER_H, deerSlot(m.kind, a.pose, a.frame, fc), mirror);
+      lastAnimals.push({ id: h.id, i, kind: m.kind, mode: st.mode, pose: a.pose, frame: a.frame, fc, mirror, x: a.x, y, z: a.z, heading: a.heading });
+    });
+  }
+  return (lastAnimalData = Float32Array.from(out));
+}
+/** The trees within r of (x, z), in view or not (the fine grid's, by bucket): x, z and how far a
+ * deer keeps from the trunk, each. */
+function trunksNear(x: number, z: number, r: number) {
+  const out: number[] = [],
+    b0 = Math.max(0, Math.floor((x - r - FINE.x0) / TBK)),
+    b1 = Math.min(TNB - 1, Math.floor((x + r - FINE.x0) / TBK)),
+    c0 = Math.max(0, Math.floor((z - r - FINE.z0) / TBK)),
+    c1 = Math.min(TNB - 1, Math.floor((z + r - FINE.z0) / TBK));
+  for (let bz = c0; bz <= c1; bz++)
+    for (let bx = b0; bx <= b1; bx++) {
+      const b = bz * TNB + bx;
+      for (let k = treeStart[b] * 6; k < treeStart[b + 1] * 6; k += 6) if (Math.abs(treeAll[k] - x) < r && Math.abs(treeAll[k + 2] - z) < r) out.push(treeAll[k], treeAll[k + 2], 0.7 + 0.03 * treeAll[k + 3]);
+    }
+  return out;
+}
+/** Move a deer off a trunk it stands in (out to the trunk's clearance). */
+function clearOfTrunks(a: { x: number; z: number }, T: number[]) {
+  for (let k = 0; k < T.length; k += 3) {
+    const dx = a.x - T[k],
+      dz = a.z - T[k + 1],
+      d = Math.hypot(dx, dz);
+    if (d >= T[k + 2]) continue;
+    const u = d > 1e-3 ? T[k + 2] / d : 0;
+    a.x = d > 1e-3 ? T[k] + dx * u : T[k] + T[k + 2];
+    a.z = d > 1e-3 ? T[k + 1] + dz * u : T[k + 1];
+  }
+}
+/** Where the walk next (dir 1) or last (dir -1) passes within 250 m of a herd's home, from `from`
+ * (looking 40 m at a time, to the journey's end or start): for the Deer buttons and checks. */
+function herdAlong(from: number, dir: 1 | -1) {
+  if (!herds) return null;
+  for (let v = Math.max(0, from); dir > 0 ? !journeyDone() || v < TOTAL - 1 : v > 0; v += 40 * dir) {
+    if (dir > 0 && v > TOTAL - 1) ensureRoute(v + 2500);
+    if (v > TOTAL - 1) break;
+    const p = routeAt(v);
+    for (const h of herds.near(p.x, p.z, 250)) if (Math.hypot(h.home[0] - p.x, h.home[1] - p.z) < 250) return { v, herd: h.id };
+  }
+  return null;
+}
 /** The whole journey's length: what is walked out so far, and the rest in proportion. */
 const journeyLength = () => (journeyDone() ? TOTAL : TOTAL + (coarseTotal - cursor) * (TOTAL / Math.max(1, cursor)));
 /** Refine the walk until it reaches `until` metres (and the coarse route at least `coarse` metres),
@@ -121,15 +310,40 @@ function stopS(i: number) {
   let v = stopCache.get(i);
   if (v !== undefined) return v;
   ensureRoute(0, st.at + 2600);
+  // (Where the walk passes nearest it after the stop before: a walk that comes back near the start
+  // passed the last stop's spot once already, at the start.)
+  const after = i > 0 ? stopS(i - 1) : 0;
   let best = 0,
     bd = Infinity;
   ROUTE.forEach(([x, z], k) => {
+    if (RC[k] < after) return;
     const d = Math.hypot(x - st.x, z - st.z);
     if (d < bd) (bd = d), (best = k);
   });
-  v = RC[best];
+  // (The place is named by the world's map; the land's own biomes wander from the map's cells by up
+  // to half a kilometre. So: the nearest point within 3 km along the walk that is in the place's
+  // own ground, 50 m either way too, or the nearest point to it if there is none: see stopName.)
+  const inPlace = (u: number) => {
+    const p = routeAt(u);
+    return BIOME_DEFS[biomeAt(p.x, p.z)].name === st.name;
+  };
+  let pick = RC[best],
+    pd = Infinity;
+  for (let k = 0; k < ROUTE.length; k++) {
+    const dv = Math.abs(RC[k] - RC[best]);
+    if (dv > 3000 || dv >= pd || RC[k] < after) continue;
+    if (inPlace(RC[k]) && inPlace(RC[k] - 50) && inPlace(RC[k] + 50)) (pick = RC[k]), (pd = dv);
+  }
+  v = pick;
   stopCache.set(i, v);
   return v;
+}
+/** A stop's name: its biome's, or where the walk does not reach that biome near it (a narrow one
+ * on the map: a river's meadow), the ground's where the walk passes it. */
+function stopName(i: number) {
+  const st = journey!.stops[i],
+    p = routeAt(stopS(i));
+  return BIOME_DEFS[biomeAt(p.x, p.z)].name === st.name ? st.name : BIOME_DEFS[biomeAt(p.x, p.z)].name;
 }
 /** The stop the party comes to next (the last once it is past them all), and how far it is. */
 function nextStop() {
@@ -137,7 +351,7 @@ function nextStop() {
   for (let i = 0; i < stops.length; i++) {
     const known = stopCache.get(i),
       ahead = known !== undefined ? known - s : (stops[i].at - cursor) * (TOTAL / Math.max(1, cursor)) + (TOTAL - s);
-    if (ahead > 30) return { i, name: stops[i].name, ahead };
+    if (ahead > 30) return { i, name: known !== undefined ? stopName(i) : stops[i].name, ahead };
   }
   return { i: stops.length - 1, name: stops[stops.length - 1]?.name ?? "", ahead: 0 };
 }
@@ -161,7 +375,9 @@ const building: (Build | null)[] = [null, null, null],
   built = [false, false, false],
   spareH: (Float32Array | null)[] = [null, null, null];
 let spareFine: Uint8Array[] | null = null,
-  landReady = false;
+  landReady = false,
+  /** Fine grids swapped in so far (for checks). */
+  fineSwaps = 0;
 /** Where a grid lies centred on (x, z), kept inside the world (the far grid: over all of it). */
 function placement(gi: number, x: number, z: number): GridSpec {
   const g = GRIDS[gi],
@@ -178,6 +394,9 @@ function buildGrid(gi: number, spec: GridSpec, blocking: boolean) {
     h = spareH[gi]?.length === N ? spareH[gi]! : new Float32Array(N),
     b: Build = { spec, left: 0, total: 0, h, trees: [], blocking };
   spareH[gi] = null;
+  // (The bands of a build this one overtakes, still waiting for a worker, are dropped before they
+  // run: seek after seek, each seek's land waited behind all the land the seeks before it asked for.)
+  for (let q = queue.length - 1; q >= 0; q--) if (queue[q].msg.type === "band" && queue[q].msg.gi === gi) queue.splice(q, 1);
   if (gi === 0) {
     const [k, bb, r] = spareFine ?? [new Uint8Array(N), new Uint8Array(N), new Uint8Array(N)];
     Object.assign(b, { k, b: bb, r });
@@ -230,22 +449,24 @@ function buildGrid(gi: number, spec: GridSpec, blocking: boolean) {
 }
 function swapIn(gi: number, b: Build) {
   renderer.swapGrid(gi);
+  redraw = true;
   Object.assign(GRIDS[gi], b.spec);
   spareH[gi] = HGT[gi];
   HGT[gi] = b.h;
   if (gi === 0) {
+    fineSwaps++;
     spareFine = [FINE_K, FINE_B, FINE_R];
     FINE_K = b.k!;
     FINE_B = b.b!;
     FINE_R = b.r!;
-    // Trees: x, y, z, height, slot (kind * 3 + variant), flipped with the sun.
+    // Trees: x, y, z, height, slot (the kind's first, and one of its drawings), flipped with the sun.
     let n = 0;
     for (const t of b.trees) n += t.length / 6;
     const trees = new Float32Array(n * 6);
     let o = 0;
     for (const t of b.trees)
       for (let i = 0; i < t.length; i += 6) {
-        trees.set([t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 4] * 3 + t[i + 5], 2], o);
+        trees.set([t[i], t[i + 1], t[i + 2], t[i + 3], TREE_SLOT0[t[i + 4]] + (t[i + 5] % TREE_KINDS[t[i + 4]].n), 2], o);
         o += 6;
       }
     bucketTrees(trees);
@@ -258,13 +479,15 @@ function swapIn(gi: number, b: Build) {
       const base = Math.floor(k / 2),
         tz = Math.floor(base / 100000),
         tx = base - tz * 100000;
-      if (inside(0, tx * TILE + TILE / 2, tz * TILE + TILE / 2)) coverStale.add(k);
+      if (tileFine(tx, tz)) coverStale.add(k);
     }
     coverKey = "";
-    // Arrived somewhere new (Go to, a long seek): all the cover at once, behind the loading note.
-    if (b.blocking) coverHave = false;
   }
   building[gi] = null;
+  // Arrived somewhere new (Go to, a long seek), all its land built: all the cover at once, behind
+  // the loading note, and the camera's views chosen again (chosen on leaving, or with only some of
+  // the land there built, they were judged by the land left).
+  if (b.blocking && !building.some((x) => x?.blocking)) cut("arrived");
   built[gi] = true;
   if (!landReady && built.every(Boolean)) {
     landReady = true;
@@ -363,6 +586,7 @@ function hiddenFrom(c: { x: number; y: number; z: number; yaw: number }) {
       for (let i = treeStart[b]; i < treeStart[b + 1]; i++) near.push(i);
     }
   let hid = 0;
+  const cells = solidCells();
   for (const [px, py, pz] of pts) {
     const ex = px - c.x,
       ez = pz - c.z,
@@ -375,96 +599,646 @@ function hiddenFrom(c: { x: number; y: number; z: number; yaw: number }) {
         tx = treeAll[o] - c.x,
         tz = treeAll[o + 2] - c.z,
         dT = tx * fx + tz * fz;
-      if (dT < 6 || dT > dP - 1.5) continue;
+      if (dT < treeNear(c) || dT > dP - 1.5) continue;
       const t = dT / dP,
         th = treeAll[o + 3],
-        conifer = Math.floor(treeAll[o + 4] / 3) >= 4,
+        conifer = SLOT_CONIFER[treeAll[o + 4]],
         half = th * (conifer ? 0.17 : 0.3),
         lo = th * (conifer ? 0.12 : 0.3),
-        ry = c.y + t * (py - c.y) - treeAll[o + 1];
-      if (ry > lo && ry < th && Math.abs(t * lP - (tx * rx + tz * rz)) < half) {
+        ry = c.y + t * (py - c.y) - treeAll[o + 1],
+        du = t * lP - (tx * rx + tz * rz),
+        m = SLOT_MASK[treeAll[o + 4]];
+      // (By its outline as drawn; a rough box where there is none.)
+      if (m ? maskHit(m, du, ry, th) : ry > lo && ry < th && Math.abs(du) < half) {
         blocked = true;
         break;
       }
     }
-    // The land in between.
+    // Rocks, shrubs and cacti in the last 25 m before them (from the 16 m cells along the way, and
+    // either side of it).
+    // (Each sprite once per point: the samples along the way share cells.)
+    const len = Math.hypot(ex, ez),
+      seen = new Set<number>();
+    for (let a = 0; a <= 26 && !blocked; a += 4) {
+      const t0 = Math.max(0, 1 - a / len);
+      for (const side of [-2.5, 0, 2.5]) {
+        if (blocked) break;
+        const k = Math.floor((c.x + ex * t0 + rx * side) / SOLID_CELL) * 100003 + Math.floor((c.z + ez * t0 + rz * side) / SOLID_CELL);
+        for (const i of cells.get(k) ?? []) {
+          if (seen.has(i)) continue;
+          seen.add(i);
+          const tx = lastCover[i] - c.x,
+            tz = lastCover[i + 2] - c.z,
+            dT = tx * fx + tz * fz;
+          if (dT < 3 || dT > dP - 0.4) continue;
+          const t = dT / dP,
+            h = lastCover[i + 3],
+            ry = c.y + t * (py - c.y) - lastCover[i + 1],
+            du = t * lP - (tx * rx + tz * rz);
+          if (ry > 0.05 * h && ry < 0.9 * h && Math.abs(du) < (isRock(lastCover[i + 4]) ? 0.5 : 0.4) * h) {
+            blocked = true;
+            break;
+          }
+        }
+      }
+    }
+    seen.clear();
+    // The land in between, and closely in the last 7 m (a crest just in front of them).
     for (let k = 1; k < 12 && !blocked; k++) {
       const t = k / 12;
+      if (surfaceAt(c.x + ex * t, c.z + ez * t) > c.y + t * (py - c.y)) blocked = true;
+    }
+    for (const a of [1, 2, 3.5, 5, 7]) {
+      const t = 1 - a / len;
+      if (blocked || t <= 0) break;
       if (surfaceAt(c.x + ex * t, c.z + ez * t) > c.y + t * (py - c.y)) blocked = true;
     }
     if (blocked) hid++;
   }
   return hid / pts.length;
 }
-/** Where Follow would put the camera now (for Auto to ask whether it would see the party). */
-function followSpot() {
+/** The horizon's row that keeps the party in frame from camera c (as frameParty aims for): the
+ * leader inside the middle of the frame, and the walkers behind with their feet above its bottom
+ * while the leader's head stays below its top. (By the leader alone, on a steep climb the walkers
+ * behind, lower and nearer, walked off the bottom of the frame.) */
+function hzFor(c: { x: number; y: number; z: number; yaw: number }) {
   const L = routeAt(s),
-    yaw = stretch(s, 600).yaw,
-    x = L.x - Math.sin(yaw) * 120,
-    z = L.z - Math.cos(yaw) * 120;
-  return { x, z, yaw, y: Math.max(surfaceMax(x, z, 22) + 6, partyY(s) + 14 + 120 * 0.13) };
+    fx = Math.sin(c.yaw),
+    fz = Math.cos(c.yaw),
+    depth = Math.max(5, (L.x - c.x) * fx + (L.z - c.z) * fz),
+    row = HORIZON + (F * (c.y - partyY(s) - 0.9)) / depth,
+    lo = ART_H * 0.3,
+    hi = ART_H * 0.82;
+  let want = row > hi ? HORIZON - (row - hi) : row < lo ? HORIZON + (lo - row) : HORIZON,
+    feet = -1e9;
+  for (let m = 1; m < 4; m++) {
+    const v = Math.max(0, s - m * 2.8),
+      p = routeAt(v);
+    feet = Math.max(feet, (F * (c.y - partyY(v))) / Math.max(3, (p.x - c.x) * fx + (p.z - c.z) * fz));
+  }
+  want = Math.max(Math.min(want, ART_H * 0.9 - feet), ART_H * 0.06 - (F * (c.y - partyY(s) - 1.7)) / depth);
+  return Math.max(-ART_H * 0.8, Math.min(ART_H * 0.75, want));
 }
-function updateCamera(dt: number) {
-  const L = routeAt(s),
-    Ly = partyY(s);
-  // Auto: Follow, looking ahead into the land; Trail, close behind the party, while Follow would
-  // lose them behind trees or a hill.
-  if (mode === "auto") {
-    if (snap) {
-      autoPick = hiddenFrom(followSpot()) > 0.6 ? "trail" : "follow";
-      hiddenRun = clearRun = 0;
-      trailFrom = s;
-      lastEval = s;
-    } else if (s - lastEval > 6) {
-      lastEval = s;
-      if (autoPick === "follow") {
-        hiddenRun = hiddenFrom(cam) > 0.6 ? hiddenRun + 1 : 0;
-        if (hiddenRun >= 2) {
-          autoPick = "trail";
-          trailFrom = s;
-          hiddenRun = 0;
-        }
-      } else {
-        clearRun = hiddenFrom(followSpot()) < 0.25 ? clearRun + 1 : 0;
-        if (clearRun >= 4 && s - trailFrom > 60) {
-          autoPick = "follow";
-          clearRun = 0;
-        }
-      }
+/**
+ * What a camera at c would show (arithmetic, nothing drawn): how much of the party is in frame
+ * (points at foot and head of each walker), how much is hidden from it (by trees or the land), how
+ * much of the frame is sky above the land's skyline, how much is land within 40 m, and the things
+ * near enough to the camera to be fading out (see-through) and over 120 px tall: how many, and the
+ * tallest (px). `cols`: how many columns the skyline is sampled in.
+ */
+function frameStats(c: { x: number; y: number; z: number; yaw: number; hz?: number }, cols = 24) {
+  const hz = c.hz ?? hzFor(c),
+    fx = Math.sin(c.yaw),
+    fz = Math.cos(c.yaw),
+    rx = Math.cos(c.yaw),
+    rz = -Math.sin(c.yaw);
+  let inFrame = 0,
+    n = 0;
+  for (let m = 0; m < 4; m++) {
+    const v = Math.max(0, s - m * 2.8),
+      p = routeAt(v),
+      y = partyY(v);
+    for (const up of [0.2, 1.6]) {
+      const dx = p.x - c.x,
+        dz = p.z - c.z,
+        vz = dx * fx + dz * fz,
+        col = ART_W / 2 + (F * (dx * rx + dz * rz)) / vz,
+        row = hz - (F * (y + up - c.y)) / vz;
+      n++;
+      if (vz > 1 && col >= 0 && col < ART_W && row >= 0 && row < ART_H) inFrame++;
     }
   }
+  // The land's skyline and the land within 40 m, column by column.
+  let sky = 0,
+    nearLand = 0;
+  for (let k = 0; k < cols; k++) {
+    const q = ((k + 0.5) / cols - 0.5) * (ART_W / F);
+    let top = ART_H,
+      nearTop = ART_H;
+    for (let d = 2; d < 30000; d *= 1.06) {
+      const row = hz - (F * (surfaceAt(c.x + (fx + rx * q) * d, c.z + (fz + rz * q) * d) - c.y)) / d;
+      top = Math.min(top, row);
+      if (d <= 40) nearTop = Math.min(nearTop, row);
+    }
+    sky += Math.min(ART_H, Math.max(0, top)) / ART_H / cols;
+    nearLand += (ART_H - Math.min(ART_H, Math.max(0, nearTop))) / ART_H / cols;
+  }
+  // Big things in the fade by the camera (see treeNear and treeFade; cover from 3 to 4.5 m).
+  let nearBig = 0,
+    biggest = 0;
+  const look = (d: Float32Array, near: number, fade: number, from = 0, to = d.length / 6) => {
+    for (let i = from * 6; i < to * 6; i += 6) {
+      const dx = d[i] - c.x,
+        dz = d[i + 2] - c.z,
+        vz = dx * fx + dz * fz;
+      if (vz < near || vz > near + fade) continue;
+      const px = (d[i + 3] * F) / vz,
+        col = ART_W / 2 + (F * (dx * rx + dz * rz)) / vz,
+        foot = hz - (F * (d[i + 1] - c.y)) / vz;
+      // (On screen: across, and from its foot up to its top.)
+      if (px < 120 || col < -px * 0.3 || col > ART_W + px * 0.3 || foot - px > ART_H || foot < 0) continue;
+      nearBig++;
+      biggest = Math.max(biggest, Math.round(px));
+    }
+  };
+  // (Trees from the 128 m buckets around the camera.)
+  const tn = treeNear(c),
+    tf = treeFade(c),
+    r = Math.max(tn + tf, BIG_R),
+    bx0 = Math.max(0, Math.floor((c.x - r - FINE.x0) / TBK)),
+    bx1 = Math.min(TNB - 1, Math.floor((c.x + r - FINE.x0) / TBK)),
+    bz0 = Math.max(0, Math.floor((c.z - r - FINE.z0) / TBK)),
+    bz1 = Math.min(TNB - 1, Math.floor((c.z + r - FINE.z0) / TBK));
+  // And how much of the frame trees near the camera fill (crowns in its face), on a coarse grid of
+  // the frame: each tree drawn well past its tallest drawing (in big, blown-up pixels) as the
+  // rectangle of its crown.
+  const crowd = new Uint8Array(CROWD_W * CROWD_H);
+  for (let bz = bz0; bz <= bz1; bz++)
+    for (let bx = bx0; bx <= bx1; bx++) {
+      const a = treeStart[bz * TNB + bx],
+        b = treeStart[bz * TNB + bx + 1];
+      look(treeAll, tn, tf, a, b);
+      for (let i = a; i < b; i++) {
+        const o = i * 6,
+          dx = treeAll[o] - c.x,
+          dz = treeAll[o + 2] - c.z,
+          vz = dx * fx + dz * fz;
+        if (vz < tn || vz > BIG_R) continue;
+        const th = treeAll[o + 3],
+          slot = treeAll[o + 4];
+        if ((th * F) / vz < 1.5 * (PLANS[slot]?.K ?? 256)) continue;
+        const conifer = SLOT_CONIFER[slot],
+          half = (th * (conifer ? 0.2 : 0.35) * F) / vz,
+          col = ART_W / 2 + (F * (dx * rx + dz * rz)) / vz,
+          top = hz - (F * (treeAll[o + 1] + th - c.y)) / vz,
+          bot = hz - (F * (treeAll[o + 1] + th * (conifer ? 0.12 : 0.3) - c.y)) / vz,
+          x0 = Math.max(0, Math.ceil(((col - half) / ART_W) * CROWD_W - 0.5)),
+          x1 = Math.min(CROWD_W - 1, Math.floor(((col + half) / ART_W) * CROWD_W - 0.5)),
+          y0 = Math.max(0, Math.ceil((top / ART_H) * CROWD_H - 0.5)),
+          y1 = Math.min(CROWD_H - 1, Math.floor((bot / ART_H) * CROWD_H - 0.5));
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) crowd[y * CROWD_W + x] = 1;
+      }
+    }
+  let crowded = 0;
+  for (let k = 0; k < crowd.length; k++) crowded += crowd[k];
+  crowded /= crowd.length;
+  // (Cover, unless the camera stands so high that the foot of anything within 4.5 m is below the
+  // frame.)
+  if (hz + (F * (c.y - surfaceMax(c.x, c.z, 5))) / 4.5 < ART_H) look(lastCover, 3, 1.5);
+  // Rocks drawn well past their biggest drawing (in big, blown-up pixels), as the crowns above.
+  let blown = 0;
+  const near: number[] = [],
+    G = solidCells();
+  for (let gz = Math.floor(c.z / SOLID_CELL) - 1; gz <= Math.floor(c.z / SOLID_CELL) + 1; gz++)
+    for (let gx = Math.floor(c.x / SOLID_CELL) - 1; gx <= Math.floor(c.x / SOLID_CELL) + 1; gx++) near.push(...(G.get(gx * 100003 + gz) ?? []));
+  for (const i of near) {
+    const slot = lastCover[i + 4];
+    if (!isRock(slot)) continue;
+    const dx = lastCover[i] - c.x,
+      dz = lastCover[i + 2] - c.z,
+      vz = dx * fx + dz * fz;
+    if (vz < 3 || vz > 60) continue;
+    const px = (lastCover[i + 3] * F) / vz;
+    if (px < 1.5 * (PLANS[slot]?.K ?? 256)) continue;
+    const col = ART_W / 2 + (F * (dx * rx + dz * rz)) / vz,
+      foot = hz - (F * (lastCover[i + 1] - c.y)) / vz;
+    if (col < -px * 0.5 || col > ART_W + px * 0.5 || foot - px > ART_H || foot < 0) continue;
+    blown++;
+  }
+  return { partyIn: inFrame / n, hidden: hiddenFrom(c), sky, nearLand, nearBig, biggest, crowded, blown };
+}
+/** The solid things in the frame's cover (rocks, shrubs and cacti; not grasses, which the party
+ * shows through) by 16 m cells, as indices into it: for frameStats (no rock is blown up past one and
+ * a half times its biggest drawing further than about 15 m from the camera: a crag 5 m tall, drawn
+ * up to 192 px) and hiddenFrom. Made again when the cover is. */
+const SOLID_CELL = 16;
+let solidGrid = new Map<number, number[]>(),
+  solidGridOf: Float32Array | null = null;
+function solidCells() {
+  if (solidGridOf === lastCover) return solidGrid;
+  solidGrid = new Map();
+  solidGridOf = lastCover;
+  for (let i = 0; i < lastCover.length; i += 6) {
+    if (!SLOT_SOLID[lastCover[i + 4]]) continue;
+    const k = Math.floor(lastCover[i] / SOLID_CELL) * 100003 + Math.floor(lastCover[i + 2] / SOLID_CELL),
+      l = solidGrid.get(k);
+    if (l) l.push(i);
+    else solidGrid.set(k, [i]);
+  }
+  return solidGrid;
+}
+/** Trees drawn this near can be blown up past their tallest drawing (crowns in the camera's face:
+ * see frameStats); the frame's grid for how much of it they fill. */
+const BIG_R = 70,
+  CROWD_W = 32,
+  CROWD_H = 20;
+/** How near the camera trees are drawn (they fade out over the next half as far again): down to
+ * 4 m when the camera is low (Trail, on the path through a wood: trunks either side stay solid),
+ * 10 m when it stands high (it may be among crowns). */
+const treeNear = (c: { x: number; y: number; z: number }) => (c.y - surfaceAt(c.x, c.z) < 9 ? 4 : 10);
+/** Over how many metres trees fade in beyond that: low, at once (a trunk that near is leaving the
+ * frame at its edge, and a see-through checkerboard as it went read as broken); high, 5 m. */
+const treeFade = (c: { x: number; y: number; z: number }) => (c.y - surfaceAt(c.x, c.z) < 9 ? 0.3 : 5);
+/** How good a view is, for choosing between camera spots: the party in frame and seen, some sky,
+ * no land, crowns or anything big in the camera's face (crowns blown up in the face are worse
+ * than the party hidden under a canopy seen from above), and no rocks blown up. */
+const viewScore = (st: ReturnType<typeof frameStats>) =>
+  st.partyIn * 3 - st.hidden * 4.5 + Math.min(st.sky, 0.3) * 6 - (st.sky < 0.06 ? 3 : 0) - Math.max(0, st.nearLand - 0.4) * 4 - Math.min(2, st.nearBig) * 2.5 - Math.max(0, st.crowded - 0.2) * 10 - (st.crowded > 0.4 ? 3 : 0) - Math.min(2, st.blown) * 1.5;
+/** What makes a view poor, in words (for the cuts check: what the view left was). */
+const poorWhy = (st: ReturnType<typeof frameStats>) =>
+  [st.partyIn < 0.6 && "party out", st.hidden > 0.6 && "party hidden", st.sky < 0.06 && "no sky", st.nearLand > 0.55 && "land", st.nearBig > 0 && "fading", st.crowded > 0.4 && "crowns"].filter(Boolean).join(", ");
+/** A poor view: worth looking for a better one. */
+const poorView = (st: ReturnType<typeof frameStats>) => st.partyIn < 0.6 || st.hidden > 0.6 || st.sky < 0.06 || st.nearLand > 0.55 || st.nearBig > 0 || st.crowded > 0.4;
+/** Where Follow would put the camera looking along yaw: `depth` back from the party (its usual
+ * distance unless given), with the party left of the middle as Follow frames them, and above them
+ * (by `up` m more than usual: over a wood's canopy, or a slope). */
+function followSpot(yaw = followYaw, up = followUp, depth = followBack(up)) {
+  const L = routeAt(s),
+    across = ((fxFor(yaw) - 0.5) * ART_W * depth) / F,
+    x = L.x - Math.sin(yaw) * depth - Math.cos(yaw) * across,
+    z = L.z - Math.cos(yaw) * depth + Math.sin(yaw) * across;
+  return { x, z, yaw, y: Math.max(surfaceMax(x, z, 22) + 6, partyY(s) + 14 + depth * 0.13 + up) };
+}
+/** Where across the picture Follow puts the party looking along yaw (as updateCamera does): to
+ * one side, so the way ahead runs into the picture, where it turns off to the other; else as now.
+ * (Judged as framed before, a view was not the one shown after a cut: 60 m to the side.) */
+function fxFor(yaw: number) {
+  const L = routeAt(s),
+    ahead = routeAt(s + 120),
+    across = (ahead.x - L.x) * Math.cos(yaw) - (ahead.z - L.z) * Math.sin(yaw);
+  return Math.abs(across) > 25 ? (across > 0 ? LEAD_FX : 1 - LEAD_FX) : followFx;
+}
+/** How far back Follow stands: further when higher, so the horizon stays in frame. */
+const followBack = (up: number) => 120 + up * 2;
+/** How much farther back Follow lets the party walk away into the scene before following, at most;
+ * and for the view in use (see chooseFollow). */
+const FOLLOW_LAG = 140;
+let followLag = FOLLOW_LAG;
+/** Follow's direction: the way the route goes over the next 600 m, or turned up to 60 degrees
+ * either side, and higher, where that shows the party and the land better (not into a slope or a
+ * wood). Its score, to weigh against Trail's. Each view is judged from its usual distance, the
+ * farthest the camera lets the party walk away to (see updateCamera) and half way, by the worst:
+ * the camera may stand anywhere between. Where only the farther of those are poor (on a slope, a
+ * ridge or a wood comes between), the camera keeps the party nearer: it lets them walk half as far
+ * away, or none, for a little less score (it follows more of the time). */
+function chooseFollow() {
+  const base = stretch(s, 600).yaw;
+  let best = { yaw: base, up: 0, score: -Infinity, base, poor: true, lag: FOLLOW_LAG };
+  const tryAll = (offs: number[]) => {
+    for (const up of [0, 40])
+      for (const off of offs) {
+        // (Loyal to the view in use: another must be clearly better to take its place.)
+        const same = Math.abs(Math.atan2(Math.sin(base + off - followYaw), Math.cos(base + off - followYaw))) < 0.2 && up === followUp,
+          sts = [0, 0.5, 1].map((k) => frameStats(followSpot(base + off, up, followBack(up) + FOLLOW_LAG * k), 12)),
+          scores = sts.map(viewScore),
+          bonus = -Math.abs(off) * 0.8 - up * 0.01 + (same ? 0.5 : 0);
+        for (let j = 2; j >= 0; j--) {
+          let w = 0;
+          for (let i = 1; i <= j; i++) if (scores[i] < scores[w]) w = i;
+          const score = scores[w] + bonus - (2 - j) * 0.3;
+          if (score > best.score) best = { yaw: base + off, up, score, base, poor: poorView(sts[w]), lag: (FOLLOW_LAG * j) / 2 };
+        }
+      }
+  };
+  tryAll([0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.57, -1.57]);
+  // (All poor: from further round too, the party coming towards the camera.)
+  if (best.poor) tryAll([2.1, -2.1, 2.6, -2.6, Math.PI]);
+  return best;
+}
+/** Trail's spots to choose between: how far back, to the side and up from the party (m). The
+ * first is the usual one. */
+const TRAIL_TRY: [number, number, number][] = [
+  [TRAIL_BACK, TRAIL_SIDE, TRAIL_UP],
+  [TRAIL_BACK, -TRAIL_SIDE, TRAIL_UP],
+  [24, 3, 5],
+  [TRAIL_BACK, TRAIL_SIDE, 12],
+  [50, 6, 10],
+  [TRAIL_BACK, TRAIL_SIDE, 20],
+  [24, 3, 14],
+  [60, 8, 18],
+  // On the path itself (kept clear of trees), looking down it.
+  [30, 0, 4],
+  [18, 0, 3],
+  // Over a wood's canopy, far enough back that the horizon stays in frame.
+  [100, 10, 30],
+  [150, 12, 45],
+];
+let trailPick = 0,
+  /** When Trail's spot last changed (watched seconds). */
+  trailPicked = -1e9,
+  trailEval = -1e9,
+  followUp = 0,
+  /** The way the route went when Follow's view was chosen (chosen again once it turns). */
+  followBase = 0,
+  /** When Follow's view was last chosen, or looked for and kept (watched seconds). */
+  followAt = -1e9,
+  /** The frame the director last weighed its spots in: at most every 15 frames, whatever the speed. */
+  weighedAt = -1e9,
+  frameNo = 0,
+  /** Seconds watched: the walk's time over its speed, what a viewer sees go by. The camera's
+   * changes of view are timed in these, not in the walk's time: at 6x it cut and swung six times
+   * as often, a cut every second or two and a new view's 40 m rise in under a second. */
+  watched = 0,
+  /** The shot shown: since when (watched) and where along the walk (its last cut). */
+  shotAt = -1e9,
+  shotS = -1e9,
+  /** What the camera shows, looked at each second watched: for how many seconds running it has
+   * been poor, and how it was. */
+  poorFor = 0,
+  lookedAt = -1e9,
+  lastSeen: ReturnType<typeof frameStats> | null = null,
+  /** New views taken to get away from a poor one that came out poor too, running (see mayCut), and
+   * whether the view in use was taken to get away from one (and is not yet judged). */
+  missed = 0,
+  escaping = false,
+  /** For how many seconds running what the camera shows has been good. */
+  goodFor = 0,
+  /** Follow's height over the usual and how far it lets the party walk away, as shown: eased to
+   * the chosen view's over seconds watched. */
+  viewUp = 0,
+  viewLag = FOLLOW_LAG;
+/** How long a shot is held before the director may cut to another: 20 s watched (at speed, also
+ * 400 m walked, but at least 4 s); 12 s (or 150 m) where what it shows has been poor for 2 s and
+ * the new view is not poor. Twice as long for each view running taken to get away from a poor one
+ * that was poor too, up to 4 times (in a wood that hides the party from nearly every spot, the
+ * few clear ones are gaps between trees that close as the party walks on: the director chased
+ * them, a new view every 12 s, each as hidden as the last); not while the party is out of frame. */
+function mayCut(toPoor: boolean) {
+  const poor = poorFor >= 2 && !toPoor,
+    age = watched - shotAt,
+    lost = poorFor >= 2 && !!lastSeen && lastSeen.partyIn < 0.6,
+    k = lost ? 1 : 2 ** missed;
+  return age >= (poor ? 12 : 20) * k || (age >= 4 && s - shotS >= (poor ? 150 : 400) * k);
+}
+/** Is a camera spot far enough from where the camera stands to cut to rather than glide (gliding
+ * there went through the trees, or down through a wood's canopy)? */
+const far = (to: { x: number; y: number; z: number }) => Math.hypot(to.x - cam.x, to.z - cam.z, to.y - cam.y) > 10;
+/** Where Trail puts the camera, for one of TRAIL_TRY: behind the party on the way they came (or,
+ * where the route folds back on itself here, straight back from the way they face), to one side,
+ * above them, looking the way they go but never so far off them that they leave the frame. */
+function trailSpot(k: number) {
+  const [back, side, up] = TRAIL_TRY[k],
+    L = routeAt(s),
+    Ly = partyY(s),
+    P = routeAt(Math.max(0, s - 8)),
+    A = routeAt(s + 30),
+    hy = Math.atan2(A.x - P.x, A.z - P.z),
+    v = s - back,
+    B0 = routeAt(Math.max(0, v)),
+    onRoute = v < 0 ? { x: B0.x + B0.hx * v, z: B0.z + B0.hz * v } : B0,
+    // (Folded: the route behind does not lie behind the way they face. Moved over by degrees, as
+    // it folds: chosen one way or the other, the spot jumped 80 m across where the route bent, and
+    // the camera swung after it.)
+    onLine = Math.min(smooth(0.45, 0.75, Math.cos(Math.atan2(L.x - onRoute.x, L.z - onRoute.z) - hy)), smooth(0.45, 0.75, Math.hypot(L.x - onRoute.x, L.z - onRoute.z) / back)),
+    B = { x: L.x - Math.sin(hy) * back + (onRoute.x - L.x + Math.sin(hy) * back) * onLine, z: L.z - Math.cos(hy) * back + (onRoute.z - L.z + Math.cos(hy) * back) * onLine },
+    bx = B.x + Math.cos(hy) * side,
+    bz = B.z - Math.sin(hy) * side,
+    toParty = Math.atan2(L.x - bx, L.z - bz);
+  let d = Math.atan2(A.x - bx, A.z - bz) - toParty;
+  while (d > Math.PI) d -= 2 * Math.PI;
+  while (d < -Math.PI) d += 2 * Math.PI;
+  return { x: bx, z: bz, y: Math.max(surfaceMax(bx, bz, 4) + 2, Ly + up), yaw: toParty + Math.max(-0.25, Math.min(0.25, d)) };
+}
+/** Trail's spot: the usual, unless another shows the party and the land clearly better; and its
+ * score, to weigh against Follow's. */
+function chooseTrail() {
+  let best = { k: trailPick, score: -Infinity, poor: true },
+    cur = { score: -Infinity, poor: true };
+  for (let k = 0; k < TRAIL_TRY.length; k++) {
+    // (The usual spot unless another is clearly better; on the path, low, only where it is much
+    // better: in a wood, looking down the path.)
+    const onPath = TRAIL_TRY[k][1] === 0,
+      st = frameStats(trailSpot(k), 12),
+      score = viewScore(st) - (k === 0 ? 0 : onPath ? 0.9 : 0.25);
+    if (k === trailPick) cur = { score, poor: poorView(st) };
+    if (score > best.score) best = { k, score, poor: poorView(st) };
+  }
+  // Loyal to the spot in use while what it shows is not poor (each change is a glide, in a wood up
+  // through the canopy or down through it: taken whenever another was clearly better, eight in
+  // 300 m of spruce).
+  if (best.k !== trailPick && !cur.poor) return { k: trailPick, score: cur.score, poor: false };
+  return best;
+}
+/** Set Trail's spot (noting where it changed). */
+function pickTrail(k: number) {
+  if (k !== trailPick) trailPicked = watched;
+  trailPick = k;
+}
+/** Trail's spot k, shown now: the camera glides there; a far one only once mayCut allows (else the
+ * spot in use is kept), as a new view. */
+function moveTrail(k: number, poor: boolean) {
+  if (k === trailPick || snap) return pickTrail(k);
+  if (!far(trailSpot(k))) return pickTrail(k);
+  if (!mayCut(poor)) return;
+  newView("trail spot");
+  pickTrail(k);
+}
+/** Follow's view as chosen. Shown now (`shown`), a long way round from where the camera looks, or
+ * another view where what it shows now is poor: a new view, once mayCut allows (until then the view
+ * in use is kept: false). Either way the camera glides to it, turning, rising and drawing in or
+ * back over seconds watched. */
+function setFollow(f: { yaw: number; up: number; base: number; lag: number; poor: boolean }, shown: boolean) {
+  followAt = watched;
+  if (shown && current === "follow" && !snap) {
+    const turn = Math.abs(Math.atan2(Math.sin(f.yaw - cam.yaw), Math.cos(f.yaw - cam.yaw))),
+      why = turn > 1 ? "follow turned" : (turn > 0.1 || f.up !== followUp) && poorView(frameStats(cam, 12)) ? "follow poor" : "";
+    if (why) {
+      if (!mayCut(f.poor)) return false;
+      newView(why);
+    }
+  }
+  followYaw = f.yaw;
+  followUp = f.up;
+  followLag = f.lag;
+  followBase = f.base;
+  return true;
+}
+/** Cut to a new view (arriving somewhere new, a seek, a check's change of mode): the camera jumps
+ * there, and the cover there is made all at once (a few tiles a frame, the far land would fill in
+ * for a second or two after the cut). */
+function cut(why: string) {
+  snap = true;
+  coverHave = false;
+  viewAt = -1e9;
+  cutLog.push({ s, t: simTime, why, glide: false });
+  if (cutLog.length > 400) cutLog.shift();
+}
+/** A new view, chosen by the director or the mode buttons: the camera glides there (updateCamera's
+ * easing, over seconds watched; cut to, the director's views read as snaps), and the view is held
+ * from now (see mayCut). */
+function newView(why: string) {
+  viewAt = watched;
+  cutLog.push({ s, t: simTime, why, glide: true, left: lastSeen ? poorWhy(lastSeen) : "", missed });
+  escaping = !!lastSeen && poorView(lastSeen);
+  if (cutLog.length > 400) cutLog.shift();
+  shotAt = watched;
+  shotS = s;
+  poorFor = 0;
+  lookedAt = watched;
+}
+/** The camera's cuts and new views, for checks: where (s), when (sim seconds), why, and whether
+ * the camera glided there or jumped. */
+const cutLog: { s: number; t: number; why: string; glide: boolean; left?: string; missed?: number }[] = [];
+/** Where the party stood at the last frame: the camera is carried with them as they walk, and eased
+ * only the rest of the way (over seconds watched, at 6x it fell behind). */
+let carriedFrom: { x: number; y: number; z: number } | null = null,
+  /** When the camera last set off for a new view (seconds watched). */
+  viewAt = -1e9;
+/** Gliding to a new view, the camera rises over the trees first and comes down to the view at the
+ * end: up to this many metres (less near the party, who it would look straight down on), over this
+ * many seconds watched. (At the height of the view it left, it went through the crowns between, or
+ * lost the party behind them.) */
+const GLIDE_LIFT = 30,
+  GLIDE_S = 8,
+  /** The fastest Trail turns, radians a second watched (25 degrees). */
+  TRAIL_TURN = 0.44;
+const glideLift = (depth: number) => {
+  const k = (watched - viewAt) / GLIDE_S;
+  return k >= 1 ? 0 : Math.min(GLIDE_LIFT, depth * 0.4) * Math.sqrt(Math.sin(Math.PI * k));
+};
+function updateCamera(dt: number) {
+  const L = routeAt(s),
+    Ly = partyY(s),
+    dtw = dt / Math.max(1, speed);
+  watched += dtw;
+  // Auto: Follow, the wide view over the land, unless its best view is poor (the party lost or
+  // hidden, no sky, a slope in its face), or what it shows has been poor for 3 s (turning, or
+  // drawn back, it shows less than its best), and Trail's is better; back to Follow once its view
+  // is good again or better than Trail's (Trail kept for at least 60 m once chosen, unless poor).
+  // From one to the other, a glide, once the view has been held long enough (see mayCut).
+  const now = ++frameNo,
+    carry = snap || !carriedFrom ? { x: 0, y: 0, z: 0 } : { x: L.x - carriedFrom.x, y: Ly - carriedFrom.y, z: L.z - carriedFrom.z };
+  carriedFrom = { x: L.x, y: Ly, z: L.z };
+  let looked = false;
+  if (!snap && watched - lookedAt >= 1) {
+    lookedAt = watched;
+    looked = true;
+    lastSeen = frameStats(cam, 12);
+    const isPoor = poorView(lastSeen);
+    poorFor = isPoor ? poorFor + 1 : 0;
+    goodFor = isPoor ? 0 : goodFor + 1;
+    // (A view taken to get away from a poor one, judged 2 s after the camera arrives; and any view
+    // good for 10 s running, the director's chase over.)
+    if (escaping && watched - viewAt >= GLIDE_S + 2) {
+      escaping = false;
+      missed = isPoor ? Math.min(2, missed + 1) : 0;
+    }
+    if (goodFor >= 10) missed = 0;
+  }
+  if (mode === "auto" && (snap || (s - lastEval > 6 && now - weighedAt > 15) || (looked && current === "follow" && poorFor === 3))) {
+    lastEval = s;
+    weighedAt = now;
+    const f = chooseFollow(),
+      t = chooseTrail(),
+      stay = snap ? 0 : 0.5,
+      longPoor = poorFor >= 3 && current === "follow" && !snap;
+    const fScore = longPoor && lastSeen ? Math.min(f.score, viewScore(lastSeen)) : f.score,
+      was = autoPick;
+    // (Back from Trail once Follow's view is good, or clearly better than Trail's; after 60 m,
+    // unless what Trail shows is poor.)
+    let pick: Shot =
+      autoPick === "trail"
+        ? (!f.poor || f.score > t.score + stay) && (s - trailFrom > 60 || t.poor)
+          ? "follow"
+          : "trail"
+        : (f.poor || longPoor) && t.score > fScore + stay
+          ? "trail"
+          : "follow";
+    // (To another shot far from where the camera stands: a cut, or, until the shot in use has been
+    // held long enough, not yet.)
+    if (!snap && pick !== was) {
+      const toPoor = pick === "trail" ? t.poor : f.poor;
+      if (!far(pick === "trail" ? trailSpot(t.k) : followSpot(f.yaw, f.up))) {
+        // (Near enough to glide.)
+      } else if (mayCut(toPoor)) newView(pick === "trail" ? "to trail" : "to follow");
+      else pick = was;
+    }
+    if (pick === "trail" && (was !== "trail" || snap)) trailFrom = s;
+    autoPick = pick;
+    // Follow's view: taken as chosen while it is not shown, or when the cut is to it; while it is
+    // shown, chosen again only as Follow itself does (below): the route turned, or what it shows
+    // poor (taken each time it was weighed here, it swung between views about as good).
+    if (pick !== "follow" || was !== "follow" || snap) setFollow(f, false);
+    if (pick === "trail" && was === "trail" && !snap) moveTrail(t.k, t.poor);
+    else pickTrail(t.k);
+    trailEval = s;
+  }
   const m: Shot = mode === "auto" ? autoPick : mode;
-  if (m !== current || snap) {
-    if (m === "follow") followYaw = stretch(s, 600).yaw;
-    current = m;
+  if ((m !== current || snap) && mode !== "auto") {
+    if (m === "follow") setFollow(chooseFollow(), false);
+    if (m === "trail") {
+      trailPick = 0;
+      trailPicked = -1e9;
+      pickTrail(chooseTrail().k);
+      trailEval = s;
+    }
   }
-  // Follow looks again where the way ahead has turned well away from where it looks.
-  if (m === "follow") {
-    const ahead = stretch(s, 600).yaw;
-    let d = ahead - followYaw;
-    while (d > Math.PI) d -= 2 * Math.PI;
-    while (d < -Math.PI) d += 2 * Math.PI;
-    if (Math.abs(d) > 0.6) followYaw = ahead;
+  current = m;
+  // Follow looks again where the way ahead has turned well away from where it looks, or where
+  // what it shows has been poor for 2 s (into a slope or a wood, the party lost); at most every
+  // 2 s watched.
+  if (m === "follow" && !snap) {
+    // (Turned: the route's own way since the view was chosen, not the view's way, which may look
+    // across it on purpose.)
+    const ahead = stretch(s, 600).yaw,
+      d = Math.atan2(Math.sin(ahead - followBase), Math.cos(ahead - followBase));
+    if ((Math.abs(d) > 0.6 || poorFor >= 2) && watched - followAt >= 2 && now - weighedAt > 15) {
+      setFollow(chooseFollow(), true);
+      weighedAt = now;
+    }
   }
+  // Follow's height and lag as shown, eased to the view's over seconds watched (in 3 s, drawing in
+  // 140 m began at 47 m/s).
+  viewUp += (followUp - viewUp) * ease(dtw, 8);
+  viewLag += (followLag - viewLag) * ease(dtw, 8);
   if (m === "trail") {
     // Behind the party on the way they came, a little to one side (so they read as a file, not one
-    // figure), looking the way they are going.
-    // (Near the journey's start, back along its first heading.)
-    const back = s - TRAIL_BACK,
-      B0 = routeAt(Math.max(0, back)),
-      B = back < 0 ? { x: B0.x + B0.hx * back, z: B0.z + B0.hz * back } : B0,
-      A = routeAt(s + 30),
-      hy = Math.atan2(A.x - B.x, A.z - B.z),
-      bx = B.x + Math.cos(hy) * TRAIL_SIDE,
-      bz = B.z - Math.sin(hy) * TRAIL_SIDE,
-      tYaw = Math.atan2(A.x - bx, A.z - bz),
-      ty = Math.max(surfaceMax(bx, bz, 4) + 2, Ly + TRAIL_UP);
-    cam.yaw = snap ? tYaw : angleTo(cam.yaw, tYaw, ease(dt, 3));
-    cam.x = snap ? bx : cam.x + (bx - cam.x) * ease(dt, 2.5);
-    cam.z = snap ? bz : cam.z + (bz - cam.z) * ease(dt, 2.5);
-    cam.y = snap ? ty : cam.y + (ty - cam.y) * ease(dt, 2);
-    frameParty(dt);
-    snap = false;
+    // figure), looking the way they are going: of a few such spots, the one that shows them and the
+    // land best, looked at again every 8 m walked.
+    if (s - trailEval > 8 && now - weighedAt > 15 && !snap) {
+      const c = chooseTrail();
+      moveTrail(c.k, c.poor);
+      trailEval = s;
+      weighedAt = now;
+    }
+    const T = trailSpot(trailPick),
+      bx = T.x,
+      bz = T.z,
+      ty = T.y + glideLift(Math.hypot(L.x - cam.x, L.z - cam.z));
+    // (Gliding to a new view, eased and no faster than 25 m/s watched across and 10 up or down: the
+    // glide into Trail from Follow's spot 160 m back went at over 60 m/s. Paused, no time passes
+    // and the camera stays: the limit was a step over the time, 0 / 0, and the camera was lost.)
+    const gliding = watched - viewAt < GLIDE_S;
+    if (snap) Object.assign(cam, { x: bx, z: bz, y: ty });
+    else {
+      const k = ease(dtw, gliding ? 4 : 2.5),
+        gx = (bx - cam.x - carry.x) * k,
+        gz = (bz - cam.z - carry.z) * k,
+        gy = (ty - cam.y - carry.y) * ease(dtw, gliding ? 3 : 2),
+        across = Math.hypot(gx, gz),
+        over = gliding && across > 25 * dtw ? across / (25 * dtw) : 1;
+      cam.x += carry.x + gx / over;
+      cam.z += carry.z + gz / over;
+      cam.y += carry.y + (gliding ? Math.max(-10 * dtw, Math.min(10 * dtw, gy)) : gy);
+    }
+    // Looking as trailSpot looks from its spot; but far from it (gliding there), at the party from
+    // where the camera is, as trailSpot would there (looking from the spot it was going to, it lost
+    // them). (From where the camera is, always, it swung 90 degrees a second as the party passed
+    // by it at a hairpin.)
+    const A = routeAt(s + 30),
+      toParty = Math.atan2(L.x - cam.x, L.z - cam.z),
+      d = Math.atan2(Math.sin(Math.atan2(A.x - cam.x, A.z - cam.z) - toParty), Math.cos(Math.atan2(A.x - cam.x, A.z - cam.z) - toParty)),
+      fromHere = toParty + Math.max(-0.25, Math.min(0.25, d)),
+      w = smooth(10, 40, Math.hypot(bx - cam.x, bz - cam.z)),
+      tYaw = snap ? T.yaw : T.yaw + Math.atan2(Math.sin(fromHere - T.yaw), Math.cos(fromHere - T.yaw)) * w;
+    // (Eased, and no faster than TRAIL_TURN: where the way doubles back at 6x, its spot turned over
+    // 90 degrees a second watched.)
+    const ny = angleTo(cam.yaw, tYaw, ease(dtw, 1)),
+      turn = Math.atan2(Math.sin(ny - cam.yaw), Math.cos(ny - cam.yaw));
+    cam.yaw = snap ? tYaw : cam.yaw + Math.max(-TRAIL_TURN * dtw, Math.min(TRAIL_TURN * dtw, turn));
+    frameParty(dtw);
+    clearOfLand(1.5);
+    shown();
     return;
   }
   let tYaw: number;
@@ -473,7 +1247,7 @@ function updateCamera(dt: number) {
       fwd = routeAt(s + 260);
     tYaw = Math.atan2(-(fwd.z - back.z), fwd.x - back.x);
   } else tYaw = followYaw;
-  cam.yaw = snap ? tYaw : angleTo(cam.yaw, tYaw, ease(dt, m === "turn" ? 20 : 10));
+  cam.yaw = snap ? tYaw : m === "turn" ? angleTo(cam.yaw, tYaw, ease(dt, 20)) : angleTo(cam.yaw, tYaw, ease(dtw, 12));
   const fx = Math.sin(cam.yaw),
     fz = Math.cos(cam.yaw),
     rx = Math.cos(cam.yaw),
@@ -484,49 +1258,90 @@ function updateCamera(dt: number) {
   let cf = cam.x * fx + cam.z * fz,
     cr = cam.x * rx + cam.z * rz;
   if (snap) {
-    cf = Lf - 120;
+    cf = Lf - (m === "follow" ? followBack(viewUp) : 120);
     cr = Lr;
   }
   let depth = Lf - cf;
   if (m === "follow") {
     // Let the party walk away into the scene (or towards us) before following.
     // (Eased when closer, so coming out of Trail the camera draws back rather than jumps.)
-    if (depth > 260) cf = Lf - 260;
-    else if (depth < 55) cf += (Lf - 55 - cf) * ease(dt, 2);
-    else cf += (Lf - 120 - cf) * ease(dt, 90);
+    const back = followBack(viewUp);
+    if (depth > back + viewLag) cf = Lf - back - viewLag;
+    else if (depth < 55) cf += (Lf - 55 - cf) * ease(dtw, 2);
+    // (Drawing back, to a new view: over seconds watched; following the party as they walk away:
+    // in the walk's time.)
+    else cf += (Lf - back - cf) * ease(depth < back ? dtw : dt, viewUp > 1 ? 6 : 90);
     const ahead = routeAt(s + 120),
       across = (ahead.x - L.x) * rx + (ahead.z - L.z) * rz;
-    if (Math.abs(across) > 25) followFx += ((across > 0 ? LEAD_FX : 1 - LEAD_FX) - followFx) * ease(dt, 10);
+    if (Math.abs(across) > 25) followFx += ((across > 0 ? LEAD_FX : 1 - LEAD_FX) - followFx) * ease(dtw, 8);
   } else {
     cf += (Lf - 115 - cf) * ease(dt, 4);
     followFx += (LEAD_FX - followFx) * ease(dt, 6);
   }
   depth = Lf - cf;
   const tr = Lr - ((followFx - 0.5) * ART_W * depth) / F;
-  cr += (tr - cr) * ease(dt, m === "turn" ? 4 : 6);
+  // (On a cut, straight to the side it was judged from: centred, it showed a view no one judged.)
+  // (Carried across with the party as they walk, eased the rest of the way over seconds watched.)
+  const carryR = carry.x * rx + carry.z * rz;
+  cr += snap ? tr - cr : m === "turn" ? (tr - cr) * ease(dt, 4) : carryR + (tr - cr - carryR) * ease(dtw, 6);
   const half = depth * Math.tan(FOV / 2) * 0.85;
   cr = Math.min(Lr + half, Math.max(Lr - half, cr));
   cam.x = fx * cf + rx * cr;
   cam.z = fz * cf + rz * cr;
   const floor = surfaceMax(cam.x, cam.z, 22) + 6,
-    ty = Math.max(floor, Ly + 14 + depth * 0.13);
-  cam.y = snap ? ty : cam.y + (ty - cam.y) * ease(dt, 3);
-  if (cam.y < floor) cam.y = floor;
-  frameParty(dt);
+    ty = Math.max(floor, Ly + 14 + depth * 0.13 + (m === "follow" ? viewUp : 0)) + glideLift(depth);
+  cam.y = snap ? ty : cam.y + carry.y + (ty - cam.y - carry.y) * ease(dtw, 3);
+  // (Never into the ground; up to the floor, which keeps clear of the land round about, by easing:
+  // come from Trail, low among the trees, it jumped 8 m up in a frame.)
+  if (snap) cam.y = Math.max(cam.y, floor);
+  frameParty(dtw);
+  clearOfLand(3);
+  shown();
+}
+/** Keep the camera out of the land, in every mode, whatever it is easing or gliding to: `up` metres
+ * over the ground round it, and the slice of the view where the terrain is clipped (render.ts NEAR,
+ * 1 m in front), from the frame's bottom row up, wholly over the ground there, 0.3 m to spare.
+ * (Trail kept no such floor: gliding to its spot, or carried along with the party, it went through
+ * a crest, and the whole frame looked into the land for two seconds. Above the ground under it, a
+ * camera nose to a slope still clipped the slope: the frame's lower half was the land's inside.) */
+function clearOfLand(up: number) {
+  const fx = Math.sin(cam.yaw),
+    fz = Math.cos(cam.yaw),
+    rx = Math.cos(cam.yaw),
+    rz = -Math.sin(cam.yaw),
+    below = ((ART_H - (cam.hz ?? HORIZON)) * NEAR) / F;
+  let need = surfaceMax(cam.x, cam.z, 1.5) + up;
+  for (let k = 0; k <= 6; k++) {
+    const l = ((k / 6 - 0.5) * ART_W * NEAR * 1.1) / F;
+    need = Math.max(need, surfaceAt(cam.x + fx * NEAR + rx * l, cam.z + fz * NEAR + rz * l) + below + 0.3);
+  }
+  if (cam.y < need) cam.y = need;
+}
+/** The frame's camera placed: after a cut, a new shot (held from now: see mayCut). */
+function shown() {
+  if (snap) {
+    shotAt = watched;
+    shotS = s;
+    poorFor = 0;
+    goodFor = 0;
+    missed = 0;
+    escaping = false;
+    lookedAt = watched;
+  }
   snap = false;
 }
 /** Keep the party in frame: where the camera must stand well above them (or below), shift the
  * horizon (a lens shift, so verticals stay vertical) until they sit inside the middle of the frame. */
 function frameParty(dt: number) {
-  const L = routeAt(s),
-    depth = Math.max(5, (L.x - cam.x) * Math.sin(cam.yaw) + (L.z - cam.z) * Math.cos(cam.yaw)),
-    row = HORIZON + (F * (cam.y - partyY(s) - 0.9)) / depth,
-    lo = ART_H * 0.3,
-    hi = ART_H * 0.72,
-    want = row > hi ? HORIZON - (row - hi) : row < lo ? HORIZON + (lo - row) : HORIZON,
-    target = Math.max(-ART_H * 0.8, Math.min(ART_H * 0.75, want));
-  cam.hz = snap || cam.hz === undefined ? target : cam.hz + (target - cam.hz) * ease(dt, 1.5);
+  const target = hzFor(cam);
+  // (Quicker while gliding to a new view: rising over the trees, it lost the party off the bottom.
+  // Over 10x, in step with the walk: eased over watched seconds alone, at 100x a climb left the
+  // framing behind by a second, the party out of the bottom of the frame.)
+  const k = dt * Math.max(1, speed / 10);
+  cam.hz = snap || cam.hz === undefined ? target : cam.hz + (target - cam.hz) * ease(k, watched - viewAt < GLIDE_S ? 0.4 : 1.5);
 }
+/** The size of the render camera's steps (log2, in metres at 1 m from it: see renderCamera). */
+let snapLevel = 5;
 /** The camera drawn with: turned and moved in whole-pixel steps (at the party's usual distance). */
 function renderCamera(): Camera {
   if (!opt.snap) return { ...cam };
@@ -535,7 +1350,15 @@ function renderCamera(): Camera {
     fz = Math.cos(yaw),
     rx = Math.cos(yaw),
     rz = -Math.sin(yaw),
-    step = (current === "trail" ? TRAIL_BACK : 120) / F,
+    // (Steps sized for the nearest ground in view as well as the party: a camera low over the
+    // ground, stepped for the party 34 m off, jolted the ground at its feet by several pixels. In
+    // steps of whole powers of two, kept until the nearest ground is well off the next: steps
+    // sized afresh each frame moved the grid they snap to, and the camera shook.)
+    above = Math.max(0.5, cam.y - surfaceAt(cam.x, cam.z)),
+    nearest = Math.min(current === "trail" ? TRAIL_BACK : 120, Math.max(2, (above * F) / Math.max(40, ART_H - (cam.hz ?? HORIZON)))),
+    want = Math.log2(nearest);
+  if (Math.abs(want - snapLevel) > 0.75) snapLevel = Math.round(want);
+  const step = 2 ** snapLevel / F,
     cf = cam.x * fx + cam.z * fz,
     cr = Math.round((cam.x * rx + cam.z * rz) / step) * step;
   return { x: fx * cf + rx * cr, z: fz * cf + rz * cr, y: Math.round(cam.y / step) * step, yaw, hz: Math.round(cam.hz ?? HORIZON) };
@@ -543,7 +1366,11 @@ function renderCamera(): Camera {
 
 // ---- Sprites ----------------------------------------------------------------------------------
 const SLOTS = slotIndex(),
-  DEFS = slotDefs();
+  DEFS = slotDefs(),
+  /** Each tree kind's first slot. */
+  TREE_SLOT0 = TREE_KINDS.map((k) => SLOTS.get(`${k.name} 0`)!),
+  /** The trees' slots come first: those below this. */
+  TREE_END = TREE_SLOT0[TREE_SLOT0.length - 1] + TREE_KINDS[TREE_KINDS.length - 1].n;
 /** Families of drawings placed as one (a rock family's drawings: "boulder 0" ..), by name; anything
  * else a family of one. Their height in the world, for what is low enough to walk through. */
 const FAMILY = new Map<string, number[]>(),
@@ -554,21 +1381,75 @@ DEFS.forEach((d, i) => {
   FAMILY.get(name)!.push(i);
   FAMILY_H.set(name, d.worldH);
 });
+/** The conifers' slots (narrow crowns, low on the trunk). */
+const SLOT_CONIFER = DEFS.map((d) => ["spruce", "fir", "pine", "stone-pine", "larch", "cypress", "juniper"].includes(d.name.split(" ")[0]));
+// Each tree's outline as drawn, to judge what it hides: which cells of a grid over the drawing are
+// mostly drawn, in tree heights from the foot (MASK_U either side, MASK_V up), and mirrored too.
+const MASK_W = 16,
+  MASK_H = 16,
+  MASK_U = 0.8,
+  MASK_V = 1.2;
+let SLOT_MASK: (Uint8Array | null)[] = [];
+function maskOf(pk: SlotPack): Uint8Array | null {
+  // (The biggest drawing.)
+  const pic = pk.spans[pk.spans.length - 1]?.pic;
+  if (!pic) return null;
+  const H = pic.ay + 1,
+    n = new Float32Array(MASK_W * MASK_H),
+    cell = ((2 * MASK_U * H) / MASK_W) * ((MASK_V * H) / MASK_H);
+  for (let y = 0; y < pic.h; y++)
+    for (let x = 0; x < pic.w; x++) {
+      if (!pic.data[(y * pic.w + x) * 4 + 3]) continue;
+      const v = (pic.ay - y) / H,
+        j = Math.floor((v / MASK_V) * MASK_H);
+      if (j < 0 || j >= MASK_H) continue;
+      for (const u of [(x - pic.ax) / H, (pic.ax - x) / H]) {
+        const i = Math.floor(((u + MASK_U) / (2 * MASK_U)) * MASK_W);
+        if (i >= 0 && i < MASK_W) n[j * MASK_W + i] += 1;
+      }
+    }
+  return Uint8Array.from(n, (c) => (c > cell * 0.5 ? 1 : 0));
+}
+/** Whether a tree th m tall hides the point u m across from its foot and v m above it. */
+function maskHit(m: Uint8Array, u: number, v: number, th: number) {
+  const i = Math.floor(((u / th + MASK_U) / (2 * MASK_U)) * MASK_W),
+    j = Math.floor((v / th / MASK_V) * MASK_H);
+  return i >= 0 && i < MASK_W && j >= 0 && j < MASK_H && m[j * MASK_W + i] === 1;
+}
 /** Each slot's kind (its name's first word), and which are rocks. */
 const SLOT_KIND = DEFS.map((d) => d.name.split(" ")[0]),
-  SLOT_ROCK = SLOT_KIND.map((k) => ROCK_KINDS.some((r) => r.kind === k));
+  SLOT_ROCK = SLOT_KIND.map((k) => !!rockRoleOf(k));
 const isRock = (slot: number) => SLOT_ROCK[slot];
+/** What hides the party when it stands in front of them: rocks, shrubs and cacti, not grasses. */
+const SOLID_PLANTS = ["sage", "heather", "cushion", "saguaro", "barrel", "pricklypear"],
+  SLOT_SOLID = SLOT_KIND.map((k, slot) => SLOT_ROCK[slot] || k.startsWith("shrub") || SOLID_PLANTS.includes(k) || BUSH_SPECIES.includes(k));
 /** What takes its colour from the place: grass (and grasses' and flowers' stems and leaves, and
- * moss) from the biome's grass; bushes, sage, rosettes and ferns from its leaves; flowers from its
- * bloom, each plant one of 16 colours (see buildSprites). */
+ * moss) from the biome's grass; ferns from its leaves; flowers from its bloom, each plant one of 16
+ * colours (see buildSprites). Bushes take their species' colour (BUSH_KINDS), each plant one of 16
+ * shades of it, in their own drawings or in the old ones standing in for them (SPECIES_DRAWN). */
 const GRASSY = ["grass", "grass2", "dry", "tallgrass", "sedge", "reed", "daisy", "spike", "umbel", "cup"],
   MOSSY = ["moss", "cushion"],
   BLOOMING = ["daisy", "spike", "cup", "cushion"],
-  LEAFY = ["fern", "fern2", "shrub", "shrub2", "sage", "rosette"];
+  LEAFY = ["fern", "fern2"],
+  SPECIES_DRAWN = ["shrub", "shrub2", "sage", "rosette", ...BUSH_SPECIES];
+/** What a name in a cover list places: a family's drawings, and for a bush species its heights (if
+ * its own) and colour (its index in BUSH_KINDS). A species with no drawing of its own yet is placed
+ * as the old drawing it names (`stand`), at its own size and colour. */
+const COVER_KIND = new Map<string, { slots: number[]; h?: [number, number]; species: number }>();
+for (const [name, slots] of FAMILY) COVER_KIND.set(name, { slots, species: -1 });
+BUSH_KINDS.forEach((b, i) => COVER_KIND.set(b.name, { slots: FAMILY.get(b.name) ?? FAMILY.get(b.stand)!, h: b.h, species: i }));
+/** The tallest a cover name stands (m): a species its own, else its drawing's. */
+const coverTallest = (name: string) => COVER_KIND.get(name)?.h?.[1] ?? FAMILY_H.get(name)!;
 /** Flowers' companion colours: purple, blue, pink, red, orange. */
 const COMPANIONS = ["#8a5ab8", "#5a78d0", "#d878a8", "#c84a3a", "#e08a3a"];
 /** Heather's own colours (whatever the biome), one per plant: in bloom, rusty, dark. */
 const HEATHER_HEX = ["#7a4a6a", "#8a5a78", "#6e4a3a", "#4f5236"];
+/** How a rock sits in its biome, if the art says (art/palette.ts `rockColour`): the two colours a
+ * rock of this bedrock is drawn in there (each rock one of them), or none for the bedrock's own. */
+type RockColour = (
+  bedrock: { name: string; hex: string; lithology: string },
+  place: { biome: string; zone: number; grass: string; earth: string; ground: string },
+) => [string, string] | undefined;
 /** Rocks as they look in the sun at sprite size, by world2d ROCKS (the map colours are too dark or
  * too bright for that: coal, basalt, salt): each in two colours, a little darker and warmer the second. */
 const ROCK_HEX = ["#6f6c76", "#a6918c", "#57545c", "#b2aa98", "#b6b09a", "#6c707c", "#b8956a", "#8c7e70", "#a4644a", "#c8a474", "#4c4846", "#968a7c", "#93979b", "#c8c4be", "#9a9182"];
@@ -582,7 +1463,11 @@ function buildSprites(packs: SlotPack[]): SpriteData {
   const nS = DEFS.length;
   packs.sort((a, b) => a.slot - b.slot);
   PLANS = [];
-  for (const pk of packs) PLANS[pk.slot] = pk.plan;
+  SLOT_MASK = [];
+  for (const pk of packs) {
+    PLANS[pk.slot] = pk.plan;
+    if (TREE_NAMES.includes(DEFS[pk.slot].name.split(" ")[0])) SLOT_MASK[pk.slot] = maskOf(pk);
+  }
   // Palette: every ramp once; each kind of tree's leaves in 16 colours, one ramp after another.
   const rampRows: number[][][] = [],
     rampIds = new Map<string, number>(),
@@ -601,28 +1486,53 @@ function buildSprites(packs: SlotPack[]): SpriteData {
     let base = family.get(name);
     if (base !== undefined) return base;
     base = rampRows.length;
+    // (Trees of a kind differ a little, as a stand does: half the hue and colourfulness they once
+    // did, when a stand of one kind read as a scatter of kinds.)
     const R = mulberry(TREE_NAMES.indexOf(name) * 7919 + 3);
     for (let v = 0; v < 16; v++) {
       const dL = (R() - 0.5) * 0.09,
-        dH = (R() - 0.5) * 0.4,
-        ch = 0.8 + 0.35 * R();
-      rampRows.push(rampOf(v === 0 ? hex(LEAF_HEX[name]) : shiftColor(hex(LEAF_HEX[name]), dL, dH, ch)));
+        dH = (R() - 0.5) * 0.2,
+        ch = 0.9 + 0.18 * R();
+      rampRows.push(spriteRamp(v === 0 ? hex(LEAF_HEX[name]) : shiftColor(hex(LEAF_HEX[name]), dL, dH, ch)));
     }
     family.set(name, base);
     return base;
   };
   const autumn0 = rampRows.length;
-  for (const c of ["#c89a32", "#b8582c", "#a8b040"]) rampRows.push(rampOf(hex(c)));
+  for (const c of ["#c89a32", "#b8582c", "#a8b040"]) rampRows.push(spriteRamp(hex(c)));
+  // Bushes by species: 16 shades of each one's leaf colour (BUSH_KINDS), one per plant.
+  const speciesBase = rampRows.length;
+  BUSH_KINDS.forEach((b, i) => {
+    const R = mulberry(i * 7907 + 17);
+    for (let v = 0; v < 16; v++) {
+      const dL = (R() - 0.5) * 0.08,
+        dH = (R() - 0.5) * 0.3,
+        ch = 0.85 + 0.3 * R();
+      rampRows.push(spriteRamp(v === 0 ? hex(b.leaf) : shiftColor(hex(b.leaf), dL, dH, ch)));
+    }
+  });
   // Colours each thing takes from where it is (spriteColour: a row added to its material's first):
-  // rocks by the rock under them, two colours each; grass, shrubs and ferns by their biome.
-  const rockBase = rampRows.length;
-  for (const c of ROCK_HEX) rampRows.push(rampOf(hex(c)), rampOf(shiftColor(hex(c), -0.04, 0.12, 1.15)));
+  // rocks by the rock under them in the biome they lie in, two colours each (the art's rockColour,
+  // if it gives one: how a rock sits in its biome; else the rock's own); grass and ferns by their biome.
+  const rockBase = rampRows.length,
+    // (Looked up by name, so the build does not warn while the art has none.)
+    rockColour = (Object.assign({}, artPalette) as { rockColour?: RockColour }).rockColour;
+  // (A rock's row is its info, 11 bits: render.ts FLAG_INFO.)
+  if (BIOME_DEFS.length * ROCKS.length * 2 > 2048) throw new Error("too many rock colours for a sprite's info");
+  BIOME_DEFS.forEach((look) =>
+    ROCKS.forEach((rk, r) => {
+      const own = ROCK_HEX[r],
+        two = rockColour?.({ name: rk.name, hex: own, lithology: LITHOLOGY_OF_ROCK[rk.name] }, { biome: look.name, zone: look.zone, grass: look.grass, earth: look.earth, ground: look.ground });
+      if (two) rampRows.push(spriteRamp(hex(two[0])), spriteRamp(hex(two[1])));
+      else rampRows.push(spriteRamp(hex(own)), spriteRamp(shiftColor(hex(own), -0.04, 0.12, 1.15)));
+    }),
+  );
   const grassBase = rampRows.length;
-  for (const b of BIOME_DEFS) rampRows.push(rampOf(hex(b.grass)));
+  for (const b of BIOME_DEFS) rampRows.push(spriteRamp(hex(b.grass)));
   const leafBase = rampRows.length;
-  for (const b of BIOME_DEFS) rampRows.push(rampOf(hex(b.leaf)));
+  for (const b of BIOME_DEFS) rampRows.push(spriteRamp(hex(b.leaf)));
   const heatherBase = rampRows.length;
-  for (const c of HEATHER_HEX) rampRows.push(rampOf(hex(c)));
+  for (const c of HEATHER_HEX) rampRows.push(spriteRamp(hex(c)));
   // Flowers: 16 colours a biome, most its own bloom a little varied, some white, some yellow, some
   // a companion hue, so a meadow is mixed (each plant picks one by where it stands).
   const flowerBase = rampRows.length;
@@ -634,37 +1544,43 @@ function buildSprites(packs: SlotPack[]): SpriteData {
       other = far[Math.floor(R() * far.length)] ?? hex(COMPANIONS[0]);
     for (let v = 0; v < 16; v++) {
       const c = v < 9 ? shiftColor(own, (R() - 0.5) * 0.08, (R() - 0.5) * 0.3, 0.9 + 0.25 * R()) : v < 11 ? shiftColor(hex("#ece6d8"), (R() - 0.5) * 0.04, 0, 1) : v < 13 ? shiftColor(hex("#e6c440"), (R() - 0.5) * 0.06, (R() - 0.5) * 0.2, 1) : shiftColor(other, (R() - 0.5) * 0.06, (R() - 0.5) * 0.2, 1);
-      rampRows.push(rampOf(c));
+      rampRows.push(spriteRamp(c));
     }
   });
   // Weathering on rocks: moss, lichen, snow.
   const weather0 = rampRows.length;
-  for (const c of ["#5f7f38", "#b4ae7a", "#e8eef4"]) rampRows.push(rampOf(hex(c)));
-  const mat = new Uint16Array(32 * nS);
+  for (const c of ["#5f7f38", "#b4ae7a", "#e8eef4"]) rampRows.push(spriteRamp(hex(c)));
+  const mat = new Uint32Array(32 * nS);
   for (const pk of packs) {
     const kind = DEFS[pk.slot].name.split(" ")[0],
       tree = TREE_NAMES.includes(kind);
     let first = -1;
     for (const [m, r] of pk.ramps) {
-      // Leaves: the tree's own colour (0x8000), and broadleaves may turn for autumn (0x4000).
-      // Rocks, grass, shrubs and ferns: the colour of their place (0x2000, see above).
-      const turns = ["oak", "beech", "maple", "birch"].includes(kind),
+      // Leaves: the tree's own colour (MAT_PER_PLANT), and broadleaves may turn for autumn
+      // (MAT_TURNS; with MAT_WHOLE, all of it). Rocks, grass, bushes and ferns: the colour of their
+      // place or species (MAT_PLACE: a row picked by the instance, see above). (The row is the low 24 bits.)
+      const turns = TREE_KINDS.find((k) => k.name === kind)?.turns,
         id =
-          tree && m === M.LEAF ? leafFamily(kind) | 0x8000 | (turns ? 0x4000 : 0)
-          : isRock(pk.slot) && m === M.ROCK ? rockBase | 0x2000
-          : GRASSY.includes(kind) && m === M.GRASS ? grassBase | 0x2000
-          : MOSSY.includes(kind) && m === M.LEAF ? grassBase | 0x2000
-          : BLOOMING.includes(kind) && m === M.FLOWER ? flowerBase | 0x2000 | 0x8000
-          : LEAFY.includes(kind) && m === M.LEAF ? leafBase | 0x2000
-          : kind === "heather" && m === M.LEAF ? heatherBase | 0x2000
+          tree && m === M.LEAF ? leafFamily(kind) | MAT_PER_PLANT | (turns ? MAT_TURNS : 0) | (turns === "whole" ? MAT_WHOLE : 0)
+          : isRock(pk.slot) && m === M.ROCK ? rockBase | MAT_PLACE
+          : GRASSY.includes(kind) && m === M.GRASS ? grassBase | MAT_PLACE
+          : MOSSY.includes(kind) && m === M.LEAF ? grassBase | MAT_PLACE
+          : BLOOMING.includes(kind) && m === M.FLOWER ? flowerBase | MAT_PLACE | MAT_PER_PLANT
+          : SPECIES_DRAWN.includes(kind) && m === M.LEAF ? speciesBase | MAT_PLACE | MAT_PER_PLANT
+          : LEAFY.includes(kind) && m === M.LEAF ? leafBase | MAT_PLACE
+          : kind === "heather" && m === M.LEAF ? heatherBase | MAT_PLACE
           : addRamp(r);
-      if (first < 0) first = id & 0x1fff;
+      if (first < 0) first = id & MAT_ROW;
       mat[pk.slot * 32 + m] = id;
     }
     for (let m = 0; m < 32; m++) if (!pk.ramps.some(([q]) => q === m)) mat[pk.slot * 32 + m] = Math.max(0, first);
   }
-  const pal = new Uint8Array(rampRows.length * 6 * 4);
-  rampRows.forEach((r, i) => r.forEach((c, t) => pal.set([...c.map((v) => Math.round(v * 255)), 255], (i * 6 + t) * 4)));
+  // (The palette is a texture PAL_RAMPS ramps across, as many rows as it takes: WebGL 2 promises
+  // 2048 rows, so up to 16384 ramps.)
+  const palH = Math.ceil(rampRows.length / PAL_RAMPS);
+  if (palH > 2048) console.warn(`sprite palette: ${rampRows.length} ramps, over ${2048 * PAL_RAMPS}`);
+  const pal = new Uint8Array(palH * PAL_RAMPS * 6 * 4);
+  rampRows.forEach((r, i) => r.forEach((c, t) => pal.set([...c.map((v) => Math.round(v * 255)), 255], (((i / PAL_RAMPS) | 0) * PAL_RAMPS * 6 + (i % PAL_RAMPS) * 6 + t) * 4)));
   // Atlases: shelves 4096 wide, tallest first.
   type Item = { pic: { w: number; h: number; data: Uint8Array }; rgb: boolean; x: number; y: number };
   const items: Item[] = [],
@@ -675,7 +1591,7 @@ function buildSprites(packs: SlotPack[]): SpriteData {
     };
   const slotItems = packs.map((pk) => ({
     exact: pk.exact.map((q) => item(q, pk.plan.direct)),
-    span: pk.span ? item(pk.span.pic, pk.plan.direct) : null,
+    spans: pk.spans.map((sp) => item(sp.pic, pk.plan.direct)),
     parts: pk.parts.map((q) => item(q.pic, false)),
   }));
   const shelve = (list: Item[]) => {
@@ -737,18 +1653,18 @@ function buildSprites(packs: SlotPack[]): SpriteData {
       entry.set([xy(it), wh(q.w, q.h), wh(q.w, q.h), anc(q.ax, q.ay)], e(H, 0));
       entry.set([1 | ((pl.direct ? 1 : 0) << 4), 0, 0, 0], e(H, 1));
     }
-    if (pk.span && si.span) {
-      const sp = pk.span,
+    pk.spans.forEach((sp, q) => {
+      const it = si.spans[q],
         rb = tab.length;
       for (const v of sp.rows) tab.push(v);
       const cb = tab.length;
       for (const v of sp.cols) tab.push(v);
       for (let H = sp.h0; H <= sp.h1; H++) {
         const o = (H - sp.h0) * 6;
-        entry.set([xy(si.span), wh(sp.pic.w, sp.pic.h), wh(sp.per[o + 3], sp.per[o + 2]), anc(sp.per[o + 4], sp.per[o + 5])], e(H, 0));
+        entry.set([xy(it), wh(sp.pic.w, sp.pic.h), wh(sp.per[o + 3], sp.per[o + 2]), anc(sp.per[o + 4], sp.per[o + 5])], e(H, 0));
         entry.set([2 | ((pl.direct ? 1 : 0) << 4), rb + sp.per[o], cb + sp.per[o + 1], 0], e(H, 1));
       }
-    }
+    });
     PART_BASE[pk.slot] = nParts;
     PART_N[pk.slot] = pk.parts.length;
     if (pl.T > 0) for (let H = pl.T; H <= pl.K; H++) entry.set([3, 0, 0, 0], e(H, 1));
@@ -780,7 +1696,7 @@ function buildSprites(packs: SlotPack[]): SpriteData {
     tab: wrap4096(tab, Uint16Array, 1),
     ptab: wrap4096(ptab, Uint8Array, 1),
     mat: { w: 32, h: nS, data: mat },
-    pal: { h: rampRows.length, data: pal },
+    pal: { w: PAL_RAMPS * 6, h: palH, data: pal },
     meta: wrap4096(meta, Uint32Array, 4),
     per: wrap4096(per, Uint32Array, 4),
     autumn0,
@@ -809,7 +1725,7 @@ function nearSubset(d: Float32Array, cx: number, cz: number, margin: number) {
 /** Trees and shrubs near enough this frame to be drawn in parts: grouped by slot, for one draw each. */
 let partTrees = new Float32Array(4096 * 8);
 let growthList: Sprites | null = null;
-function partsFrame(c: Camera, lists: { data: Float32Array; near: number; far: number }[]): PartsFrame {
+function partsFrame(c: Camera, lists: { data: Float32Array; near: number; far: number; fade?: number }[]): PartsFrame {
   const fx = Math.sin(c.yaw),
     fz = Math.cos(c.yaw),
     rx = Math.cos(c.yaw),
@@ -841,10 +1757,11 @@ function partsFrame(c: Camera, lists: { data: Float32Array; near: number; far: n
   for (const [slot, b] of bySlot) {
     const pl = PLANS[slot],
       l0 = lists[b[0].l];
-    draws.push({ slot, partBase: PART_BASE[slot], nc: PART_N[slot], treeBase: k, count: b.length, K: pl.K, T: pl.T, near: l0.near, far: l0.far });
+    draws.push({ slot, partBase: PART_BASE[slot], nc: PART_N[slot], treeBase: k, count: b.length, K: pl.K, T: pl.T, near: l0.near, far: l0.far, fade: l0.fade });
     for (const { l, i } of b) {
       const d = lists[l].data;
-      partTrees.set([d[i], d[i + 1], d[i + 2], d[i + 3], slot, d[i + 5], 0, 0], k * 8);
+      // (Last, which list and which of it: for checks, vista.idFrame.)
+      partTrees.set([d[i], d[i + 1], d[i + 2], d[i + 3], slot, d[i + 5], l, i / 6], k * 8);
       k++;
     }
   }
@@ -869,11 +1786,42 @@ function flowerForms(zone: number): [string, number][] {
 /** How tall a biome's tall grass stands (its `tall`: 1, turf, to 9, head-high), as a factor. */
 const TALL_SCALE = BIOME_DEFS.map((b) => (b.tall >= 8 ? 1.7 : b.tall >= 6 ? 1.3 : b.tall >= 5 ? 1 : 0.8));
 const coverLists = new Map<number, [string, number][]>();
-// (Rocks by family: each placed rock one of the family's drawings, as they come.)
-const ON_ROCK: [string, number][] = [["stone", 0.03], ["rubble", 0.01], ["slab", 0.006], ["boulder", 0.006], ["outcrop", 0.002]],
-  ON_SCREE: [string, number][] = [["stone", 0.16], ["rubble", 0.06], ["slab", 0.03], ["boulder", 0.025], ["erratic", 0.002]],
-  ON_SHORE: [string, number][] = [["stone", 0.22], ["rubble", 0.06], ["slab", 0.025], ["boulder", 0.01]],
-  ON_SNOW: [string, number][] = [["stone", 0.01], ["boulder", 0.003]];
+// (Rocks by family: each placed rock one of the family's drawings, as they come. All but erratics
+// only where rockPatch lets them: these are their shares in a patch's core.)
+const ON_ROCK: [string, number][] = [["stone", 0.02], ["rubble", 0.007], ["slab", 0.003], ["boulder", 0.003], ["outcrop", 0.001]],
+  ON_SCREE: [string, number][] = [["stone", 0.055], ["rubble", 0.02], ["slab", 0.01], ["boulder", 0.009], ["erratic", 0.001]],
+  ON_SHORE: [string, number][] = [["stone", 0.075], ["rubble", 0.02], ["slab", 0.008], ["boulder", 0.0035]],
+  ON_SNOW: [string, number][] = [["stone", 0.005], ["boulder", 0.0015]];
+/** Rocks lie in patches with open ground between, about a third of the land and thickest in a fifth
+ * of it (rockPatch: how far into one, 0 to 1); on scree and bare rock thinly between them too, and
+ * in a stony biome (a scree slope, bare peaks, rocky desert) all but thickly; erratics lie alone
+ * anywhere. (Scattered evenly at their old shares they were a third of all that showed in a view,
+ * more than the grass on a grass steppe, and mostly specks of a few pixels: noise. Patched alike
+ * everywhere, a scree slope went bare.) */
+const ROCK_PATCHED = new Set(["stone", "rubble", "slab", "boulder", "outcrop"]),
+  rockPatch = (x: number, z: number) => smooth(0.55, 0.75, vnoise(x / 70, z / 70, 61) * 0.75 + vnoise(x / 20, z / 20, 62) * 0.25),
+  rockFloor = (b: number, kind: number) => (kind !== KIND.SCREE && kind !== KIND.ROCK ? 0 : BIOME_DEFS[b].scree >= 1 ? 0.7 : 0.3);
+/** Big rocks lie only where the ground is under about 37 degrees (its rise over 4 m each way): drawn
+ * upright on a level foot, on steeper ground one stood on air where the land fell away behind it, or
+ * its foot showed as a straight cut across the slope (BUGS.md). Stones and rubble lie anywhere. */
+const BIG_ROCK = new Set(["slab", "boulder", "outcrop", "erratic"]),
+  tooSteep = (x: number, z: number) => Math.hypot(surfaceAt(x + 2, z) - surfaceAt(x - 2, z), surfaceAt(x, z + 2) - surfaceAt(x, z - 2)) / 4 > 0.75;
+/** Bushes, flowers and ferns grow in drifts, each kind in its own, tens of metres across, with
+ * thinner ground between (`floor`: what is left there of what would grow); so each species holds
+ * its own patches and the ground between is open. (Scattered evenly, every view was the same mix
+ * at the same spacing: noise, and same-y.) */
+const FLOWER_FORMS = new Set(["cushion", "daisy", "spike", "umbel", "cup"]),
+  gatherSeeds = new Map<string, { seed: number; floor: number } | null>();
+function gatherOf(name: string) {
+  let g = gatherSeeds.get(name);
+  if (g !== undefined) return g;
+  const ck = COVER_KIND.get(name),
+    seed = 70 + ([...(name === "fern2" ? "fern" : name)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % 977) * 2;
+  g = FLOWER_FORMS.has(name) ? { seed, floor: 0.05 } : name === "fern" || name === "fern2" ? { seed, floor: 0.15 } : (ck && ck.species >= 0) || name === "heather" ? { seed, floor: 0.12 } : null;
+  gatherSeeds.set(name, g);
+  return g;
+}
+const drift = (x: number, z: number, seed: number) => smooth(0.45, 0.7, vnoise(x / 40, z / 40, seed) * 0.7 + vnoise(x / 11, z / 11, seed + 1) * 0.3);
 function coverFor(b: number, kind: number): [string, number][] {
   if (kind === KIND.ROCK) return ON_ROCK;
   if (kind === KIND.SCREE) return ON_SCREE;
@@ -909,28 +1857,43 @@ function coverFor(b: number, kind: number): [string, number][] {
   if (look.reeds > 0) list.push(["sedge", look.reeds * 0.06]);
   if (look.reeds >= 0.6) list.push(["reed", look.reeds * 0.012]);
   // Flowers of the kinds the climate has, coloured by the biome's bloom.
-  if (look.flowers > 0) for (const [name, share] of flowerForms(look.zone)) list.push([name, Math.min(0.14, look.flowers * 1.4) * share]);
-  // Bushes of the kinds the biome names, in its proportions (bush, fern, heather, sage, rosette).
+  // (In drifts, twice as thick as they grew evenly, and as many in all: drift.)
+  if (look.flowers > 0) for (const [name, share] of flowerForms(look.zone)) list.push([name, Math.min(0.3, look.flowers * 3) * share]);
+  // Bushes of the species the biome grows (BUSHES_OF; else what biomes.ts names, a plain "bush"
+  // being its zone's), in its proportions.
   if (look.shrubs > 0) {
     const all = Math.min(0.12, look.shrubs * 0.35) + Math.min(0.06, look.shrubs * 0.15),
-      kinds = look.bushes.split(",").map((e) => e.trim().split(" ")).filter((e) => e[0]),
+      kinds = (BUSHES_OF[look.name] ?? look.bushes).split(",").map((e) => e.trim().split(" ")).filter((e) => e[0]),
       sum = kinds.reduce((a, e) => a + Number(e[1] ?? 1), 0) || 1;
     for (const [name, w] of kinds) {
-      const d = (all * Number(w ?? 1)) / sum;
-      if (name === "bush") list.push(["shrub", d * 0.67], ["shrub2", d * 0.33]);
-      else if (name === "fern") list.push(["fern", d * 0.6], ["fern2", d * 0.4]);
-      else if (FAMILY.has(name)) list.push([name, d]);
+      const d = (all * Number(w ?? 1)) / sum,
+        sp = name === "bush" ? BUSH_OF_ZONE[look.zone] : name;
+      if (name === "fern") list.push(["fern", d * 0.6], ["fern2", d * 0.4]);
+      else if (sp && COVER_KIND.has(sp)) list.push([sp, d]);
     }
   }
-  // Boulders, with now and then a slab, a lone big erratic, or a crag (fewer in woods).
+  // Cacti, of the kinds the biome names (sparse where it gives no number): only where it names its
+  // own (every biome inherits "saguaro 1", which is no reason for saguaros among baobabs).
+  if (look.cacti > 0 || (look.cactusKinds && look.cactusKinds !== "saguaro 1")) {
+    const kinds = look.cactusKinds.split(",").map((e) => e.trim().split(" ")).filter((e) => e[0]),
+      sum = kinds.reduce((a, e) => a + Number(e[e.length - 1] ?? 1), 0) || 1,
+      all = (look.cacti || 0.003) * 1.5;
+    // ("prickly pear 1": the name's words run together, as the drawing is named.)
+    for (const e of kinds) {
+      const fam = e.slice(0, -1).join("");
+      if (FAMILY.has(fam)) list.push([fam, (all * Number(e[e.length - 1] ?? 1)) / sum]);
+    }
+  }
+  // Boulders, with now and then a slab, a lone big erratic, or a crag (fewer in woods); stones where
+  // the biome is stony (more than the scree every biome has unless it says otherwise) or sandy.
   if (look.boulders > 0)
     list.push(
-      ["boulder", Math.min(0.025, look.boulders * 2.5)],
-      ["slab", Math.min(0.008, look.boulders * 0.8)],
-      ["erratic", Math.min(0.0025, look.boulders * 0.25)],
-      ["outcrop", woods ? 0 : Math.min(0.0015, look.boulders * 0.15)],
+      ["boulder", Math.min(0.012, look.boulders * 1.2)],
+      ["slab", Math.min(0.004, look.boulders * 0.4)],
+      ["erratic", Math.min(0.001, look.boulders * 0.1)],
+      ["outcrop", woods ? 0 : Math.min(0.0008, look.boulders * 0.08)],
     );
-  if (look.scree > 0.5 || kind === KIND.SAND) list.push(["stone", 0.015 * look.scree + (kind === KIND.SAND ? 0.01 : 0)], ["rubble", 0.004 * look.scree]);
+  if (look.scree >= 0.8 || kind === KIND.SAND) list.push(["stone", 0.0075 * look.scree + (kind === KIND.SAND ? 0.005 : 0)], ["rubble", 0.002 * look.scree]);
   // The shares must leave room under COVER_ROOM (coverTile picks down the list from a number below
   // it, so what comes last would never be picked): too much, and the grasses give way.
   const sum = (l: [string, number][]) => l.reduce((a, [, d]) => a + d, 0),
@@ -944,14 +1907,30 @@ function coverFor(b: number, kind: number): [string, number][] {
   return list;
 }
 const COVER_PATH: [string, number][] = [["stone", 0.01]];
+/** The bush a zone grows where a biome not in BUSHES_OF names just "bush". */
+const BUSH_OF_ZONE: Record<number, string> = {
+  [ZONE.TUNDRA]: "dwarf-birch",
+  [ZONE.BOREAL]: "bilberry",
+  [ZONE.ALPINE]: "mountain-pine",
+  [ZONE.OCEANIC]: "hazel",
+  [ZONE.CONTINENTAL]: "hawthorn",
+  [ZONE.MEDITERRANEAN]: "mastic",
+  [ZONE.STEPPE]: "rabbitbrush",
+  [ZONE.DESERT]: "creosote",
+  [ZONE.SAVANNA]: "thornbush",
+  [ZONE.MONSOON]: "lantana",
+  [ZONE.RAINFOREST]: "aroid",
+};
 /** Weathering on rocks (render.ts spriteColour: 1 moss, 2 lichen, 3 snow, and how much, 0..3, in
  * the bits above) by the climate and the ground: moss in wet woods, lichen where it is cold or by
- * the sea, snow on snow; bare in dry lands. */
+ * the sea, snow on snow; bare in dry lands. (Snow only where the ground is drawn as snow: in a
+ * snowy land, rocks on its bare scree and slopes stood white-capped on brown ground.) */
 function weatherFor(b: number, kind: number) {
   const look = BIOME_DEFS[b],
     z = look.zone,
     woods = kind === KIND.FOREST || kind === KIND.CONIFER;
-  if (kind === KIND.SNOW || look.ground === "snow" || z === ZONE.ICE) return 3 | (3 << 2);
+  if (kind === KIND.SNOW) return 3 | (3 << 2);
+  if (look.ground === "snow" || z === ZONE.ICE) return 2 | (2 << 2);
   if (z === ZONE.RAINFOREST || z === ZONE.MONSOON || z === ZONE.OCEANIC) return 1 | ((woods ? 3 : 2) << 2);
   if (z === ZONE.BOREAL || z === ZONE.CONTINENTAL) return woods || look.ground === "moss" ? 1 | (2 << 2) : 2 | (1 << 2);
   if (z === ZONE.TUNDRA || z === ZONE.ALPINE) return 2 | (2 << 2);
@@ -963,13 +1942,14 @@ const COVER_FAR = 1400;
 const lowLists = new Map<[string, number][], [string, number][]>();
 const lowCover = (list: [string, number][]) => {
   let low = lowLists.get(list);
-  if (!low) lowLists.set(list, (low = list.filter(([name]) => FAMILY_H.get(name)! < 0.6)));
+  if (!low) lowLists.set(list, (low = list.filter(([name]) => coverTallest(name) < 0.6)));
   return low;
 };
 const TILE = 32;
 /** Beyond this, a tile holds only what stands at least FAR_COVER_H tall (each thing by its own
- * height): anything smaller is at most a pixel and a half there, and drawn all but faded out (a
- * sprite fades in from 1 to 3 px). */
+ * height), and a third of its tall grass: the rest is a pixel or two there, and fades out with
+ * distance before it is reached (render.ts NEAR_ONLY_FADE), so tiles turning near or far add or
+ * drop nothing to be seen. */
 const NEAR_COVER = 560,
   FAR_COVER_H = 0.95;
 /** What the ground is on an 8 m lattice over a tile outside the fine grid (from the land itself):
@@ -998,7 +1978,7 @@ function latticeKinds(tx: number, tz: number) {
  * shrubs, boulders, scree) and on the ground (woods, rock, scree, shore, the walked line). A far
  * tile is the same tile with only its taller things, so a tile coming nearer only adds what was too
  * small to see. */
-function coverTile(tx: number, tz: number, far: boolean): Float32Array {
+function coverTile(tx: number, tz: number, far: boolean, names?: Set<string>): Float32Array {
   const out: number[] = [],
     R = mulberry(tx * 92821 + tz * 68917 + 7),
     n = Math.round(TILE * TILE * 0.65);
@@ -1016,6 +1996,17 @@ function coverTile(tx: number, tz: number, far: boolean): Float32Array {
       b = FINE_B[ri];
       kd = FINE_K[ri];
       y = heightIn(0, x, z);
+      // What grows here comes from the biome up to 30 m to one side (mostly within 15 m), so two
+      // biomes' plants mix over 60 m where they meet (taken where each stood, one stopped and the
+      // other began along a line; mixed over 20 m, from a low camera it still read as one).
+      const qx = Math.floor(x * 64),
+        qz = Math.floor(z * 64),
+        bx = x + (hash2(qx, qz, 51) + hash2(qx, qz, 52) - 1) * 30,
+        bz = z + (hash2(qx, qz, 53) + hash2(qx, qz, 54) - 1) * 30;
+      if (inside(0, bx, bz)) {
+        const bj = FINE_B[Math.round((bz - FINE.z0) / FINE.cell) * FINE.n + Math.round((bx - FINE.x0) / FINE.cell)];
+        if (bj !== 255 && b !== 255) b = bj;
+      }
     } else {
       lat ??= latticeKinds(tx, tz);
       const li = Math.min(3, Math.floor((z - tz * TILE) / 8)) * 4 + Math.min(3, Math.floor((x - tx * TILE) / 8));
@@ -1029,29 +2020,49 @@ function coverTile(tx: number, tz: number, far: boolean): Float32Array {
     let r = R() * COVER_ROOM;
     for (const [name, d] of list) {
       if ((r -= d) < 0) {
-        // Which drawing, how big, and its colour and weathering: a rock the colour of the rock
-        // under it (one of two), moss or lichen on some; a plant its biome's colour. (As many
-        // numbers drawn whatever it is, near or far, so a far tile is the near one thinned.)
-        const fam = FAMILY.get(name)!,
-          slot = fam[Math.min(fam.length - 1, Math.floor(R() * fam.length))],
-          rock = isRock(slot),
-          kind = SLOT_KIND[slot],
-          hgt = DEFS[slot].worldH * (rock ? 0.6 + 0.8 * R() : 0.75 + 0.5 * R()) * (kind === "tallgrass" ? TALL_SCALE[b] : 1),
+        // (Out of a patch, no rock: nothing grows in its place.)
+        if (ROCK_PATCHED.has(name)) {
+          const fl = rockFloor(b, kd);
+          if (hash2(Math.floor(x * 64), Math.floor(z * 64), 63) >= fl + (1 - fl) * rockPatch(x, z)) break;
+        }
+        if (BIG_ROCK.has(name) && tooSteep(x, z)) break;
+        // (Out of its drift, a bush, flower or fern only now and then.)
+        const gather = gatherOf(name);
+        if (gather && hash2(Math.floor(x * 64), Math.floor(z * 64), 64) >= gather.floor + (1 - gather.floor) * drift(x, z, gather.seed)) break;
+        // Which drawing, how big, and its colour and weathering: a rock of the rock under it (its
+        // shapes, if the art has drawn them for that rock, and its colours there, one of two),
+        // moss or lichen on some; a bush its species' size and colour; a plant its biome's colour.
+        // (As many numbers drawn whatever it is, near or far, so a far tile is the near one thinned.)
+        const ck = COVER_KIND.get(name)!,
+          pick = R(),
+          sz = R(),
           jit = R(),
           shade = R() < 0.5 ? 1 : 0,
           bare = R(),
           less = R() < 0.5 ? 1 : 0,
+          bed = SLOT_ROCK[ck.slots[0]] ? rockAt(x, z, jit) : -1,
+          fam = bed >= 0 ? (FAMILY.get(`${SLOT_KIND[ck.slots[0]]}-${LITHOLOGY_OF_ROCK[ROCKS[bed].name]}`) ?? ck.slots) : ck.slots,
+          slot = fam[Math.min(fam.length - 1, Math.floor(pick * fam.length))],
+          rock = bed >= 0,
+          kind = SLOT_KIND[slot],
+          hgt = ck.h ? ck.h[0] + (ck.h[1] - ck.h[0]) * sz : DEFS[slot].worldH * (rock ? 0.6 + 0.8 * sz : 0.75 + 0.5 * sz) * (kind === "tallgrass" ? TALL_SCALE[b] : 1),
           // (Far off, grasses are a pixel or two of texture: a third of them is as good as all.)
           thin = (kind === "tallgrass" || kind === "reed") && R() > 0.34;
-        let info = b;
-        if (kind === "heather") info = Math.floor(jit * HEATHER_HEX.length);
+        let info = b,
+          weather = 0;
+        if (ck.species >= 0) info = ck.species;
+        else if (kind === "heather") info = Math.floor(jit * HEATHER_HEX.length);
         else if (rock) {
           // (Snow on every rock where there is snow; moss or lichen on three in four.)
-          const w = weatherFor(b, kd),
-            weather = w && ((w & 3) === 3 || bare > 0.25) ? (w & 3) | (Math.max(0, (w >> 2) - less) << 2) : 0;
-          info = rockAt(x, z, jit) * 2 + shade + (weather << 7);
+          const w = weatherFor(b, kd);
+          weather = w && ((w & 3) === 3 || bare > 0.25) ? (w & 3) | (Math.max(0, (w >> 2) - less) << 2) : 0;
+          info = (b * ROCKS.length + bed) * 2 + shade;
         }
-        if (!far || (hgt >= FAR_COVER_H && !thin)) out.push(x, y - 0.05, z, hgt, slot, 2 | (info << 3));
+        // What only near tiles hold is marked, and fades out before NEAR_COVER (render.ts), so a
+        // tile turning far (or near) as the camera moves never drops (or adds) a speck.
+        const nearOnly = hgt < FAR_COVER_H || thin;
+        if (!far || !nearOnly) out.push(x, y - 0.05, z, hgt, slot, 2 | (info << FLAG_INFO) | (nearOnly ? FLAG_NEAR_ONLY : 0) | (weather << FLAG_WEATHER));
+        names?.add(name);
         break;
       }
     }
@@ -1062,14 +2073,20 @@ function coverTile(tx: number, tz: number, far: boolean): Float32Array {
  * and which were made from the fine grid. */
 const coverCache = new Map<number, Float32Array>(),
   coverFine = new Set<number>();
+/** Is a cover tile made wholly from the fine grid: every point of it, and the biomes it borrows
+ * from up to 30 m off (see coverTile)? (A tile across the grid's edge, judged by its middle, was
+ * taken as made from it and never made again; the next grid made it otherwise, and as it turned
+ * near or far the rocks on it came and went.) */
+const tileFine = (tx: number, tz: number) => inside(0, tx * TILE - 30, tz * TILE - 30) && inside(0, tx * TILE + TILE + 30, tz * TILE + TILE + 30);
 let coverKey = "";
-/** Is a disc (centre x, z, radius r) at all in view of a camera at (cx, cz) facing yaw, within far? */
-function inView(x: number, z: number, r: number, cx: number, cz: number, yaw: number, far: number) {
+/** Is a disc (centre x, z, radius r) at all in view of a camera at (cx, cz) facing yaw, within far
+ * (and `spare` radians to either side, for the camera turning on)? */
+function inView(x: number, z: number, r: number, cx: number, cz: number, yaw: number, far: number, spare = 0.15) {
   const ex = x - cx,
     ez = z - cz,
     d = ex * Math.sin(yaw) + ez * Math.cos(yaw),
     l = ex * Math.cos(yaw) - ez * Math.sin(yaw);
-  return d > -r && d < far + r && Math.abs(l) < Math.max(0, d) * Math.tan(FOV / 2 + 0.15) + r * 1.5;
+  return d > -r && d < far + r && Math.abs(l) < Math.max(0, d) * Math.tan(FOV / 2 + spare) + r * 1.5;
 }
 
 // Trees, kept by 128 m buckets so a frame hands the GPU only those in view. Beyond about 1.2 km
@@ -1119,11 +2136,18 @@ function cullTrees(c: Camera) {
  * NEAR_COVER is ready (a far tile not made yet left out until it is: everything there is a pixel or
  * so), and again once they all are. A tile to be made again (coverStale) is drawn as it was until it
  * is. The first time, and after travelling somewhere new, all at once. */
+/** The ground cover as last handed to the GPU (a view of the buffer it is made in, which stands
+ * until the next list is made; for checks). */
+let lastCover = new Float32Array(0);
+let keepDrawn = false,
+  drawnCover = new Float32Array(0);
 let coverNeed: { tx: number; tz: number; far: boolean; k: number; d: number }[] | null = null,
   coverNearDone = false,
   coverHave = false,
   coverBuf = new Float32Array(0);
 const coverStale = new Set<number>();
+/** The tiles the view needs (as coverNeed, kept once they are all made; for checks). */
+let coverNeedAll: { tx: number; tz: number; far: boolean }[] | null = null;
 /** The cover near enough (150 m) to hold anything drawn in parts, from the last list made. */
 let coverNear = new Float32Array(0);
 function coverAround(x: number, z: number, yaw: number) {
@@ -1131,51 +2155,73 @@ function coverAround(x: number, z: number, yaw: number) {
   const key = `${Math.floor(x / TILE)},${Math.floor(z / TILE)},${Math.round(yaw * 8)}`;
   if (key !== coverKey) {
     coverKey = key;
-    const RAD = (COVER_FAR + 2 * TILE) / 1.6,
-      cx = x + Math.sin(yaw) * RAD * 0.6,
-      cz = z + Math.cos(yaw) * RAD * 0.6,
-      t0x = Math.floor((cx - RAD) / TILE),
-      t1x = Math.floor((cx + RAD) / TILE),
-      t0z = Math.floor((cz - RAD) / TILE),
-      t1z = Math.floor((cz + RAD) / TILE);
+    // Every tile in view out to COVER_FAR (a square round a point ahead, not turning with the
+    // view, left the far corners out at a slant: far rocks came and went at the frame's sides),
+    // from anywhere in the camera's tile (seen from a point behind it: moving sideways, tiles by
+    // the frame's edge came into view before the camera crossed into another tile and they were
+    // made), and with room to turn a good way, so a tile is made before it comes into the frame.
+    const SPARE = 0.2,
+      back = (TILE * 1.5) / Math.sin(FOV / 2 + SPARE),
+      ax = x - Math.sin(yaw) * back,
+      az = z - Math.cos(yaw) * back,
+      RAD = (COVER_FAR + TILE) / Math.cos(FOV / 2 + SPARE) + TILE,
+      t0x = Math.floor((x - RAD) / TILE),
+      t1x = Math.floor((x + RAD) / TILE),
+      t0z = Math.floor((z - RAD) / TILE),
+      t1z = Math.floor((z + RAD) / TILE);
     coverNeed = [];
     for (let tz = t0z; tz <= t1z; tz++)
       for (let tx = t0x; tx <= t1x; tx++) {
         const mx = tx * TILE + TILE / 2,
           mz = tz * TILE + TILE / 2;
-        if (!inView(mx, mz, TILE, x, z, yaw, COVER_FAR + TILE)) continue;
+        if (!inView(mx, mz, TILE, ax, az, yaw, COVER_FAR + TILE + back, SPARE)) continue;
         // Near or far by the tile's nearest point (and a tile's width to spare as the camera moves on).
         const far = Math.hypot(mx - x, mz - z) - TILE > NEAR_COVER;
         coverNeed.push({ tx, tz, far, k: (tz * 100000 + tx) * 2 + (far ? 1 : 0), d: Math.hypot(mx - x, mz - z) });
       }
     coverNeed.sort((a, b) => a.d - b.d);
+    coverNeedAll = coverNeed;
     coverNearDone = false;
   }
   if (!coverNeed) return null;
-  const t0 = performance.now();
-  let waiting: (typeof coverNeed)[0] | null = null;
+  // (A few milliseconds a frame; more at speed, where many tiles come into view each frame.)
+  const t0 = performance.now(),
+    budget = Math.min(16, 2 + speed * 0.15);
+  // (A tile turning near or far is drawn as it was, the other way, until it is made again: the
+  // near tile is the far one with only what fades out before NEAR_COVER added, so either shows the
+  // same there; dropped meanwhile, everything on it went for a few frames, and came back.)
+  const other = (t: { k: number; far: boolean }) => (t.far ? t.k - 1 : t.k + 1);
+  let waiting: (typeof coverNeed)[0] | null = null,
+    missing: (typeof coverNeed)[0] | null = null;
   for (const t of coverNeed)
     if (!coverCache.has(t.k) || coverStale.has(t.k)) {
-      if (coverHave && performance.now() - t0 > 2) {
-        waiting = t;
-        break;
+      if (coverHave && performance.now() - t0 > budget) {
+        waiting ??= t;
+        if (!coverCache.has(t.k) && !coverCache.has(other(t))) {
+          missing = t;
+          break;
+        }
+        continue;
       }
       coverCache.set(t.k, coverTile(t.tx, t.tz, t.far));
       coverStale.delete(t.k);
-      if (inside(0, t.tx * TILE + TILE / 2, t.tz * TILE + TILE / 2)) coverFine.add(t.k);
+      if (tileFine(t.tx, t.tz)) coverFine.add(t.k);
       else coverFine.delete(t.k);
     }
-  // Not all made: draw what there is once everything near is (and not again until all is).
-  if (waiting && (coverNearDone || waiting.d - TILE < NEAR_COVER)) return null;
+  // Not all made: draw what there is once everything near is, one way or the other (and not again
+  // until all is).
+  if (waiting && (coverNearDone || (missing && missing.d - TILE < NEAR_COVER))) return null;
   if (waiting) coverNearDone = true;
+  const tileOf = (t: { k: number; far: boolean }) => coverCache.get(t.k) ?? coverCache.get(other(t));
   let n = 0,
     nn = 0;
   for (const t of coverNeed) {
-    const p = coverCache.get(t.k);
+    const p = tileOf(t);
     if (!p) continue;
     // (Kept as the most recently used.)
-    coverCache.delete(t.k);
-    coverCache.set(t.k, p);
+    const k = coverCache.has(t.k) ? t.k : other(t);
+    coverCache.delete(k);
+    coverCache.set(k, p);
     n += p.length;
     if (t.d < 150) nn += p.length;
   }
@@ -1185,7 +2231,7 @@ function coverAround(x: number, z: number, yaw: number) {
   n = 0;
   nn = 0;
   for (const t of coverNeed) {
-    const p = coverCache.get(t.k);
+    const p = tileOf(t);
     if (!p) continue;
     coverBuf.set(p, n);
     n += p.length;
@@ -1296,6 +2342,7 @@ try {
   throw err;
 }
 function layout() {
+  redraw = true;
   const r = area.getBoundingClientRect(),
     aspect = ART_W / ART_H;
   let w = r.width,
@@ -1457,7 +2504,7 @@ document.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach(
   (b) =>
     (b.onclick = () => {
       mode = b.dataset.mode as typeof mode;
-      snap = true;
+      newView("mode");
       setPressed("[data-mode]", b);
       $("mode-note").textContent = NOTES[mode];
     }),
@@ -1531,24 +2578,144 @@ function crossing(from: number, dir: 1 | -1) {
   if (dir < 0) while (v > 0 && inRiver(v - step)) v -= step;
   return v;
 }
-function goCrossing(dir: 1 | -1) {
-  if (!journey) return;
-  const v = crossing(dir > 0 ? s + 100 : s + 40, dir);
+// ---- Find ------------------------------------------------------------------------------------
+// One list of every kind of thing drawn in the world (trees, bushes, plants, rocks, animals) and
+// river crossings, with ◀ and ▶ to seek to the last or next place the walk passes one: any sprite
+// looked at where it grows, without scrolling for it, and no button of its own for each.
+type FindKind = { name: string; group: string };
+let findList: FindKind[] | null = null;
+/** For each kind, the biomes that may grow it: stretches of the walk with none near are passed
+ * over at a glance. */
+const findBiomes = new Map<string, Set<number>>();
+function findKinds(): FindKind[] {
+  if (findList) return findList;
+  const group = new Map<string, string>(),
+    add = (name: string, g: string, b: number) => {
+      group.set(name, g);
+      let bs = findBiomes.get(name);
+      if (!bs) findBiomes.set(name, (bs = new Set()));
+      bs.add(b);
+    };
+  for (let b = 0; b < BIOME_DEFS.length; b++) {
+    for (const [tk] of treesOf(b)) add(TREE_KINDS[tk].name, "Trees", b);
+    for (let k = 0; k < KIND_COUNT; k++)
+      for (const [name] of coverFor(b, k)) {
+        const ck = COVER_KIND.get(name);
+        add(name, ck && ck.species >= 0 ? "Bushes" : ck && SLOT_ROCK[ck.slots[0]] ? "Rocks" : "Plants", b);
+      }
+  }
+  const order = ["Animals", "Trees", "Bushes", "Plants", "Rocks", "Places"];
+  findList = [{ name: "deer", group: "Animals" }, ...[...group].map(([name, g]) => ({ name, group: g })), { name: "river crossing", group: "Places" }].sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group) || a.name.localeCompare(b.name));
+  return findList;
+}
+/** What a 32 m tile grows, its ground cover's kinds and its trees' (kept: the land never changes). */
+const tileCover = new Map<number, Set<string>>(),
+  tileTrees = new Map<number, Set<string>>();
+function coverKindsIn(tx: number, tz: number) {
+  const key = tz * 100000 + tx;
+  let set = tileCover.get(key);
+  if (!set) {
+    if (tileCover.size > 50000) tileCover.clear();
+    coverTile(tx, tz, false, (set = new Set()));
+    tileCover.set(key, set);
+  }
+  return set;
+}
+function treeKindsIn(tx: number, tz: number) {
+  const key = tz * 100000 + tx;
+  let set = tileTrees.get(key);
+  if (set) return set;
+  if (tileTrees.size > 50000) tileTrees.clear();
+  set = new Set();
+  // Each world cell of the fine grid in the tile, as buildBand grows trees on it (from the world's
+  // own heights: the grid's are the same).
+  const c = FINE.cell;
+  for (let wr = Math.ceil((tz * TILE) / c); wr * c < (tz + 1) * TILE; wr++)
+    for (let wc = Math.ceil((tx * TILE) / c); wc * c < (tx + 1) * TILE; wc++) {
+      if (hash2(wc, wr, 11) >= 0.24) continue;
+      const x = wc * c,
+        z = wr * c,
+        gh = ground(x, z);
+      if (G.level > gh) continue;
+      const shore = G.river - G.rw < 4,
+        slope = Math.hypot(ground(x + c, z) - ground(x - c, z), ground(x, z + c) - ground(x, z - c)) / (2 * c);
+      if (slope > 0.9) continue;
+      const b = biomeAt(x, z),
+        k = shore ? KIND.SHORE : kindOf(x, z, gh, slope, b),
+        t = treeAtCell(wc, wr, x, z, gh, slope, b, k, shore ? 0 : GK.forest, shore ? 0 : GK.edge, c);
+      if (t) set.add(TREE_KINDS[t[4]].name);
+    }
+  tileTrees.set(key, set);
+  return set;
+}
+/** How far before a thing of a kind a seek puts the party, so they walk up to it (a herd runs from
+ * them at 40 to 80 m). */
+const findLead = (name: string) => (name === "deer" ? 250 : name === "river crossing" ? 60 : 50);
+/** Where the walk next (dir 1) or last (dir -1) passes a thing of a kind within about 40 m (a
+ * herd's home within 250 m; a river crossing as crossing() finds it), from `from` metres along: to
+ * the journey's end or its start; null if it never does. */
+function findAlong(name: string, from: number, dir: 1 | -1): number | null {
+  if (name === "deer") return herdAlong(from, dir)?.v ?? null;
+  if (name === "river crossing") return crossing(from, dir);
+  findKinds();
+  const bs = findBiomes.get(name),
+    tree = TREE_KINDS.some((t) => t.name === name);
+  if (!bs) return null;
+  for (let v = Math.max(0, from); dir > 0 ? !journeyDone() || v < TOTAL - 1 : v > 0; v += 24 * dir) {
+    if (dir > 0 && v > TOTAL - 1) ensureRoute(v + 2500);
+    if (v > TOTAL - 1) break;
+    const p = routeAt(v);
+    // (Passed over where no biome within 40 m of the walk grows it.)
+    let near = false;
+    for (const [dx, dz] of [[0, 0], [40, 0], [-40, 0], [0, 40], [0, -40]]) if (bs.has(biomeAt(p.x + dx, p.z + dz))) near = true;
+    if (!near) continue;
+    for (let tz = Math.floor((p.z - 24) / TILE); tz <= Math.floor((p.z + 24) / TILE); tz++)
+      for (let tx = Math.floor((p.x - 24) / TILE); tx <= Math.floor((p.x + 24) / TILE); tx++) if ((tree ? treeKindsIn(tx, tz) : coverKindsIn(tx, tz)).has(name)) return v;
+  }
+  return null;
+}
+const findEl = $("find") as HTMLSelectElement;
+function findOptions() {
+  const groups = new Map<string, HTMLOptGroupElement>();
+  for (const k of findKinds()) {
+    let g = groups.get(k.group);
+    if (!g) {
+      g = document.createElement("optgroup");
+      g.label = k.group;
+      groups.set(k.group, g);
+    }
+    const o = document.createElement("option");
+    o.value = o.textContent = k.name;
+    g.append(o);
+  }
+  findEl.replaceChildren(...groups.values());
+}
+/** Seek to the next (1) or last (-1) place the walk passes a thing of the kind chosen in Find, a
+ * little before it. */
+function goFind(dir: 1 | -1, name = findEl.value) {
+  if (!journey || !name) return null;
+  const lead = findLead(name),
+    // (On from the one the party was last taken to: it stands `lead` metres ahead.)
+    v = findAlong(name, dir > 0 ? s + lead + 40 : s + lead - 40, dir);
   if (v === null) {
-    routeNote = dir > 0 ? "No river crossing ahead" : "No river crossing behind";
+    routeNote = `No ${name} ${dir > 0 ? "ahead" : "behind"}`;
     routeNoteUntil = performance.now() + 4000;
     showRoute();
-    return;
+    return null;
   }
-  // A little before it, so the party walks into it.
-  seekTo(Math.max(0, v - 60));
+  seekTo(Math.max(0, v - lead));
+  return v;
 }
-$("cross-prev").onclick = () => goCrossing(-1);
-$("cross-next").onclick = () => goCrossing(1);
+$("find-prev").onclick = () => goFind(-1);
+$("find-next").onclick = () => goFind(1);
 /** Go to where the journey passes a stop. */
 function goStop(i: number) {
   if (!journey) return;
-  travel(stopS(Math.max(0, Math.min(journey.stops.length - 1, i))));
+  const k = Math.max(0, Math.min(journey.stops.length - 1, i)),
+    v = stopS(k);
+  // (The last place is where the walk ends, and the journey starts again from the beginning: a
+  // little before it, so the party walks the last stretch.)
+  travel(k === journey.stops.length - 1 ? Math.max(0, Math.min(v, journeyLength() - 250)) : v);
 }
 placesEl.onchange = () => goStop(Number(placesEl.value));
 // Seeking: a slider along the whole route, steps of 10 and 100 m, a single frame on.
@@ -1563,14 +2730,26 @@ const seekTo = (v: number) => {
   if (roomAt(v, 500)) {
     s = v;
     snap = true;
+    // (The cover there all at once, unless dragging the slider: then a few tiles a frame, and all
+    // at once where it is let go.)
+    if (!dragging) coverHave = false;
   } else travel(v);
   showRoute();
 };
 /** A note shown in place of the route readout for a few seconds. */
 let routeNote = "",
   routeNoteUntil = 0;
+/** Each stop's name in the menu, once the walk there is known (see stopName). */
+function labelStops() {
+  for (const i of stopCache.keys()) {
+    const o = placesEl.options[i],
+      t = `${i + 1}. ${stopName(i)}`;
+    if (o && o.textContent !== t) o.textContent = t;
+  }
+}
 function showRoute() {
   if (!dragging) routeEl.value = String(Math.round(s));
+  labelStops();
   if (performance.now() < routeNoteUntil) {
     $("route-at").textContent = routeNote;
     return;
@@ -1582,7 +2761,10 @@ routeEl.oninput = () => {
   dragging = true;
   seekTo(Number(routeEl.value));
 };
-routeEl.onchange = () => (dragging = false);
+routeEl.onchange = () => {
+  dragging = false;
+  coverHave = false;
+};
 document.querySelectorAll<HTMLButtonElement>("[data-seek]").forEach((b) => (b.onclick = () => seekTo(s + Number(b.dataset.seek))));
 $("frame-step").onclick = () => {
   if (!paused) $("play").click();
@@ -1625,8 +2807,10 @@ function pump() {
     w.postMessage(j.msg);
   }
 }
+// Today's world; or, for review shots that compare like with like, a given day's (?seed=YYYYMMDD).
 const today = new Date(),
-  SEED = today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
+  seedAsked = new URLSearchParams(location.search).get("seed"),
+  SEED = seedAsked && /^\d{8}$/.test(seedAsked) ? Number(seedAsked) : today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
 let worldProgress = 0;
 for (let k = 0; k < nW; k++) {
   const w = new Worker(workerUrl);
@@ -1636,11 +2820,34 @@ for (let k = 0; k < nW; k++) {
       $("loading").textContent = `Making today's world… ${Math.round(worldProgress * 100)}%`;
       return;
     }
+    if (e.data.error) {
+      // A job that failed: said, on the page and in the console, instead of waiting for it.
+      const j = e.data.job;
+      console.error(`Vista: a ${j.type} job failed (${JSON.stringify(j).slice(0, 300)}):\n${e.data.error}`);
+      $("loading").hidden = false;
+      $("loading").textContent = `Something went wrong making ${j.type === "sprites" ? "the sprites" : j.type === "world" ? "today's world" : "the land"}: ${String(e.data.error).split("\n")[0]}`;
+      running.delete(w);
+      idle.push(w);
+      pump();
+      return;
+    }
     const j = running.get(w)!;
     running.delete(w);
     idle.push(w);
-    j.done(e.data);
+    try {
+      j.done(e.data);
+    } catch (err) {
+      // Said on the page, not left showing the last progress for ever.
+      console.error(err);
+      $("loading").hidden = false;
+      $("loading").textContent = `Something went wrong getting ready: ${(err as Error)?.message ?? err}`;
+    }
     pump();
+  };
+  if (ART_PREVIEW) w.postMessage({ type: "preview" });
+  w.onerror = (e) => {
+    console.error(`Vista: a worker failed: ${e.message}`);
+    $("loading").textContent = `Something went wrong in a worker: ${e.message}`;
   };
   workers.push(w);
   idle.push(w);
@@ -1651,7 +2858,8 @@ let spritesLeft = 0,
   ready = false,
   treesList: Sprites | null = null,
   coverList: Sprites | null = null,
-  partyList: Sprites | null = null;
+  partyList: Sprites | null = null,
+  animalList: Sprites | null = null;
 const t0 = performance.now();
 let buildMs = 0,
   started = false;
@@ -1660,25 +2868,40 @@ let buildMs = 0,
 // very code; otherwise made, today's world first so a worker starts on it at once (it sends back the
 // world's land: far less than the world). The sprites take the other workers: trees and shrubs one
 // slot a job (the heavy ones), the rest a dozen at a time.
+/** `?lab=sprites`: the sprites alone, without the land (for checks of sprites: harness/README.md). */
+const LAB = new URLSearchParams(location.search).get("lab") === "sprites";
 const WORLD_N = 512,
   LAND_META = { format: FORMAT, code: typeof LAND_CODE === "string" ? LAND_CODE : "dev", seed: SEED, n: WORLD_N };
-/** Where today's land came from: "saved" (an earlier visit today), "made", or "" until known. */
+/** The sprites hang on the code alone (seed 0; n, how many slots). */
+const SPRITE_META = { format: FORMAT, code: (typeof SPRITE_CODE === "string" ? SPRITE_CODE : "dev") + (ART_PREVIEW ? "+art" : ""), seed: 0, n: DEFS.length };
+/** Where today's land and the sprites came from: "saved" (an earlier visit), "made", or "" until known. */
 let landFrom = "",
+  spritesFrom = "",
   forgotten = false;
+/** Do saved sprites look whole: a pack for every slot, each with its images and plan? */
+const isSprites = (v: unknown) =>
+  Array.isArray(v) && v.length === DEFS.length && v.every((p) => p && typeof p.slot === "number" && p.plan && Array.isArray(p.exact) && Array.isArray(p.parts) && Array.isArray(p.ramps));
 /** Does a saved value look like a whole land of this size? */
 const isLand = (v: unknown) => {
   const L = v as LandData | undefined;
   return !!L && L.n === WORLD_N && L.h?.length === WORLD_N * WORLD_N && L.rock?.length === WORLD_N * WORLD_N && !!L.derived && Array.isArray(L.places) && L.places.length > 0;
 };
-void load<LandData>("land", LAND_META, isLand).then((L) => {
-  landFrom = L ? "saved" : "made";
+void Promise.all([LAB ? undefined : load<LandData>("land", LAND_META, isLand), load<SlotPack[]>("sprites", SPRITE_META, isSprites)]).then(([L, packs]) => {
+  landFrom = LAB ? "" : L ? "saved" : "made";
+  spritesFrom = packs ? "saved" : "made";
   if (L) onLand(L);
-  else run({ type: "world", seed: SEED, n: WORLD_N }, (d) => onLand(d.land));
+  else if (!LAB) run({ type: "world", seed: SEED, n: WORLD_N }, (d) => onLand(d.land));
+  if (packs) {
+    spritePacks.push(...packs);
+    spritesDone();
+    void showSaved();
+    return;
+  }
   const nSlots = DEFS.length;
   for (let a = 0; a < nSlots; ) {
-    const heavy = DEFS[a].maxClass >= 25 || DEFS[a].name.startsWith("shrub");
+    const heavy = DEFS[a].maxClass >= 25 || DEFS[a].name.startsWith("shrub") || BUSH_SPECIES.includes(SLOT_KIND[a]);
     let to = a + 1;
-    if (!heavy) while (to < Math.min(nSlots, a + 12) && !(DEFS[to].maxClass >= 25 || DEFS[to].name.startsWith("shrub"))) to++;
+    if (!heavy) while (to < Math.min(nSlots, a + 12) && !(DEFS[to].maxClass >= 25 || DEFS[to].name.startsWith("shrub") || BUSH_SPECIES.includes(SLOT_KIND[to]))) to++;
     spritesLeft++;
     run({ type: "sprites", from: a, to }, (d) => {
       spritePacks.push(...d.slots);
@@ -1688,12 +2911,15 @@ void load<LandData>("land", LAND_META, isLand).then((L) => {
   }
   void showSaved();
 });
-/** Save the land just made for the next visit today: once the page is running (writing it takes the
- * main thread a moment), unless it has been forgotten since. */
-function saveLand() {
-  if (landFrom !== "made" || forgotten) return;
-  setTimeout(() => {
-    if (!forgotten) void save("land", LAND_META, land()).then(() => showSaved());
+/** Save what this visit made (the land, for the rest of today; the sprites, until the code that
+ * draws them changes) once the page is running (writing takes the main thread a moment), unless it
+ * has been forgotten since. */
+function saveMade() {
+  if (forgotten || (landFrom !== "made" && spritesFrom !== "made")) return;
+  setTimeout(async () => {
+    if (!forgotten && landFrom === "made") await save("land", LAND_META, land());
+    if (!forgotten && spritesFrom === "made") await save("sprites", SPRITE_META, spritePacks);
+    void showSaved();
   }, 2000);
 }
 /** What this browser has saved, in the Saved readout. */
@@ -1704,20 +2930,21 @@ async function showSaved() {
     el.textContent = "This browser keeps nothing here; the world is made each visit.";
     return;
   }
-  const L = all.find((r) => r.kind === "land");
-  if (!L) {
-    el.textContent = landFrom === "made" && !forgotten ? "Nothing yet: today's land is saved once the walk starts." : "Nothing saved.";
-    return;
-  }
-  const mb = (L.bytes / 1048576).toFixed(1),
-    today = L.seed === SEED && L.code === LAND_META.code;
-  el.textContent = today ? `Today's land, ${mb} MB${landFrom === "saved" ? " (this visit started from it)" : ""}.` : `An older land, ${mb} MB (replaced on the next save).`;
+  const mb = (r: { bytes: number }) => `${(r.bytes / 1048576).toFixed(r.bytes < 1e7 ? 1 : 0)} MB`,
+    L = all.find((r) => r.kind === "land"),
+    Sp = all.find((r) => r.kind === "sprites"),
+    said: string[] = [];
+  if (L) said.push(L.seed === SEED && L.code === LAND_META.code ? `today's land, ${mb(L)}` : `an older land, ${mb(L)} (replaced on the next save)`);
+  if (Sp) said.push(Sp.code === SPRITE_META.code ? `the sprites, ${mb(Sp)}` : `older sprites, ${mb(Sp)} (replaced on the next save)`);
+  const used = [landFrom === "saved" ? "land" : "", spritesFrom === "saved" ? "sprites" : ""].filter(Boolean).join(" and ");
+  if (!said.length) el.textContent = (landFrom === "made" || spritesFrom === "made") && !forgotten ? "Nothing yet: what this visit made is saved once the walk starts." : "Nothing saved.";
+  else el.textContent = `Saved: ${said.join("; ")}.${used ? ` This visit started from the saved ${used}.` : ""}`;
 }
 $("forget").onclick = async () => {
   forgotten = true;
   const ok = await forget();
   await showSaved();
-  if (ok) $("saved-note").textContent = "Forgotten. Today's land will be made again on the next visit.";
+  if (ok) $("saved-note").textContent = "Forgotten. The next visit makes the land and the sprites again.";
 };
 /** The sprites are all here: on to the GPU now (while the land is still being made), and the clouds. */
 function spritesDone() {
@@ -1747,9 +2974,12 @@ function onLand(L: LandData) {
   buildGrid(2, placement(2, 0, 0), true);
   journey = planJourney(L);
   coarseTotal = journey.coarseAt[journey.coarseAt.length - 1];
+  clockN = 1;
+  herds = new Herds(SEED, faunaLand);
   ensureRoute(6000);
   buildMap();
   placeButtons();
+  findOptions();
   s = 0;
   snap = true;
   const a = routeAt(300);
@@ -1757,13 +2987,21 @@ function onLand(L: LandData) {
   buildGrid(0, placement(0, a.x, a.z), true);
 }
 function maybeStart() {
-  if (started || !spritesSet || !landReady) return;
+  if (started || !spritesSet || (!landReady && !LAB)) return;
   started = true;
   buildMs = performance.now() - t0;
-  saveLand();
+  saveMade();
   treesList = renderer.sprites(new Float32Array(0));
   coverList = renderer.sprites(new Float32Array(0));
   partyList = renderer.sprites(new Float32Array(0));
+  animalList = renderer.sprites(new Float32Array(0));
+  if (LAB) {
+    // Nothing to walk: ready for vista.walk, .spriteGrowth and the like.
+    $("loading").textContent = "Sprite lab: the sprites alone (window.vista.walk).";
+    hold = true;
+    ready = true;
+    return;
+  }
   $("loading").hidden = true;
   layout();
   ready = true;
@@ -1967,10 +3205,41 @@ $("check").onclick = () => void runCheck();
 // ---- The loop ---------------------------------------------------------------------------------------
 let routeAt0 = 0;
 let treeVis = new Float32Array(0),
-  coverVis = new Float32Array(0);
+  coverVis = new Float32Array(0),
+  /** The trees as last handed to the GPU (a view of the buffer they are culled into; for checks). */
+  lastTrees = new Float32Array(0),
+  /** For vista.idSolo: one sprite, and none. */
+  soloList: Sprites | null = null,
+  soloNone: Sprites | null = null;
 let last = 0,
   hold = false,
-  frameLog: number[][] | null = null;
+  frameLog: number[][] | null = null,
+  /** False for a frame that moves everything on but draws nothing (checks: vista.step(dt, false)). */
+  drawThis = true,
+  /** The camera the last frame was made for, and the trees and cover it drew in parts. */
+  lastRc: Camera = { x: 0, y: 0, z: 0, yaw: 0 },
+  lastPartsIn: { data: Float32Array; near: number; far: number; fade?: number }[] = [];
+/** What the last frame drawn while paused showed; set `redraw` when the picture changes otherwise
+ * (a grid swapped in, the page resized). */
+let pausedSig = "",
+  redraw = false,
+  /** Frames drawn so far (not counting those skipped while paused). */
+  framesDrawn = 0;
+/** Draw the world from `rc` as the last frame left it (`ids`: the ID pass, for checks). */
+function drawFrame(rc: Camera, o: { ids?: number }) {
+  renderer.draw(
+    rc,
+    [
+      { sprites: treesList!, near: treeNear(rc), fade: treeFade(rc), far: TREE_FAR },
+      { sprites: coverList!, near: 3, far: COVER_FAR },
+      { sprites: partyList!, near: 1.5, far: 20000, ghost: opt.ghost && o.ids === undefined },
+      // (Fading out by the camera, as trees do: a deer a few metres off is hundreds of pixels tall.)
+      { sprites: animalList!, near: 3, fade: 3, far: ANIMAL_FAR },
+    ],
+    { bands: opt.bands, wall: opt.wall && o.ids === undefined, path: opt.path, time: simTime, ids: o.ids },
+    partsFrame(rc, lastPartsIn),
+  );
+}
 function frame(now: number, forced = -1) {
   if (hold && forced < 0) return;
   const dtReal = forced >= 0 ? forced : Math.min(0.1, (now - last) / 1000 || 0);
@@ -1982,7 +3251,8 @@ function frame(now: number, forced = -1) {
   const grade = (partyY(s + 2) - partyY(s - 2)) / 4,
     step = (WALK / (1 + 5 * Math.max(0, grade) + 1.5 * Math.max(0, -grade))) * dt;
   // (The party waits at the edge of the land built so far, or while the land is built after a jump.)
-  const waiting = !landReady || building.some((b) => b?.blocking) || (building[0] && !roomAt(s + step, 300));
+  const arriving = building.some((b) => b?.blocking),
+    waiting = !landReady || arriving || (building[0] && !roomAt(s + step, 300));
   if (!waiting) {
     s += step;
     walked += step;
@@ -1993,32 +3263,53 @@ function frame(now: number, forced = -1) {
   }
   stream();
   updateCamera(dt);
+  // (Should the camera ever be lost, not a number, the frame would be blank from then on: cut to
+  // its view again, and say so, for the checks: a cut "camera lost".)
+  if (![cam.x, cam.y, cam.z, cam.yaw].every(Number.isFinite)) {
+    console.error("Vista: the camera was lost (not a number); cut back to its view");
+    Object.assign(cam, lastRc);
+    cut("camera lost");
+    updateCamera(0);
+  }
   const rc = renderCamera();
   const visTrees = cullTrees(rc);
   if (visTrees && treesList) {
     renderer.sprites(visTrees, treesList);
+    lastTrees = visTrees;
     treeVis = nearSubset(visTrees, rc.x, rc.z, 40);
   }
-  const cover = coverAround(rc.x, rc.z, rc.yaw);
+  // (Arriving somewhere new, the land there not built yet: nothing drawn, the last frame stays up
+  // under the loading note; the first frame drawn there has all its trees and cover.)
+  const cover = arriving ? null : coverAround(rc.x, rc.z, rc.yaw);
+  // Paused, with nothing that changes the picture (the camera, what is shown, the land or its
+  // cover, the page's size): draw nothing, so the GPU rests; look again next frame.
+  if (paused && forced < 0) {
+    const sig = [rc.x, rc.y, rc.z, rc.yaw, rc.hz, s, mode, opt.bands, opt.wall, opt.path, opt.ghost, opt.marker, opt.snap].join();
+    if (sig === pausedSig && !visTrees && !cover && !redraw) {
+      requestAnimationFrame((t) => frame(t));
+      return;
+    }
+    pausedSig = sig;
+  } else pausedSig = "";
+  redraw = false;
   if (cover && coverList) {
+    if (keepDrawn) drawnCover = cover.slice();
+    lastCover = cover;
     renderer.sprites(cover, coverList);
     coverVis = nearSubset(coverNear, rc.x, rc.z, 90);
   }
   if (partyList) renderer.sprites(actors(rc), partyList);
-  renderer.draw(
-    rc,
-    [
-      { sprites: treesList!, near: 10, far: TREE_FAR },
-      { sprites: coverList!, near: 3, far: COVER_FAR },
-      { sprites: partyList!, near: 1.5, far: 20000, ghost: opt.ghost },
-    ],
-    { bands: opt.bands, wall: opt.wall, path: opt.path, time: simTime },
-    partsFrame(rc, [
-      { data: treeVis, near: 10, far: TREE_FAR },
-      { data: coverVis, near: 3, far: COVER_FAR },
-    ]),
-  );
-  drawMap(rc);
+  if (animalList) renderer.sprites(animals(rc), animalList);
+  lastRc = rc;
+  lastPartsIn = [
+    { data: treeVis, near: treeNear(rc), fade: treeFade(rc), far: TREE_FAR },
+    { data: coverVis, near: 3, far: COVER_FAR },
+  ];
+  if (drawThis && !arriving) {
+    drawFrame(rc, {});
+    framesDrawn++;
+    drawMap(rc);
+  }
   const cpuNow = performance.now() - t1;
   cpuMs = cpuMs * 0.9 + cpuNow * 0.1;
   if (frameLog && forced < 0) frameLog.push([dtReal * 1000, cpuNow]);
@@ -2047,17 +3338,41 @@ Object.assign(window, {
       goStop(Math.max(0, i));
     },
     get places() {
-      return journey?.stops.map((p) => p.name) ?? [];
+      return journey?.stops.map((p, i) => (stopCache.has(i) ? stopName(i) : p.name)) ?? [];
     },
     get place() {
       const p = routeAt(s);
       return BIOME_DEFS[biomeAt(p.x, p.z)].name;
     },
+    /** The biome where the walk is v metres along (without going there). */
+    placeAt(v: number) {
+      ensureRoute(v + 100);
+      const p = routeAt(v);
+      return BIOME_DEFS[biomeAt(p.x, p.z)].name;
+    },
     get building() {
       return building.some(Boolean);
     },
-    /** Seek to the next (1) or previous (-1) river crossing. */
-    crossing: (dir: 1 | -1) => goCrossing(dir),
+    /** The grids being built (0 fine, 1 mid, 2 far): whether the page waits for each, and its bands left. */
+    builds: () => building.map((b, gi) => b && { gi, blocking: b.blocking, left: b.left, total: b.total }).filter(Boolean),
+    /** Seek to the next (1) or previous (-1) river crossing (Find's "river crossing"). */
+    crossing: (dir: 1 | -1) => goFind(dir, "river crossing"),
+    /** Find: every kind it lists; where the walk next (1) or last (-1) passes one, from `from`
+     * metres (no seek); and seek there, as its buttons do (the place found, or null). */
+    findKinds: () => findKinds(),
+    findAt: (name: string, from: number, dir: 1 | -1) => findAlong(name, from, dir),
+    find: (name: string, dir: 1 | -1) => goFind(dir, name),
+    /** Where the walk next (1) or last (-1) passes a herd's home within 200 m, from `from` metres. */
+    herdAlong: (from: number, dir: 1 | -1) => herdAlong(from, dir),
+    /** The animals as last handed to the GPU (with what each is doing), and the journey's clock. */
+    animals: () => ({ t: journey ? journeyClock(s) : 0, list: lastAnimals }),
+    /** The herds whose homes are within r of (x, z): each with its home, deer and flights so far. */
+    herds(x: number, z: number, r = 1500) {
+      return (herds?.near(x, z, r) ?? []).map((h) => ({ id: h.id, home: h.home, n: h.members.length, flight: h.flight, flights: h.flights.map((f) => ({ ...f })) }));
+    },
+    /** The journey's clock (s since dawn) v metres along, and back. */
+    clockAt: (v: number) => journeyClock(v),
+    walkAt: (t: number) => walkAtClock(t),
     crossingAt: (from: number, dir: 1 | -1) => crossing(from, dir),
     inRiver: (v: number) => inRiver(v),
     /** Where the walk is v metres along. */
@@ -2067,7 +3382,11 @@ Object.assign(window, {
     },
     setMode(m: typeof mode) {
       mode = m;
-      snap = true;
+      cut("mode");
+    },
+    /** The camera's cuts since asked last (see cut). */
+    cuts() {
+      return cutLog.splice(0);
     },
     set speed(v: number) {
       speed = v;
@@ -2077,40 +3396,43 @@ Object.assign(window, {
     },
     opt,
     state() {
-      return { s, mode, current, cam: { ...cam }, stats: { ...renderer.stats }, gpuMs: renderer.timer.ms, cpuMs, fps, total: TOTAL };
+      return { s, mode, current, arriving: building.some((b) => b?.blocking), cam: { ...cam }, trailPick, follow: { yaw: followYaw, up: followUp, depth: (routeAt(s).x - cam.x) * Math.sin(cam.yaw) + (routeAt(s).z - cam.z) * Math.cos(cam.yaw) }, stats: { ...renderer.stats }, gpuMs: renderer.timer.ms, cpuMs, fps, total: TOTAL, framesDrawn };
     },
-    readArt: () => renderer.readArt(),
+    /** The image as drawn (art pixels, rows bottom first): all of it, or [x, y from the top, w, h]. */
+    readArt: (r?: number[]) => renderer.readArt(r),
     /** How a sprite grows: drawn alone against the sky at each size it should be (px tall), what it
      * draws: its height (from its base to its topmost pixel) and width on screen. */
     spriteGrowth(name: string, wants: number[], crops = false) {
       const slot = SLOTS.get(name);
       if (slot === undefined) return null;
+      // Each size drawn twice: in colour, and as the ID pass (what it covers, exactly: told apart
+      // from the sky by colour, pale stone went missing).
       const H = DEFS[slot].worldH,
         c: Camera = { x: 0, y: 20000, z: 0, yaw: 0, hz: HORIZON },
-        draw = (data: Float32Array) => {
+        draw = (data: Float32Array, ids?: number) => {
           growthList = renderer.sprites(data, growthList ?? undefined);
-          renderer.draw(c, [{ sprites: growthList, near: 0.5, far: 1e7 }], { bands: false, wall: false, time: 0, spritesOnly: true }, partsFrame(c, [{ data, near: 0.5, far: 1e7 }]));
+          renderer.draw(c, [{ sprites: growthList, near: 0.5, far: 1e7 }], { bands: false, wall: false, time: 0, spritesOnly: true, ids }, partsFrame(c, [{ data, near: 0.5, far: 1e7 }]));
           return renderer.readArt();
         },
-        bg = draw(new Float32Array(0)),
         out: number[][] = [];
       for (const want of wants) {
         const d = (H * F) / want,
           base = Math.round(want) + 20,
-          img = draw(Float32Array.of(0, c.y - ((base - HORIZON) * d) / F, d, H, slot, 0));
+          data = Float32Array.of(0, c.y - ((base - HORIZON) * d) / F, d, H, slot, 0),
+          img = crops ? draw(data) : null,
+          mask = draw(data, 0);
         let top = 1e9,
           x0 = 1e9,
           x1 = -1;
         for (let y = 0; y < ART_H; y++)
           for (let x = 0; x < ART_W; x++) {
-            const o = (y * ART_W + x) * 4;
-            if (Math.abs(img[o] - bg[o]) + Math.abs(img[o + 1] - bg[o + 1]) + Math.abs(img[o + 2] - bg[o + 2]) < 6) continue;
+            if (mask[(y * ART_W + x) * 4 + 3] !== 0) continue;
             const row = ART_H - 1 - y;
             if (row < top) top = row;
             if (x < x0) x0 = x;
             if (x > x1) x1 = x;
           }
-        if (crops && x1 >= 0) {
+        if (img && x1 >= 0) {
           // The pixels it drew (others clear), from its top to its base.
           const w = x1 - x0 + 1,
             h = base - top + 1,
@@ -2118,7 +3440,7 @@ Object.assign(window, {
           for (let r = top; r <= base; r++)
             for (let x = x0; x <= x1; x++) {
               const o = ((ART_H - 1 - r) * ART_W + x) * 4,
-                on = Math.abs(img[o] - bg[o]) + Math.abs(img[o + 1] - bg[o + 1]) + Math.abs(img[o + 2] - bg[o + 2]) >= 6;
+                on = mask[o + 3] === 0;
               px.push(on ? img[o] : 0, on ? img[o + 1] : 0, on ? img[o + 2] : 0, on ? 255 : 0);
             }
           out.push([want, h, w, ...px]);
@@ -2129,9 +3451,76 @@ Object.assign(window, {
       return out;
     },
     slotNames: () => DEFS.map((d) => d.name),
+    /**
+     * A sprite walked up to, from where it is first drawn to as near as its list draws it, alone
+     * against the sky but otherwise as the page draws it: with its list's fades (trees from 10 m,
+     * cover from 3 m; `flags` as an instance's, e.g. 1 mirrored, 16384 cover only near tiles hold),
+     * in parts near the camera, and in pixels twice or more the size past its tallest drawing. At
+     * each step (1% nearer, or 0.1 px taller while it is tiny; `step` sets the share), up to `maxPx`
+     * tall: how far it stands (m), how tall it should be (px), and what it drew (from the ID pass):
+     * its height and width (px) and how many pixels. `side` stands it off the middle of the view
+     * (a share of the way to the edge).
+     */
+    walk(name: string, o: { flags?: number; list?: "trees" | "cover"; side?: number; maxPx?: number; step?: number } = {}) {
+      const slot = SLOTS.get(name);
+      if (slot === undefined) return null;
+      const H = DEFS[slot].worldH,
+        list = o.list ?? (slot < TREE_END ? "trees" : "cover"),
+        near = list === "trees" ? 10 : 3,
+        far = list === "trees" ? TREE_FAR : COVER_FAR,
+        maxPx = Math.min(o.maxPx ?? 560, ART_H - 40),
+        step = o.step ?? 0.01,
+        tan = Math.tan(FOV / 2),
+        c: Camera = { x: 0, y: 20000, z: 0, yaw: 0, hz: HORIZON },
+        before = renderer.crop,
+        out: number[][] = [];
+      for (let want = 0.5; want <= maxPx; want = Math.max(want * (1 + step), want + 0.1)) {
+        const d = (H * F) / want;
+        if (d < near * 0.9) break;
+        if (d > far) continue;
+        const base = Math.min(ART_H - 10, Math.round(want) + 20),
+          x = (o.side ?? 0) * d * tan,
+          data = Float32Array.of(x, c.y - ((base - HORIZON) * d) / F, d, H, slot, o.flags ?? 0),
+          cx = Math.round(ART_W / 2 + (F * x) / d),
+          w = Math.min(ART_W, Math.ceil(want * 4 + 40)),
+          x0 = Math.max(0, Math.min(ART_W - w, cx - (w >> 1))),
+          y0 = Math.max(0, Math.floor(base - want * 1.3 - 20)),
+          r = [x0, y0, w, Math.min(ART_H - y0, base + 4 - y0)];
+        growthList = renderer.sprites(data, growthList ?? undefined);
+        // (The whole frame, reading back only round the sprite: under ANGLE on SwiftShader a frame
+        // cropped to part of the view does not always draw its sky there.)
+        renderer.crop = null;
+        renderer.draw(c, [{ sprites: growthList, near, far }], { bands: false, wall: false, time: 0, spritesOnly: true, ids: 0 }, partsFrame(c, [{ data, near, far }]));
+        const img = renderer.readArt(r);
+        let n = 0,
+          top = 1e9,
+          bottom = -1,
+          left = 1e9,
+          right = -1;
+        for (let yy = 0; yy < r[3]; yy++)
+          for (let xx = 0; xx < r[2]; xx++) {
+            if (img[(yy * r[2] + xx) * 4 + 3] !== 0) continue;
+            const row = r[1] + r[3] - 1 - yy;
+            n++;
+            top = Math.min(top, row);
+            bottom = Math.max(bottom, row);
+            left = Math.min(left, xx);
+            right = Math.max(right, xx);
+          }
+        out.push([Math.round(d * 100) / 100, Math.round(want * 100) / 100, n ? bottom - top + 1 : 0, n ? right - left + 1 : 0, n]);
+      }
+      renderer.crop = before;
+      return out;
+    },
     /** The saved land: where this visit's came from ("saved" or "made"), and what is saved now. */
     async saved() {
-      return { landFrom, code: LAND_META.code, records: await list() };
+      return { landFrom, spritesFrom, code: LAND_META.code, spriteCode: SPRITE_META.code, records: await list() };
+    },
+    /** The ground cover as last handed to the GPU (x, y, z, height, slot, flags each), for checks;
+     * kept from the first call on. */
+    drawnCover() {
+      keepDrawn = true;
+      return drawnCover;
     },
     /** Tiles of ground cover the view still waits for (made a few a frame after a seek). */
     get coverPending() {
@@ -2139,6 +3528,17 @@ Object.assign(window, {
     },
     /** Make the next frame's ground cover all at once (for checks: no waiting a few tiles a frame). */
     coverNow() {
+      coverHave = false;
+    },
+    /** Forget every tile of ground cover made so far, as a page just opened has none: the next
+     * frame makes those in view all at once, as on arriving, and the rest are made as the view
+     * needs them (for checks that walk a stretch already walked, so it shows as it does the first
+     * time). */
+    forgetCover() {
+      coverCache.clear();
+      coverStale.clear();
+      coverFine.clear();
+      coverKey = "";
       coverHave = false;
     },
     /** What the 32 m tile of ground cover at a point holds, by drawing (and its flags, as given). */
@@ -2186,8 +3586,257 @@ Object.assign(window, {
     hold() {
       hold = true;
     },
-    step(dt: number) {
-      frame(performance.now(), dt);
+    /** Move on by dt seconds (after hold()), drawing the frame unless `draw` is false (much faster
+     * under software GL: draw only the frames a check looks at). */
+    step(dt: number, draw = true) {
+      drawThis = draw;
+      try {
+        frame(performance.now(), dt);
+      } finally {
+        drawThis = true;
+      }
+    },
+    /**
+     * The ID pass: the last frame drawn again with each sprite of one list (0 trees, 1 ground cover,
+     * 2 the party) and every tree or shrub in parts marking its own pixels; for each that shows (in
+     * the crop, if set): which it is, where it stands, and the pixels it covers (behind what stands
+     * in front of it): their count and its top and bottom rows and leftmost and rightmost columns.
+     * Rows count from the top. (The frame on screen is left as the ID pass drew it.)
+     */
+    idFrame(list = 1) {
+      const rc = lastRc,
+        data = list === 1 ? lastCover : list === 0 ? lastTrees : list === 3 ? lastAnimalData : null;
+      drawFrame(rc, { ids: list });
+      const r = renderer.crop ?? [0, 0, ART_W, ART_H],
+        img = renderer.readArt(r),
+        pf = partsFrame(rc, lastPartsIn),
+        at = new Map<number, number[]>();
+      for (let y = 0; y < r[3]; y++)
+        for (let x = 0; x < r[2]; x++) {
+          const o = (y * r[2] + x) * 4;
+          if (img[o + 3] !== 0) continue;
+          const id = img[o] | (img[o + 1] << 8) | (img[o + 2] << 16),
+            row = r[1] + r[3] - 1 - y,
+            col = r[0] + x;
+          let a = at.get(id);
+          if (!a) at.set(id, (a = [0, 1e9, -1, 1e9, -1]));
+          a[0]++;
+          a[1] = Math.min(a[1], row);
+          a[2] = Math.max(a[2], row);
+          a[3] = Math.min(a[3], col);
+          a[4] = Math.max(a[4], col);
+        }
+      const out: { x: number; y: number; z: number; h: number; slot: number; flags: number; parts: boolean; n: number; top: number; bottom: number; left: number; right: number }[] = [];
+      for (const [id, a] of at) {
+        let src: ArrayLike<number> | null, i: number;
+        const parts = id >= 0x800000;
+        if (parts) {
+          const k = id - 0x800000,
+            l = pf.trees[k * 8 + 6];
+          if (l !== list) continue;
+          src = pf.trees;
+          i = k * 8;
+        } else {
+          src = data;
+          i = (id - 1) * 6;
+        }
+        if (!src) continue;
+        out.push({ x: src[i], y: src[i + 1], z: src[i + 2], h: src[i + 3], slot: src[i + 4], flags: src[i + 5], parts, n: a[0], top: a[1], bottom: a[2], left: a[3], right: a[4] });
+      }
+      return { cam: { ...rc, hz: rc.hz ?? HORIZON }, F, seen: out };
+    },
+    /**
+     * One ground-cover sprite of the last frame drawn alone (no other sprites, trees or party; the
+     * land still in front of it), measured as idFrame measures: its pixels, top, bottom, left and
+     * right. Null if it is not in the last frame's cover, or shows nothing alone (drawn in parts
+     * near the camera, or behind the land). For checks: a sprite that shrinks in the world but not
+     * alone was covered by something in front of it. `whole`: the same drawn with no land, so one
+     * partly behind the land shows as bigger there.
+     */
+    idSolo(x: number, z: number, slot: number) {
+      const rc = lastRc;
+      let i = -1;
+      for (let k = 0; k < lastCover.length && i < 0; k += 6) if (Math.abs(lastCover[k] - x) < 0.005 && Math.abs(lastCover[k + 2] - z) < 0.005 && lastCover[k + 4] === slot) i = k;
+      if (i < 0) return null;
+      soloNone ??= renderer.sprites(new Float32Array(0));
+      soloList = renderer.sprites(lastCover.slice(i, i + 6), soloList ?? undefined);
+      const measure = (spritesOnly: boolean) => {
+        renderer.draw(
+          rc,
+          [
+            { sprites: soloNone!, near: treeNear(rc), fade: treeFade(rc), far: TREE_FAR },
+            { sprites: soloList!, near: 3, far: COVER_FAR },
+            { sprites: soloNone!, near: 1.5, far: 20000 },
+          ],
+          { bands: opt.bands, wall: false, path: opt.path, time: simTime, ids: 1, spritesOnly },
+          partsFrame(rc, []),
+        );
+        const r = renderer.crop ?? [0, 0, ART_W, ART_H],
+          img = renderer.readArt(r),
+          a = [0, 1e9, -1, 1e9, -1];
+        for (let y = 0; y < r[3]; y++)
+          for (let x = 0; x < r[2]; x++) {
+            if (img[(y * r[2] + x) * 4 + 3] !== 0) continue;
+            const row = r[1] + r[3] - 1 - y,
+              col = r[0] + x;
+            a[0]++;
+            a[1] = Math.min(a[1], row);
+            a[2] = Math.max(a[2], row);
+            a[3] = Math.min(a[3], col);
+            a[4] = Math.max(a[4], col);
+          }
+        return a[0] ? { n: a[0], top: a[1], bottom: a[2], left: a[3], right: a[4] } : null;
+      };
+      // (And with no land at all: whole, so a check can tell a sprite partly behind the land.)
+      const withLand = measure(false);
+      return withLand ? { ...withLand, whole: measure(true) } : null;
+    },
+    /**
+     * How the camera's frame stands (for checks; arithmetic, nothing drawn): how much of the party
+     * is in frame (points at foot and head of each walker), how much is hidden from the camera
+     * (by trees or the land), how much of the frame is sky above the land's skyline, how much is
+     * land within 40 m, and the things near enough to the camera to be fading out (see-through)
+     * and over 120 px tall: how many, and the tallest (px).
+     */
+    /** Follow as it stands against the spot chosen for it at the same distance: both, and their stats. */
+    followCheck() {
+      const L = routeAt(s),
+        depth = (L.x - cam.x) * Math.sin(cam.yaw) + (L.z - cam.z) * Math.cos(cam.yaw),
+        spot = { ...followSpot(followYaw, followUp, depth), hz: 0 };
+      spot.hz = hzFor(spot);
+      return { cam: { ...cam }, depth, spot, camStats: frameStats(renderCamera(), 12), spotStats: frameStats(spot, 12) };
+    },
+    cameraReport(why = true) {
+      const rc = renderCamera();
+      if (!why) return { s: Math.round(s), shot: current, place: BIOME_DEFS[biomeAt(routeAt(s).x, routeAt(s).z)].name, ...frameStats(rc) };
+      // (And what the other shot would show from its best spot, and the scores Auto weighs.)
+      const t0 = performance.now(),
+        f = chooseFollow(),
+        t1 = performance.now(),
+        t = chooseTrail(),
+        ms = [t1 - t0, performance.now() - t1],
+        other = current === "trail" ? frameStats(followSpot(f.yaw, f.up), 12) : frameStats(trailSpot(t.k), 12);
+      return { s: Math.round(s), shot: current, place: BIOME_DEFS[biomeAt(routeAt(s).x, routeAt(s).z)].name, ...frameStats(rc), other, followScore: f.score, trailScore: t.score, followPick: { yaw: f.yaw, up: f.up, poor: f.poor }, trailPick: t.k, ms };
+    },
+    /** Every spot the director weighs here, each with its place, horizon row and stats: Follow's
+     * (turned `off` from the route's way, `up` m higher, judged from `back` m as chooseFollow does)
+     * and Trail's (TRAIL_TRY's k). */
+    views() {
+      const base = stretch(s, 600).yaw,
+        out: Record<string, unknown>[] = [],
+        party = { ...routeAt(s), y: partyY(s) };
+      for (const up of [0, 40])
+        for (const off of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.57, -1.57, 2.1, -2.1, 2.6, -2.6, Math.PI])
+          for (const k of [0, 0.5, 1]) {
+            const c = followSpot(base + off, up, followBack(up) + FOLLOW_LAG * k),
+              st = frameStats(c, 12);
+            out.push({ shot: "follow", off, up, k, x: c.x, y: c.y, z: c.z, hz: hzFor(c), score: viewScore(st), ...st });
+          }
+      for (let k = 0; k < TRAIL_TRY.length; k++) {
+        const c = trailSpot(k),
+          st = frameStats(c, 12);
+        out.push({ shot: "trail", k, x: c.x, y: c.y, z: c.z, hz: hzFor(c), score: viewScore(st), ...st });
+      }
+      return { party: { x: party.x, y: party.y, z: party.z }, base, views: out };
+    },
+    /** The camera the last frame was made for (drawn or not), and the lens (F, px per unit at 1 m). */
+    camera: () => ({ ...lastRc, hz: lastRc.hz ?? HORIZON, F }),
+    /** The ground cover as last handed to the GPU (x, y, z, height, slot, flags each; a copy). */
+    cover: () => lastCover.slice(),
+    /**
+     * What the last frame drew (or would have): the trees and the cover as handed to the GPU (the
+     * buffers themselves, not copies: they stand only until the next list is made; x, y, z,
+     * height, slot, flags each), each list's fades (near, the fade's length, far; the far fade is
+     * its last 15%), the camera and lens, and for telling what changed: how many fine grids have
+     * been swapped in so far, tiles waiting to be made again, and whether some far tiles are still
+     * left out.
+     */
+    drawn: () => ({
+      cam: { ...lastRc, hz: lastRc.hz ?? HORIZON },
+      F,
+      trees: lastTrees,
+      cover: lastCover,
+      treeFades: [treeNear(lastRc), treeFade(lastRc), TREE_FAR],
+      coverFades: [3, 1.5, COVER_FAR],
+      fineSwaps,
+      fine: { x0: GRIDS[0].x0, z0: GRIDS[0].z0, span: GRIDS[0].cell * GRIDS[0].n },
+      stale: coverStale.size,
+      farLeft: coverNearDone && coverNeed !== null,
+      /** Was the cover tile at (tx, tz) as drawn made from the fine grid (or from the land's
+       * coarse kinds, beyond it)? */
+      madeFine: (tx: number, tz: number) => coverFine.has((tz * 100000 + tx) * 2) || coverFine.has((tz * 100000 + tx) * 2 + 1),
+      /** The cover tile at (tx, tz): each way made (near, far): whether it is, from the fine grid,
+       * and waiting to be made again; and which way the view wants it (null: not in view). */
+      tileState(tx: number, tz: number) {
+        const k = (tz * 100000 + tx) * 2,
+          w = coverNeedAll?.find((t) => t.tx === tx && t.tz === tz);
+        return {
+          near: [coverCache.has(k), coverFine.has(k), coverStale.has(k)],
+          far: [coverCache.has(k + 1), coverFine.has(k + 1), coverStale.has(k + 1)],
+          want: w ? (w.far ? "far" : "near") : null,
+        };
+      },
+    }),
+    /** What the last frame draws in parts: x, y, z, height, slot, flags, list (0 trees, 1 cover)
+     * each; and each slot's sizes in parts (T to K px, T 0 for none). */
+    parts() {
+      const t = partsFrame(lastRc, lastPartsIn).trees,
+        out: number[] = [];
+      for (let k = 0; k < t.length; k += 8) out.push(t[k], t[k + 1], t[k + 2], t[k + 3], t[k + 4], t[k + 5], t[k + 6]);
+      return { trees: out, T: PLANS.map((p) => p?.T ?? 0), K: PLANS.map((p) => p?.K ?? 0) };
+    },
+    /** The land as made (per world cell: heights, water), and at a point the ground's height, its
+     * water's level (-1e9 for none), which water (0 none, 1 lake, 2 sea, 3 river) and how far the
+     * nearest river's channel is (its edge 0, negative inside). */
+    land: () => land(),
+    groundAt: (x: number, z: number) => {
+      const h = ground(x, z);
+      return [h, G.level, G.level < h ? 0 : G.lake ? 1 : G.sea ? 2 : 3, G.river - G.rw];
+    },
+    /** The ground kind (KIND) and biome the ground cover sees at x, z, from the fine grid (-1 outside it). */
+    kindAt: (x: number, z: number) => {
+      if (!inside(0, x, z)) return [-1, -1];
+      const ri = Math.round((z - FINE.z0) / FINE.cell) * FINE.n + Math.round((x - FINE.x0) / FINE.cell);
+      return [FINE_K[ri], FINE_B[ri]];
+    },
+    /** The ground as drawn for the last frame (its terrain patches) at each point [x, z, ..]: its
+     * height, and the spacing of the patch's vertices there (0 where no patch is drawn). */
+    groundUnder(pts: number[]) {
+      const P = renderer.patches(lastRc),
+        out: number[] = [];
+      // As the terrain's vertex shader reads the grids.
+      const at = (sp: number, x: number, z: number) => (sp < 12 && inside(0, x, z) ? heightIn(0, x, z) : sp < 90 && inside(1, x, z) ? heightIn(1, x, z) : heightIn(2, x, z));
+      for (let j = 0; j < pts.length; j += 2) {
+        const x = pts[j],
+          z = pts[j + 1];
+        let h = NaN,
+          spAt = 0;
+        for (let k = 0; k < P.length; k += 4) {
+          const x0 = P[k],
+            z0 = P[k + 1],
+            size = P[k + 2];
+          if (x < x0 || z < z0 || x >= x0 + size || z >= z0 + size) continue;
+          const sp = size / 32,
+            fi = (x - x0) / sp,
+            fj = (z - z0) / sp,
+            i0 = Math.floor(fi),
+            j0 = Math.floor(fj),
+            u = fi - i0,
+            v = fj - j0,
+            ax = x0 + i0 * sp,
+            az = z0 + j0 * sp,
+            a = at(sp, ax, az),
+            b = at(sp, ax + sp, az),
+            c = at(sp, ax, az + sp),
+            d = at(sp, ax + sp, az + sp);
+          // Each cell is two triangles, split from (i + 1, j) to (i, j + 1).
+          h = u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
+          spAt = sp;
+          break;
+        }
+        out.push(h, spAt);
+      }
+      return out;
     },
     crop(r: number[] | null) {
       renderer.crop = r;

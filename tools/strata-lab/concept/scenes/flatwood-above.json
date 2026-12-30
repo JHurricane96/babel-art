@@ -1,0 +1,45 @@
+{
+ "name": "A flat spruce wood at midday, from above (as Follow sees it)",
+ "world": {
+  "seed": 20261127,
+  "n": 512
+ },
+ "camera": {
+  "x": 8420,
+  "z": 7405,
+  "up": 32,
+  "yaw": 40,
+  "pitch": -12,
+  "fov": 45
+ },
+ "sun": {
+  "azimuth": 120,
+  "elevation": 42,
+  "color": "#fff4e0",
+  "intensity": 4.4,
+  "reach": 500
+ },
+ "sky": {
+  "zenith": "#3b6db5",
+  "horizon": "#b9cfdf",
+  "haze": 0.00011,
+  "light": 1.5,
+  "bounce": "#8a7a4e"
+ },
+ "trees": {
+  "near": 600,
+  "far": 1400,
+  "clear": 26,
+  "wild": 1,
+  "only": "spruce"
+ },
+ "groups": [
+  {
+   "kind": "party",
+   "x": 8500,
+   "z": 7500,
+   "heading": 40
+  }
+ ],
+ "exposure": 1.2
+}

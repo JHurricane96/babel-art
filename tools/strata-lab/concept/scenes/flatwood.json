@@ -1,0 +1,62 @@
+{
+ "name": "A flat spruce wood at midday",
+ "world": {
+  "seed": 20261127,
+  "n": 512
+ },
+ "camera": {
+  "x": 8500,
+  "z": 7500,
+  "up": 2.0,
+  "yaw": 40,
+  "pitch": 3,
+  "fov": 55
+ },
+ "sun": {
+  "azimuth": 84,
+  "elevation": 50,
+  "color": "#fff1d8",
+  "intensity": 4.6,
+  "reach": 130,
+  "shafts": 0.014
+ },
+ "sky": {
+  "zenith": "#4f7fc8",
+  "horizon": "#cfdcd6",
+  "haze": 0.0011,
+  "light": 1.5,
+  "bounce": "#8a7a4e"
+ },
+ "trees": {
+  "near": 500,
+  "far": 600,
+  "clear": 4,
+  "wild": 1,
+  "only": "spruce"
+ },
+ "groups": [
+  {
+   "kind": "gap",
+   "x": 8510,
+   "z": 7512,
+   "radius": 21,
+   "n": 16,
+   "seed": 4
+  },
+  {
+   "kind": "floor",
+   "x": 8510,
+   "z": 7512,
+   "radius": 22,
+   "n": 12,
+   "seed": 6
+  },
+  {
+   "kind": "party",
+   "x": 8508,
+   "z": 7514,
+   "heading": 65
+  }
+ ],
+ "exposure": 1.25
+}

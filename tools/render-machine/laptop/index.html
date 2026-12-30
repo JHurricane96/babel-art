@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Strata render desk</title>
+<meta name="claude:search" content="A render desk for the Strata landscapes: a page left open on a computer with a good graphics card. Claude's sessions send it jobs (films, still pictures, speed tests, checks of the walk), it draws them on that computer one after another, and shows and keeps the results. A large stage shows what is being drawn, beside a list of jobs waiting and done.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap">
+<link rel="stylesheet" href="desk.css">
+</head>
+<body>
+<header>
+  <div><h1>Strata render desk</h1><p id="state" class="quiet" role="status">Connecting…</p></div>
+  <button id="power" class="go" disabled>Use this computer</button>
+</header>
+<main>
+  <div>
+    <div id="stage"><img class="poster" src="poster.jpg" alt="A painted wood in mist: a huge long-necked beast wades between tall trees while four travellers in cloaks watch from an islet"></div>
+    <div id="bar" aria-hidden="true"><i></i></div>
+    <div id="about">
+      <div class="row"><div><h2 id="title">Nothing is being drawn</h2><p id="note" class="quiet">Press “Use this computer” on the laptop with the good graphics card, then leave this tab open. Jobs that Claude sends are drawn here one after another. Pause whenever you want the card for yourself.</p></div><div class="row" id="acts"></div></div>
+      <div id="made"></div>
+      <pre id="log" tabindex="0" aria-label="What the job said"></pre>
+    </div>
+  </div>
+  <aside>
+    <section id="now" hidden><h2>Run now</h2><div id="presets"></div></section>
+    <section><h2>Waiting</h2><ul id="waiting"></ul></section>
+    <section><h2>Done</h2><ul id="done"></ul><button id="clear" hidden>Delete everything that is done</button></section>
+  </aside>
+</main>
+<footer class="quiet" id="foot"></footer>
+<script src="desk.js"></script>
+</body>
+</html>

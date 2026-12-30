@@ -3,6 +3,10 @@ name: Deploy GitHub Pages
 on:
   push:
     branches: [main]
+  # Vista (/vista/) has a world for every day, made beforehand for the next two weeks: made anew twice a week.
+  # Without one for the day a visitor's own machine makes it, which takes longer.
+  schedule:
+    - cron: "23 4 * * 1,4"
   workflow_dispatch:
 
 permissions:

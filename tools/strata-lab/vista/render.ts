@@ -16,6 +16,28 @@
 //   columns of one drawing, trees and shrubs near the camera in parts (pack.ts).
 import { GRIDS, type GridSpec, KIND_COUNT } from "./common";
 
+/** Ground cover only near tiles hold has faded out by this distance (m), short of where main.ts
+ * stops holding it (NEAR_COVER, 560 m, less a tile's reach). */
+export const NEAR_ONLY_FADE = 525;
+/** A sprite material's colour (the slot's material table, main.ts buildSprites, read by
+ * spriteColour): the first palette row in the low 24 bits, and what picks a row from there: the
+ * instance (MAT_PLACE: its place or species, info.x rows on, and its weathering), the plant (MAT_PER_PLANT:
+ * one of 16 rows on, by its seed), autumn (MAT_TURNS: some leaf clumps of a turning tree; with
+ * MAT_WHOLE, all its leaves). */
+export const MAT_ROW = 0xffffff,
+  MAT_WHOLE = 1 << 24,
+  MAT_PLACE = 1 << 25,
+  MAT_TURNS = 1 << 26,
+  MAT_PER_PLANT = 1 << 27;
+/** Ramps across a row of the sprite palette (each 6 shades): rows wrap, so it holds 2048 x this. */
+export const PAL_RAMPS = 8;
+/** A sprite's flags (its instance's second number): bit 0 flipped, 1 flips with the sun, 2 drawn on
+ * top (the marker); its info (FLAG_INFO, 11 bits: a row on from its material's first, see MAT_PLACE);
+ * bit 14 only near tiles hold it; its weathering (FLAG_WEATHER, 4 bits: 1 moss, 2 lichen, 3 snow,
+ * how much in the two above). */
+export const FLAG_INFO = 3,
+  FLAG_NEAR_ONLY = 1 << 14,
+  FLAG_WEATHER = 15;
 export const ART_W = 980,
   ART_H = 637,
   FOV = Math.PI / 3,
@@ -53,12 +75,13 @@ vec4 project(vec3 p, out float vz) {
 }
 const float BAND0 = 15.0, LOGR = 0.89944;
 float bandOf(float d) { return clamp(floor(log(max(d, 1.0) / BAND0) / LOGR), 0.0, 7.0); }
-float hazeT(float d) {
+float hazeAt(float d, bool bands) {
   float layer, dd;
-  if (uBands > 0.5) { layer = bandOf(d) + 0.5; dd = BAND0 * exp(layer * LOGR); }
+  if (bands) { layer = bandOf(d) + 0.5; dd = BAND0 * exp(layer * LOGR); }
   else { layer = max(0.0, log(max(d, 1.0) / BAND0) / LOGR); dd = d; }
   return min(0.9, 0.028 * layer + 0.86 * (1.0 - exp(-dd / 15000.0)));
 }
+float hazeT(float d) { return hazeAt(d, uBands > 0.5); }
 uint hashu(uvec2 v) {
   uint h = v.x * 1597334677u ^ v.y * 3812015801u;
   h = (h ^ (h >> 16)) * 2246822519u;
@@ -71,6 +94,13 @@ float vnoise(vec2 p, uint salt) {
   ivec2 c = ivec2(i);
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hashf(c, salt), hashf(c + ivec2(1, 0), salt), f.x), mix(hashf(c + ivec2(0, 1), salt), hashf(c + ivec2(1, 1), salt), f.x), f.y);
+}
+// Autumn comes to a stand at once, not to one tree in ten anywhere: how many of the trees that turn
+// have turned here (0 to 0.9), in patches some hundreds of metres across over about a fifth of the
+// land, fading out over a hundred metres or so at their edges (about one in eight trees in all).
+float autumnAt(vec2 p) {
+  float f = vnoise(p / 520.0, 71u) * 0.75 + vnoise(p / 160.0, 72u) * 0.25;
+  return smoothstep(0.62, 0.75, f) * 0.9;
 }
 // Band-limited: a pattern of wavelength wl fades out as texels (s) grow toward it.
 float bn(vec2 P, float wl, float s, uint salt) {
@@ -134,9 +164,18 @@ int biomeRamp(int gi, vec2 xz, int which) {
   int b = int(kindTex(gi, xz).g * 255.0 + 0.5);
   return b == 255 ? -1 : uBiome0 + b * 3 + which;
 }
+// Steep scree shows the rock's beds, judged over 16 m and fraying with the ground's other edges:
+// judged where it is drawn, its edge followed every gully down the slope, in teeth.
+bool faceAt(int gi, vec2 xz) {
+  vec4 nm = inside(uG1, xz) ? nrmAt(1, xz) : nrmAt(gi, xz);
+  return length(nm.rg * 2.0 - 1.0) > 0.62;
+}
 vec3 pal(int ramp, float tone) { return texelFetch(uPal, ivec2(clamp(int(floor(tone)), 0, 5), ramp), 0).rgb; }
 void main() {
   float d = max(vZ, 1.0);
+  // How far on the ground one art pixel steps, across and down the screen (far off, down the screen
+  // it spans many texels: the ground is foreshortened).
+  vec2 wdx = dFdx(vW.xz), wdy = dFdy(vW.xz);
   // Texels: a power of two of metres, at least an art pixel across.
   float s = exp2(ceil(log2(max(d / uF, 1.0 / 64.0))));
   int gi = (s < 4.0 && inside(uG0, vW.xz)) ? 0 : (s < 48.0 && inside(uG1, vW.xz)) ? 1 : 2;
@@ -165,9 +204,17 @@ void main() {
   vec3 n = vec3(nr.r * 2.0 - 1.0, 0.0, nr.g * 2.0 - 1.0);
   n.y = sqrt(max(0.05, 1.0 - dot(n.xz, n.xz)));
   float hollow = nr.b, forest = nr.a;
-  // What the ground is: boundaries wander a little (no 2 m staircases); roads come from their distance.
-  vec2 warp = gi == 0 ? (vec2(vnoise(P.xz / 3.1, 33u), vnoise(P.xz / 3.1, 34u)) - 0.5) * 2.6 : vec2(0.0);
-  int k = kindAt(gi, P.xz + warp);
+  // What the ground is: boundaries wander a little (no 2 m staircases), and fray into specks over a
+  // metre or so (a texel or two far off), one ground dithered into the next as pixel art does (a
+  // crisp line read as a hard edge); on the coarse grids over a cell's width (no 16 m or 96 m
+  // staircases). Not the water's edge: water does not come in specks. Roads come from their distance.
+  vec2 wander = gi == 0 ? (vec2(vnoise(P.xz / 3.1, 33u), vnoise(P.xz / 3.1, 34u)) - 0.5) * 2.6 : vec2(0.0),
+    warp = wander + (vec2(hashf(ti, 38u), hashf(ti, 39u)) - 0.5) * max(gi == 0 ? 1.2 : gi == 1 ? uG1.z : uG2.z, 2.0 * s);
+  int k = kindAt(gi, P.xz + warp), k0 = kindAt(gi, P.xz + wander);
+  if ((k == 7 || k == 8) != (k0 == 7 || k0 == 8)) {
+    k = k0;
+    warp = wander;
+  }
   if (gi == 0) {
     float rd = texture(uRoad, ((P.xz - uG0.xy) / uG0.z + 0.5) / uG0.w).r * 12.75;
     if (uPath > 0.5 && rd < 1.75 + 0.35 * (vnoise(P.xz / 1.3, 35u) - 0.5) && k != 7 && k != 8) k = 9;
@@ -194,9 +241,11 @@ void main() {
       pat = 0.7 * bn(Q, 3.0, s, 10u) + 0.7 * bn(Q, 0.45, s, 11u) + 0.4 * bn(Q, 0.12, s, 12u);
       light = light * 0.72 - 0.05;
     }
-  } else if (k == 4 || (k == 5 && steep)) { // rock: its beds, uneven, some standing out as ledges
+  } else if (k == 4 || (k == 5 && faceAt(gi, P.xz + warp))) { // rock: its beds, uneven, some standing out as ledges
     float yw = P.y + 0.06 * P.x - 0.045 * P.z + 9.0 * (vnoise(P.xz / 320.0, 13u) - 0.5);
     yw += 2.2 * sin(yw / 6.3) + 1.4 * sin(yw / 2.9 + 1.7) + 1.5 * (vnoise(vec2(u, P.y) / 18.0, 36u) - 0.5);
+    // A bed's edge wavers a little (close to a flat face, one ran across the frame as a straight seam).
+    yw += 0.8 * (vnoise(vec2(u, P.y) / 3.0, 40u) - 0.5);
     float bt = 4.5, bi = floor(yw / bt), bf = fract(yw / bt);
     float bh = hashf(ivec2(int(bi), 3), 5u), ledge = hashf(ivec2(int(bi), 4), 37u);
     ramp = bh < 0.45 ? 6 : bh < 0.78 ? 8 : bh < 0.97 ? 7 : 9;
@@ -226,8 +275,17 @@ void main() {
     ramp = k == 7 ? 12 : 13;
     n = vec3(0.0, 1.0, 0.0);
     light = 0.45 + 0.35 * clamp(d / 2500.0, 0.0, 1.0);
-    vec2 R = vec2(Q.x * 0.6, Q.y * 2.2) + vec2(0.0, uTime * (k == 7 ? -0.6 : 0.15));
-    pat = 1.1 * bn(R, 1.6, s, 21u) + 0.8 * bn(R, 6.0, s, 22u);
+    vec2 R = vec2(Q.x * 0.6, Q.y * 2.2) + vec2(0.0, uTime * (k == 7 ? -0.6 : 0.15)),
+      st = vec2(0.6, 2.2);
+    // The ripples fade by how far a pixel steps over them (the pattern squeezed 2.2 times north to
+    // south), and where a pixel steps over more than a texel and a half the dither is the screen's:
+    // the texels' 4 x 4 dither, sampled a few texels apart, drew curved bands of moire across the sea.
+    float sr = max(s * 2.2, max(length(wdx * st), length(wdy * st))),
+      foot = max(length(wdx), length(wdy));
+    // (And broad swells, that still show where the small ripples have faded: without them the sea
+    // far off was one flat colour.)
+    pat = 1.1 * bn(R, 1.6, sr, 21u) + 0.8 * bn(R, 6.0, sr, 22u) + 0.6 * bn(R, 30.0, sr, 25u) + 0.45 * bn(R, 110.0, sr, 26u);
+    if (foot > 1.5 * s) dith = bayer(ivec2(gl_FragCoord.xy)) - 0.5;
     hollow = 0.5;
   } else if (k == 9) { // the road
     ramp = 14;
@@ -241,9 +299,14 @@ void main() {
     ramp = 15;
     pat = 1.0 * (hashf(ti, 31u) - 0.5) * clamp(0.3 / s - 0.5, 0.0, 1.0) + 0.5 * bn(Q, 2.0, s, 32u);
   }
-  float tone = light * 5.0 + 0.3 + pat + dith * 0.9;
+  // On grass the light eases into the top of the ramp, so the pattern still shows on the brightest
+  // of it (a sunlit crest went past it, to one flat colour in a band with straight edges).
+  float lit = light * 5.0 + 0.3;
+  if (k <= 1 && lit > 4.4) lit = 4.4 + 0.6 * (1.0 - exp((4.4 - lit) / 0.6));
+  float tone = lit + pat + dith * 0.9;
   vec3 c = pal(ramp, tone);
-  oColor = vec4(mix(c, uHaze, hazeT(d)), 1.0);
+  // (Water hazes smoothly: on a flat lake a band's edge read as a seam across it.)
+  oColor = vec4(mix(c, uHaze, hazeAt(d, uBands > 0.5 && k != 7 && k != 8)), 1.0);
 }`;
 
 // Sprites, at their exact height in whole pixels (pack.ts): small ones as images made for each
@@ -257,20 +320,23 @@ uniform highp usampler2D uIdx, uMat;
 uniform sampler2D uRgb, uSPal;
 uniform int uAutumn0, uWeather0;
 uniform float uGhost;
+// The ID pass (checks: Renderer.draw's ids): which sprite drew each pixel, in its colour, alpha 0.
+uniform float uIds;
+vec4 idColour(int i) { return vec4(float(i & 255), float((i >> 8) & 255), float((i >> 16) & 255), 0.0) / 255.0; }
 ivec2 wrap(int i) { return ivec2(i & 4095, i >> 12); }
 // info: the instance's own colour (a row added to its material's first, for materials that take
-// one: a rock's bedrock, a plant's biome), and its weathering (1 moss, 2 lichen, 3 snow; and how
+// one: a rock's bedrock in its biome, a plant's biome, a bush's species), and its weathering (1 moss, 2 lichen, 3 snow; and how
 // much, 0..3, in the bits above), laid where the drawing is open to the sky (green: 0..255).
-vec4 spriteColour(int atlas, ivec2 src, int slot, uint seed, ivec2 info) {
+vec4 spriteColour(int atlas, ivec2 src, int slot, uint seed, ivec2 info, float turn) {
   if (atlas == 1) return texelFetch(uRgb, src, 0);
   uvec2 v = texelFetch(uIdx, src, 0).rg;
   if (v.r == 0u) return vec4(0.0);
   uint m = v.r >> 3, t = v.r & 7u;
   uint re = texelFetch(uMat, ivec2(int(m), slot), 0).r;
-  int ramp = int(re & 0x1fffu);
-  if ((re & 0x2000u) != 0u) {
-    // (With 0x8000 too, each value has 16 rows, and the 0x8000 below picks one per plant.)
-    ramp += info.x * ((re & 0x8000u) != 0u ? 16 : 1);
+  int ramp = int(re & ${MAT_ROW}u);
+  if ((re & ${MAT_PLACE}u) != 0u) {
+    // (With MAT_PER_PLANT too, each value has 16 rows, and the one below picks one per plant.)
+    ramp += info.x * ((re & ${MAT_PER_PLANT}u) != 0u ? 16 : 1);
     int wk = info.y & 3;
     if (wk > 0 && v.g > 0u) {
       // Patterns on the drawing's own pixels (so they stay put as it grows), different on each rock:
@@ -288,16 +354,20 @@ vec4 spriteColour(int atlas, ivec2 src, int slot, uint seed, ivec2 info) {
       if (on) ramp = uWeather0 + wk - 1;
     }
   }
-  if ((re & 0x8000u) != 0u) {
+  if ((re & ${MAT_PER_PLANT}u) != 0u) {
     ramp += int(seed & 15u);
-    // About one broadleaf in ten turning: some of its cells, all in one shade.
-    if (m == 11u && (re & 0x4000u) != 0u && ((seed >> 8) & 255u) < 26u) {
-      float a = 0.15 + float((seed >> 16) & 255u) / 255.0 * 0.35;
-      if (float(hashu(uvec2(v.g, seed)) & 1023u) / 1024.0 < a) ramp = uAutumn0 + int((seed >> 24) % 3u);
+    // Where autumn has come (turn, autumnAt), that many of the trees that turn: some of a
+    // broadleaf's cells, all in one shade (a larch or willow all of it, gold).
+    // (A broadleaf turns more of itself the deeper it stands in the patch: at its heart a crown
+    // reads as autumn, not as a few specks of it.)
+    if (m == 11u && (re & ${MAT_TURNS}u) != 0u && float((seed >> 8) & 255u) / 256.0 < turn) {
+      float a = clamp(0.2 + 0.75 * turn + (float((seed >> 16) & 255u) / 255.0 - 0.5) * 0.3, 0.15, 0.95);
+      if ((re & ${MAT_WHOLE}u) != 0u) ramp = uAutumn0;
+      else if (float(hashu(uvec2(v.g, seed)) & 1023u) / 1024.0 < a) ramp = uAutumn0 + int((seed >> 24) % 3u);
     }
   }
   // (Shade 0 is the darkest shade too: some big drawings shade a pixel right down.)
-  return vec4(texelFetch(uSPal, ivec2(max(int(t) - 1, 0), ramp), 0).rgb, 1.0);
+  return vec4(texelFetch(uSPal, ivec2((ramp % ${PAL_RAMPS}) * 6 + max(int(t) - 1, 0), ramp / ${PAL_RAMPS}), 0).rgb, 1.0);
 }
 uint treeSeed(vec3 p) { return hashu(uvec2(ivec2(floor(p.xz * 4.0)) + ivec2(1 << 20))); }
 `;
@@ -306,20 +376,23 @@ in vec2 aCorner;
 in vec4 iPos;
 in vec2 iInfo;
 uniform highp usampler2D uEntry;
-uniform float uSunFlip, uFar2, uNear2;
+uniform float uSunFlip, uFar2, uNear2, uFade;
 out vec2 vP;
 flat out ivec4 vRect, vMap;
 flat out ivec2 vA;
 flat out float vVis, vDepth;
 flat out int vFlip, vSlot;
 flat out uint vSeed;
+flat out float vTurn;
 flat out ivec2 vInfo;
+flat out int vId;
 uint treeSeed(vec3 p) { return hashu(uvec2(ivec2(floor(p.xz * 4.0)) + ivec2(1 << 20))); }
 void main() {
+  vId = gl_InstanceID;
   float vz;
   project(iPos.xyz, vz);
   int flags = int(iInfo.y + 0.5);
-  vInfo = ivec2((flags >> 3) & 127, (flags >> 10) & 15);
+  vInfo = ivec2((flags >> ${FLAG_INFO}) & 2047, (flags >> ${FLAG_WEATHER}) & 15);
   bool top = (flags & 4) == 4;
   vec3 v = iPos.xyz - uCam;
   float want = iPos.w * uF / max(vz, 0.01);
@@ -335,7 +408,10 @@ void main() {
   int mode = int(e1.x & 15u);
   if (mode == 0 || mode == 3) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec2 sc = vec2(uRes.x * 0.5 + uF * dot(v.xz, uRight) / vz, uHz - uF * v.y / vz);
-  float vis = clamp((want - 1.0) / 2.0, 0.0, 1.0) * clamp((vz - uNear2) / (uNear2 * 0.5), 0.0, 1.0) * clamp((uFar2 - vz) / (uFar2 * 0.15), 0.0, 1.0);
+  float vis = clamp((want - 1.0) / 2.0, 0.0, 1.0) * clamp((vz - uNear2) / uFade, 0.0, 1.0) * clamp((uFar2 - vz) / (uFar2 * 0.15), 0.0, 1.0);
+  // Cover only near tiles hold (flag 16384): gone by NEAR_ONLY_FADE (main.ts holds it within
+  // NEAR_COVER, 560 m), fading over the 100 m before.
+  if ((flags & ${FLAG_NEAR_ONLY}) != 0) vis *= clamp((${NEAR_ONLY_FADE.toFixed(1)} - length(v.xz)) / 100.0, 0.0, 1.0);
   if (top) vis = 1.0;
   bool flip = (flags & 1) == 1;
   if ((flags & 2) == 2 && uSunFlip > 0.5) flip = !flip;
@@ -352,6 +428,7 @@ void main() {
   vFlip = flip ? 1 : 0;
   vSlot = slot;
   vSeed = treeSeed(iPos.xyz);
+  vTurn = autumnAt(iPos.xz);
 }`;
 const SPRITE_FS = /* glsl */ `${COMMON}${SPRITE_COLOUR}
 in vec2 vP;
@@ -360,7 +437,9 @@ flat in ivec2 vA;
 flat in float vVis, vDepth;
 flat in int vFlip, vSlot;
 flat in uint vSeed;
+flat in float vTurn;
 flat in ivec2 vInfo;
+flat in int vId;
 uniform highp usampler2D uTab;
 out vec4 oColor;
 void main() {
@@ -370,8 +449,9 @@ void main() {
   if (l.x < 0 || l.y < 0 || l.x >= vRect.z || l.y >= vRect.w) discard;
   ivec2 s = l;
   if (vMap.x == 2) s = ivec2(int(texelFetch(uTab, wrap(vMap.w + l.x), 0).r), int(texelFetch(uTab, wrap(vMap.z + l.y), 0).r));
-  vec4 c = spriteColour(vMap.y, vRect.xy + s, vSlot, vSeed, vInfo);
+  vec4 c = spriteColour(vMap.y, vRect.xy + s, vSlot, vSeed, vInfo, vTurn);
   if (c.a < 0.5) discard;
+  if (uIds > 0.5) { oColor = idColour(vId + 1); return; }
   // The party seen through what stands in front of them: a pale silhouette.
   if (uGhost > 0.5) { oColor = vec4(0.99, 0.94, 0.78, 0.55); return; }
   oColor = vec4(mix(c.rgb, uHaze, hazeT(vDepth)), 1.0);
@@ -384,18 +464,21 @@ in vec2 aCorner;
 uniform highp usampler2D uMeta, uPer;
 uniform sampler2D uTrees;
 uniform int uNC, uPartBase, uTreeBase, uK, uT;
-uniform float uSunFlip, uFar2, uNear2;
+uniform float uSunFlip, uFar2, uNear2, uFade;
 out vec2 vP;
 flat out ivec4 vRect;
 flat out ivec2 vOrg, vTab;
 flat out float vVis, vDepth;
 flat out int vFlip;
 flat out uint vSeed;
+flat out float vTurn;
 flat out ivec2 vInfo;
+flat out int vId;
 ivec2 wrap(int i) { return ivec2(i & 4095, i >> 12); }
 uint treeSeed(vec3 p) { return hashu(uvec2(ivec2(floor(p.xz * 4.0)) + ivec2(1 << 20))); }
 void main() {
   int ti = gl_InstanceID / uNC, pi = gl_InstanceID - ti * uNC, tb = (uTreeBase + ti) * 2;
+  vId = uTreeBase + ti;
   vec4 tp = texelFetch(uTrees, wrap(tb), 0), tq = texelFetch(uTrees, wrap(tb + 1), 0);
   float vz;
   project(tp.xyz, vz);
@@ -413,7 +496,7 @@ void main() {
   int cx = int(m0.z & 0xffffu) - 32768, cy = int(m0.z >> 16) - 32768;
   int x = int(floor(float((2 * cx + 1) * H) / float(2 * uK))) - ci, y = int(floor(float((2 * cy + 1) * H) / float(2 * uK))) - ri;
   int flags = int(tq.y + 0.5);
-  vInfo = ivec2((flags >> 3) & 127, (flags >> 10) & 15);
+  vInfo = ivec2((flags >> ${FLAG_INFO}) & 2047, (flags >> ${FLAG_WEATHER}) & 15);
   bool flip = (flags & 1) == 1;
   if ((flags & 2) == 2 && uSunFlip > 0.5) flip = !flip;
   vec2 sc = vec2(uRes.x * 0.5 + uF * dot(v.xz, uRight) / vz, uHz - uF * v.y / vz);
@@ -424,10 +507,11 @@ void main() {
   vRect = ivec4(int(m0.x & 0xffffu), int(m0.x >> 16), nc, h);
   vOrg = ivec2(x, y);
   vTab = ivec2(int(pe.x), int(pe.y));
-  vVis = clamp((vz - uNear2) / (uNear2 * 0.5), 0.0, 1.0) * clamp((uFar2 - vz) / (uFar2 * 0.15), 0.0, 1.0);
+  vVis = clamp((vz - uNear2) / uFade, 0.0, 1.0) * clamp((uFar2 - vz) / (uFar2 * 0.15), 0.0, 1.0);
   vDepth = vz;
   vFlip = flip ? 1 : 0;
   vSeed = treeSeed(tp.xyz);
+  vTurn = autumnAt(tp.xz);
 }`;
 const PARTS_FS = /* glsl */ `${COMMON}${SPRITE_COLOUR}
 in vec2 vP;
@@ -436,7 +520,9 @@ flat in ivec2 vOrg, vTab;
 flat in float vVis, vDepth;
 flat in int vFlip;
 flat in uint vSeed;
+flat in float vTurn;
 flat in ivec2 vInfo;
+flat in int vId;
 uniform highp usampler2D uPTab;
 uniform int uSlot;
 out vec4 oColor;
@@ -446,8 +532,9 @@ void main() {
   ivec2 l = ivec2(vFlip == 1 ? -vOrg.x - 1 - p.x : p.x - vOrg.x, p.y - vOrg.y);
   if (l.x < 0 || l.y < 0 || l.x >= vRect.z || l.y >= vRect.w) discard;
   ivec2 s = ivec2(int(texelFetch(uPTab, wrap(vTab.y + l.x), 0).r), int(texelFetch(uPTab, wrap(vTab.x + l.y), 0).r));
-  vec4 c = spriteColour(0, vRect.xy + s, uSlot, vSeed, vInfo);
+  vec4 c = spriteColour(0, vRect.xy + s, uSlot, vSeed, vInfo, vTurn);
   if (c.a < 0.5) discard;
+  if (uIds > 0.5) { oColor = idColour(0x800000 | vId); return; }
   oColor = vec4(mix(c.rgb, uHaze, hazeT(vDepth)), 1.0);
 }`;
 
@@ -524,8 +611,8 @@ export interface SpriteData {
   entry: { w: number; h: number; data: Uint32Array };
   tab: { w: number; h: number; data: Uint16Array };
   ptab: { w: number; h: number; data: Uint8Array };
-  mat: { w: number; h: number; data: Uint16Array };
-  pal: { h: number; data: Uint8Array };
+  mat: { w: number; h: number; data: Uint32Array };
+  pal: { w: number; h: number; data: Uint8Array };
   meta: { w: number; h: number; data: Uint32Array };
   per: { w: number; h: number; data: Uint32Array };
   autumn0: number;
@@ -535,7 +622,7 @@ export interface SpriteData {
 /** Trees drawn in parts this frame: one draw per slot. */
 export interface PartsFrame {
   trees: Float32Array;
-  draws: { slot: number; partBase: number; nc: number; treeBase: number; count: number; K: number; T: number; near: number; far: number }[];
+  draws: { slot: number; partBase: number; nc: number; treeBase: number; count: number; K: number; T: number; near: number; far: number; fade?: number }[];
 }
 export interface Sprites {
   buf: WebGLBuffer;
@@ -593,6 +680,11 @@ export class Renderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.color, 0);
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+    // Cleared whole once now: a target first drawn in part (a crop, for checks) is otherwise cleared
+    // late by the browser's own first-use clear, under ANGLE after the sky of the next whole frame
+    // was drawn (a frame of sprites on nothing).
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     // Grids (filled band by band as workers finish).
     const set = (spec: GridSpec) => ({
@@ -755,8 +847,8 @@ export class Renderer {
       entry: t(gl.RGBA32UI, gl.RGBA_INTEGER, gl.UNSIGNED_INT, d.entry),
       tab: t(gl.R16UI, gl.RED_INTEGER, gl.UNSIGNED_SHORT, d.tab),
       ptab: t(gl.R8UI, gl.RED_INTEGER, gl.UNSIGNED_BYTE, d.ptab),
-      mat: t(gl.R16UI, gl.RED_INTEGER, gl.UNSIGNED_SHORT, d.mat),
-      pal: t(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, { w: 6, h: d.pal.h, data: d.pal.data }),
+      mat: t(gl.R32UI, gl.RED_INTEGER, gl.UNSIGNED_INT, d.mat),
+      pal: t(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, d.pal),
       meta: t(gl.RGBA32UI, gl.RGBA_INTEGER, gl.UNSIGNED_INT, d.meta),
       per: t(gl.RGBA32UI, gl.RGBA_INTEGER, gl.UNSIGNED_INT, d.per),
     };
@@ -819,8 +911,9 @@ export class Renderer {
     return { buf, vao, count: data.length / 6 };
   }
 
-  /** Choose the terrain patches for this camera: finer near it, none behind it. */
-  private patches(cam: Camera) {
+  /** Choose the terrain patches for this camera: finer near it, none behind it (x0, z0, size, 0 each;
+   * public for checks of the ground as drawn). */
+  patches(cam: Camera) {
     const out: number[] = [],
       fx = Math.sin(cam.yaw),
       fz = Math.cos(cam.yaw),
@@ -896,7 +989,13 @@ export class Renderer {
     return unit;
   }
 
-  draw(cam: Camera, lists: { sprites: Sprites; near: number; far: number; ghost?: boolean }[], opt: { bands: boolean; wall: boolean; path?: boolean; time: number; spritesOnly?: boolean }, parts?: PartsFrame) {
+  /**
+   * Draw a frame. For checks, `ids`: the sprites of `lists[ids]`, and all drawn in parts, write
+   * which they are instead of their colours, with alpha 0 (the rest as usual): a sprite as its
+   * index in its list plus 1, a tree or shrub in parts as 0x800000 + its index in `parts.trees`.
+   */
+  /** (Each list drawn from `near` m, fading in over the next `fade` m: half as far again by default.) */
+  draw(cam: Camera, lists: { sprites: Sprites; near: number; far: number; fade?: number; ghost?: boolean }[], opt: { bands: boolean; wall: boolean; path?: boolean; time: number; spritesOnly?: boolean; ids?: number }, parts?: PartsFrame) {
     const gl = this.gl,
       t = this.timer;
     if (t.ext && !t.q) {
@@ -905,14 +1004,19 @@ export class Renderer {
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
     gl.viewport(0, 0, ART_W, ART_H);
+    gl.disable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+    gl.clearDepth(1);
+    // The whole target, before any crop; and for the ID pass its colour too, so no mark of an
+    // earlier frame is left (checks under ANGLE on SwiftShader have found the sky not always drawn
+    // over everything).
+    gl.disable(gl.SCISSOR_TEST);
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.DEPTH_BUFFER_BIT | (opt.ids === undefined ? 0 : gl.COLOR_BUFFER_BIT));
     if (this.crop) {
       gl.enable(gl.SCISSOR_TEST);
       gl.scissor(this.crop[0], ART_H - this.crop[1] - this.crop[3], this.crop[2], this.crop[3]);
     }
-    gl.disable(gl.DEPTH_TEST);
-    gl.depthMask(true);
-    gl.clearDepth(1);
-    gl.clear(gl.DEPTH_BUFFER_BIT);
     // Sky.
     let p = this.progs.sky;
     this.common(p, cam, opt);
@@ -958,14 +1062,17 @@ export class Renderer {
       gl.uniform1f(this.u(p, "uSunFlip"), sunRight ? 1 : 0);
       this.stats.sprites = 0;
       gl.uniform1f(this.u(p, "uGhost"), 0);
-      for (const l of lists) {
-        if (!l.sprites.count) continue;
+      lists.forEach((l, li) => {
+        gl.uniform1f(this.u(p, "uIds"), opt.ids === li ? 1 : 0);
+        if (!l.sprites.count) return;
         gl.uniform1f(this.u(p, "uNear2"), l.near);
+        gl.uniform1f(this.u(p, "uFade"), l.fade ?? l.near * 0.5);
         gl.uniform1f(this.u(p, "uFar2"), l.far);
         gl.bindVertexArray(l.sprites.vao);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, l.sprites.count);
         this.stats.sprites += l.sprites.count;
-      }
+      });
+      gl.uniform1f(this.u(p, "uIds"), 0);
       // Trees near the camera, in parts; drawn in order, so each part covers those before it.
       this.stats.parts = 0;
       this.stats.partTrees = 0;
@@ -988,6 +1095,7 @@ export class Renderer {
         this.bindSpriteTextures(p, [["uIdx", "idx"], ["uRgb", "rgb"], ["uMat", "mat"], ["uSPal", "pal"], ["uMeta", "meta"], ["uPer", "per"], ["uPTab", "ptab"], ["uTrees", "trees"]]);
         gl.uniform1f(this.u(p, "uSunFlip"), sunRight ? 1 : 0);
         gl.uniform1f(this.u(p, "uGhost"), 0);
+        gl.uniform1f(this.u(p, "uIds"), opt.ids === undefined ? 0 : 1);
         gl.depthFunc(gl.LEQUAL);
         gl.bindVertexArray(this.partsVao);
         for (const d of parts.draws) {
@@ -998,6 +1106,7 @@ export class Renderer {
           gl.uniform1i(this.u(p, "uK"), d.K);
           gl.uniform1i(this.u(p, "uT"), d.T);
           gl.uniform1f(this.u(p, "uNear2"), d.near);
+          gl.uniform1f(this.u(p, "uFade"), d.fade ?? d.near * 0.5);
           gl.uniform1f(this.u(p, "uFar2"), d.far);
           gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, d.count * d.nc);
           this.stats.parts += d.count * d.nc;
@@ -1018,6 +1127,7 @@ export class Renderer {
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
         for (const l of ghosts) {
           gl.uniform1f(this.u(p, "uNear2"), l.near);
+          gl.uniform1f(this.u(p, "uFade"), l.fade ?? l.near * 0.5);
           gl.uniform1f(this.u(p, "uFar2"), l.far);
           gl.bindVertexArray(l.sprites.vao);
           gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, l.sprites.count);
@@ -1060,12 +1170,14 @@ export class Renderer {
     }
   }
 
-  /** Read the art-resolution image back (for scripted checks). */
-  readArt() {
+  /** Read the art-resolution image back (for scripted checks): all of it, or the rectangle [x, y
+   * (from the top), w, h]; rows bottom first, as GL gives them. */
+  readArt(r?: number[]) {
     const gl = this.gl,
-      out = new Uint8Array(ART_W * ART_H * 4);
+      [x, y, w, h] = r ?? [0, 0, ART_W, ART_H],
+      out = new Uint8Array(w * h * 4);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
-    gl.readPixels(0, 0, ART_W, ART_H, gl.RGBA, gl.UNSIGNED_BYTE, out);
+    gl.readPixels(x, ART_H - y - h, w, h, gl.RGBA, gl.UNSIGNED_BYTE, out);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     return out;
   }

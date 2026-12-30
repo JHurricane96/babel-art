@@ -1,0 +1,51 @@
+# What every version has to pass before it is offered to the owner (docs/vista-board.md). FIRST CHOICE IS THE OWNER'S LAPTOP (the owner, 2026-12-26: "Why are you doing things on Github machines, my laptop is available"): look at `desk/now`,
+# and if it is on and not paused send the checks there (tools/render-machine/README.md). Only when it is closed or paused, on GitHub's twenty machines, some 15 to 20 minutes:
+#   node tools/strata-lab/painted/fan.mjs OUT tools/strata-lab/painted/gate.txt [--of=COMMIT]
+# and beside it the general test (tester/). Put today's and tomorrow's day in. Twenty lines at most. A check that fails on the version the owner has as well is no news, but goes on the list of what is open.
+# Before it, by arithmetic and in a minute each, for the land itself, which no check that holds the page against a better drawing of the same land can judge; today's day and the four after it, against the owner's version:
+#   npx tsx tools/strata-lab/painted/tester/straight.ts DAY,DAY 200 100     (shores as straight as a ruler; terrace walls may be)
+#   node tools/strata-lab/painted/walk.mjs touch --seed=DAY --days=2      (somebody, or the eye, goes through what is built)
+#   npx tsx tools/strata-lab/painted/sums/dry.ts DAY DAY ...              (the road under water in the rice: must be 0 m)
+#   npx tsx tools/strata-lab/painted/sums/boughs.ts DAY DAY ...           (the eye, or whoever walks, goes through a tree's boughs: must be none)
+#   npx tsx tools/strata-lab/painted/sums/wet.ts DAY.bin ...              (beasts that stand or lie in water: eyes over it, level; `--old` has to fail)
+#   npx tsx tools/strata-lab/painted/sums/lag.ts DAY.bin                  (the three stay before us, whatever one does with the pace; `--old` has to fail)
+#   npx tsx tools/strata-lab/painted/sums/meet.ts DAY.bin                 (nobody on the road walks through the three on a bridge; `--old` has to fail; a minute for a day with twelve bridges, days side by side)
+#   npx tsx tools/strata-lab/painted/sums/bends.ts DAY.bin ...            (the three get round every sharp bend, at 1x, 1.5x and 6x; under a minute a day)
+#   node tools/strata-lab/painted/walk.mjs party --seed=DAY --paces=1,3,6 (the camera with the three: jolts, land, rock; how much of the time it looks ahead, to the side, back; the viewpoints. In pieces of 4 km, --from --to)
+# In the page, here in software, some five minutes each, days side by side, when who lives beside the road or how the three go has changed: tester/meets.js (beasts and strangers through the three; at 1x, 6x, and come to at 30x), tester/mingle.js (the same, and how near anybody comes to the camera, who comes or goes at once, which files wait; always with 20261229 at 15.6 km and 20261228 at 10 km, 6x, 30 s, where it once went through people), tester/alive.js (is the land as full as before), tester/hangs.js (the cloaks), tester/planks.js (small bridges), tester/caravan.js (a caravan that meets us, with pictures), tester/kicks.js (does the camera's height jump? on the laptop, 15 km of a day in five minutes; `party` and `jolts` cannot see that)
+#   npx tsx tools/strata-lab/painted/sums/gaits.ts                    (a caravan that meets the three: how near, how long anybody waits; one second)
+#   npx tsx tools/strata-lab/painted/sums/swerve.ts                   (the camera keeps clear of whoever comes toward us; one second)
+# On the laptop, with everything on, which arithmetic does not have: tester/angles.js (the same shares in the page itself, and a picture of each viewpoint)
+# And on the owner's laptop, old against new: tester/place-time.js (how long a picture takes; its head says how, and that heat counts more than the version)
+# and beside it, here or there: tester/steps.js (what the walk costs while one goes on, which nothing that stands still can see; its head says how)
+#   npx tsx tools/strata-lab/painted/tester/shores.ts DAY,DAY               (water that stands above its shore; terraces may)
+# (`onward` not at 27.7 km: a storm stands there on that day, and its lightning is sudden on purpose.)
+# `seams` is here since 2026-12-24: it had been there for days and would have shown trees hanging in the sky at every move of the origin, but nobody ran it.
+# (`further=2.4`: the finer trees as far off as on the owner's laptop. At 1, where our checks ran until 2026-12-24, trees change to plainer versions so near that whole kinds of fault cannot show.)
+# (`jolts` in place of a fourth `seams`, since 2026-12-25: today and the two days after it, the whole road of each at three paces, by arithmetic; it opens no page. It counts jolts of the camera's height and jerks of the turning view; and `backs` how far one walks back beside one's own way)
+walk.mjs seams --seed=20261224 --place=1
+walk.mjs grass --seed=20261224 --at=14.2,15.4
+walk.mjs seams --seed=20261225 --place=2
+walk.mjs backs jolts --seed=20261225 --days=3 --paces=1,6,30 --starts=3
+walk.mjs astray --seed=20261224 --w=736 --h=376 "--with=&further=1&fine=1" --draw=5 --n=2 --of=4 --out=worst.jpg --part=0
+walk.mjs astray --seed=20261224 --w=736 --h=376 "--with=&further=1&fine=1" --draw=5 --n=2 --of=4 --out=worst.jpg --part=1
+walk.mjs astray --seed=20261224 --w=736 --h=376 "--with=&further=2.4&fine=1" --draw=5 --n=1 --of=4 --out=worst.jpg --part=2
+walk.mjs astray --seed=20261224 --w=736 --h=376 "--with=&further=2.4&fine=1" --draw=5 --n=1 --of=4 --out=worst.jpg --part=3
+walk.mjs astray --seed=20261225 --w=736 --h=376 "--with=&further=1&fine=1" --draw=6 --n=2 --of=2 --out=worst.jpg --part=0
+walk.mjs astray --seed=20261225 --w=736 --h=376 "--with=&further=2.4&fine=1" --draw=6 --n=1 --of=2 --out=worst.jpg --part=1
+# (`onward` at 34.4 km, where it is clean: at 14.2 and 14.212 every version since b609091 shows the same faint patches, 7 and 6 of them by 8 of 255, poppies that fill in as one comes near: BUGS.md)
+walk.mjs onward --at=34.4 --far=12 --seed=20261224 --patient
+walk.mjs lacks --seed=20261224
+walk.mjs hops --seed=20261224
+walk.mjs behind --seed=20261224
+walk.mjs turns --patient --seed=20261224
+walk.mjs versions --seed=20261224
+walk.mjs stays --seed=20261224
+walk.mjs shadows --seed=20261224
+walk.mjs blanks --patient --lite --pace=30 --seed=20261224
+walk.mjs still --painted --at=11.9 --seed=20261224 --w=1472 --h=751 "--with=&further=1&fine=1" --most=1.5 --out=still
+# And after a jump, how far one gets in each second: some 1.3 m at 1x and 8 m at 6x. (2026-12-26: a version was offered in which one crawled at a seventh of that after every click on the bar; every check had said ok, for none asked how far it had come: "3 m on at 6x".)
+#   node tools/strata-lab/painted/tester/run.mjs pace '{"at":[[10,1],[10,6],[24,3]]}' --seed=DAY
+# And whether anything pops up in the walker's own view. In a run with other checks it once saw nothing and said ok (2026-12-26: 0 squares where there were 1158): `still` had left the page without any drawing, for every check after it. Since 2026-12-27 each check gets the page put back as a visitor has it, and a page that does not draw is BAD (whole.mjs; `--as-left` shows it). `astray` looks only at the ground's shadows, not at what pops up.
+#   walk.mjs own --at=7.5,14.2,22.5,30.5 --pace=6 --s=4 --patient --seed=DAY      (hold it against the version the owner has: some faint squares there are in every one)
+# (visit.mjs runs with every build, before this list: it builds a page itself, which a version looked at with --of cannot)

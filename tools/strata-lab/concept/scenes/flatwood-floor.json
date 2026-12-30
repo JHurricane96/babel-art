@@ -1,0 +1,1148 @@
+{
+ "name": "A flat spruce wood at midday, its floor dressed by hand (the sprite artist's test)",
+ "world": {
+  "seed": 20261127,
+  "n": 512
+ },
+ "camera": {
+  "x": 8500,
+  "z": 7500,
+  "up": 5,
+  "yaw": 40,
+  "pitch": -7,
+  "fov": 50
+ },
+ "sun": {
+  "azimuth": 200,
+  "elevation": 55,
+  "color": "#fff4e0",
+  "intensity": 3.0
+ },
+ "sky": {
+  "zenith": "#4f7fc8",
+  "horizon": "#cfe0ee",
+  "haze": 6e-05
+ },
+ "trees": {
+  "near": 500,
+  "far": 600,
+  "clear": 4
+ },
+ "groups": [
+  {
+   "kind": "party",
+   "x": 8506,
+   "z": 7507,
+   "heading": 40
+  }
+ ],
+ "instances": [
+  {
+   "model": "fern",
+   "x": 8516.1,
+   "z": 7506.2,
+   "turn": 48,
+   "seed": 375,
+   "params": {
+    "detail": 2
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8519.0,
+   "z": 7507.6,
+   "turn": 109,
+   "seed": 39,
+   "params": {
+    "detail": 2
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8516.6,
+   "z": 7505.6,
+   "turn": 123,
+   "seed": 93,
+   "params": {
+    "detail": 2
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8519.5,
+   "z": 7505.7,
+   "turn": 289,
+   "seed": 127,
+   "params": {
+    "detail": 2
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8521.3,
+   "z": 7507.7,
+   "turn": 298,
+   "seed": 971,
+   "params": {
+    "detail": 2
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8516.3,
+   "z": 7505.8,
+   "turn": 25,
+   "seed": 227,
+   "params": {
+    "detail": 2
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8516.1,
+   "z": 7506.3,
+   "turn": 148,
+   "seed": 430,
+   "params": {
+    "detail": 2
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8517.1,
+   "z": 7505.1,
+   "turn": 157,
+   "seed": 574,
+   "params": {
+    "detail": 2
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8520.9,
+   "z": 7506.4,
+   "turn": 297,
+   "seed": 585,
+   "params": {
+    "detail": 2
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8519.8,
+   "z": 7506.5,
+   "turn": 280,
+   "seed": 730,
+   "params": {
+    "detail": 2
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8510.0,
+   "z": 7502.5,
+   "turn": 160,
+   "seed": 477,
+   "params": {
+    "detail": 2
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8510.6,
+   "z": 7502.4,
+   "turn": 153,
+   "seed": 255,
+   "params": {
+    "detail": 2
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8511.6,
+   "z": 7503.3,
+   "turn": 124,
+   "seed": 84,
+   "params": {
+    "detail": 2
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8510.5,
+   "z": 7502.6,
+   "turn": 175,
+   "seed": 747,
+   "params": {
+    "detail": 2
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8509.7,
+   "z": 7502.6,
+   "turn": 37,
+   "seed": 121,
+   "params": {
+    "detail": 2
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8510.3,
+   "z": 7501.7,
+   "turn": 175,
+   "seed": 156,
+   "params": {
+    "detail": 2
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8532.6,
+   "z": 7523.2,
+   "turn": 160,
+   "seed": 349,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8535.5,
+   "z": 7525.4,
+   "turn": 296,
+   "seed": 817,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8534.1,
+   "z": 7525.0,
+   "turn": 138,
+   "seed": 486,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8536.2,
+   "z": 7524.4,
+   "turn": 359,
+   "seed": 318,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8534.8,
+   "z": 7526.0,
+   "turn": 228,
+   "seed": 292,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8535.2,
+   "z": 7526.1,
+   "turn": 177,
+   "seed": 24,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8537.1,
+   "z": 7525.8,
+   "turn": 312,
+   "seed": 120,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8535.0,
+   "z": 7524.0,
+   "turn": 147,
+   "seed": 133,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8536.0,
+   "z": 7525.2,
+   "turn": 254,
+   "seed": 83,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8533.2,
+   "z": 7523.3,
+   "turn": 142,
+   "seed": 905,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8509.6,
+   "z": 7506.7,
+   "turn": 183,
+   "seed": 700,
+   "params": {
+    "detail": 2
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8511.7,
+   "z": 7509.9,
+   "turn": 77,
+   "seed": 85,
+   "params": {
+    "detail": 2
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8509.3,
+   "z": 7506.1,
+   "turn": 119,
+   "seed": 13,
+   "params": {
+    "detail": 2
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8510.4,
+   "z": 7507.8,
+   "turn": 134,
+   "seed": 289,
+   "params": {
+    "detail": 2
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8508.3,
+   "z": 7505.8,
+   "turn": 189,
+   "seed": 625,
+   "params": {
+    "detail": 2
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8510.3,
+   "z": 7508.7,
+   "turn": 353,
+   "seed": 880,
+   "params": {
+    "detail": 2
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8510.5,
+   "z": 7507.9,
+   "turn": 346,
+   "seed": 758,
+   "params": {
+    "detail": 2
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8508.0,
+   "z": 7506.6,
+   "turn": 348,
+   "seed": 818,
+   "params": {
+    "detail": 2
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8511.0,
+   "z": 7507.7,
+   "turn": 201,
+   "seed": 107,
+   "params": {
+    "detail": 2
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8519.6,
+   "z": 7512.5,
+   "turn": 83,
+   "seed": 113,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8521.1,
+   "z": 7513.1,
+   "turn": 0,
+   "seed": 581,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8520.1,
+   "z": 7512.6,
+   "turn": 186,
+   "seed": 629,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8518.6,
+   "z": 7513.5,
+   "turn": 314,
+   "seed": 386,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8519.9,
+   "z": 7512.8,
+   "turn": 177,
+   "seed": 617,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8521.2,
+   "z": 7513.3,
+   "turn": 249,
+   "seed": 478,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8520.7,
+   "z": 7511.0,
+   "turn": 135,
+   "seed": 491,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8524.7,
+   "z": 7512.6,
+   "turn": 11,
+   "seed": 211,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8524.9,
+   "z": 7513.7,
+   "turn": 75,
+   "seed": 707,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8523.3,
+   "z": 7511.6,
+   "turn": 270,
+   "seed": 306,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8524.7,
+   "z": 7514.5,
+   "turn": 356,
+   "seed": 866,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8521.5,
+   "z": 7511.4,
+   "turn": 85,
+   "seed": 365,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8527.0,
+   "z": 7524.7,
+   "turn": 313,
+   "seed": 831,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8528.1,
+   "z": 7526.0,
+   "turn": 99,
+   "seed": 826,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8526.2,
+   "z": 7523.2,
+   "turn": 116,
+   "seed": 205,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8527.5,
+   "z": 7524.3,
+   "turn": 14,
+   "seed": 29,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8528.5,
+   "z": 7525.6,
+   "turn": 99,
+   "seed": 710,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8527.9,
+   "z": 7524.6,
+   "turn": 178,
+   "seed": 978,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8530.0,
+   "z": 7525.6,
+   "turn": 52,
+   "seed": 233,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8527.3,
+   "z": 7524.1,
+   "turn": 247,
+   "seed": 640,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8529.2,
+   "z": 7526.6,
+   "turn": 0,
+   "seed": 491,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8529.3,
+   "z": 7525.8,
+   "turn": 329,
+   "seed": 87,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8529.3,
+   "z": 7525.1,
+   "turn": 198,
+   "seed": 802,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8531.4,
+   "z": 7513.0,
+   "turn": 44,
+   "seed": 821,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8534.1,
+   "z": 7514.3,
+   "turn": 237,
+   "seed": 412,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8533.5,
+   "z": 7512.5,
+   "turn": 81,
+   "seed": 175,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8535.0,
+   "z": 7512.9,
+   "turn": 302,
+   "seed": 927,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8531.5,
+   "z": 7513.1,
+   "turn": 313,
+   "seed": 847,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8532.4,
+   "z": 7513.0,
+   "turn": 179,
+   "seed": 160,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8528.5,
+   "z": 7509.7,
+   "turn": 52,
+   "seed": 540,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8528.6,
+   "z": 7508.3,
+   "turn": 99,
+   "seed": 846,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8529.4,
+   "z": 7508.3,
+   "turn": 108,
+   "seed": 300,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8526.8,
+   "z": 7509.2,
+   "turn": 166,
+   "seed": 266,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8526.9,
+   "z": 7509.5,
+   "turn": 31,
+   "seed": 932,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8515.0,
+   "z": 7532.6,
+   "turn": 215,
+   "seed": 847,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8516.7,
+   "z": 7534.0,
+   "turn": 272,
+   "seed": 156,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8516.6,
+   "z": 7531.4,
+   "turn": 225,
+   "seed": 796,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8515.7,
+   "z": 7529.6,
+   "turn": 76,
+   "seed": 177,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8514.4,
+   "z": 7529.9,
+   "turn": 61,
+   "seed": 570,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8514.1,
+   "z": 7529.6,
+   "turn": 271,
+   "seed": 569,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8515.0,
+   "z": 7531.9,
+   "turn": 286,
+   "seed": 59,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8515.3,
+   "z": 7530.2,
+   "turn": 50,
+   "seed": 520,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8516.4,
+   "z": 7531.0,
+   "turn": 32,
+   "seed": 454,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "fern",
+   "x": 8514.2,
+   "z": 7531.3,
+   "turn": 310,
+   "seed": 525,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "shrub",
+   "x": 8516.2,
+   "z": 7507.8,
+   "turn": 244,
+   "seed": 520,
+   "params": {
+    "size": 0.51,
+    "detail": 2
+   }
+  },
+  {
+   "model": "shrub",
+   "x": 8528.8,
+   "z": 7537.9,
+   "turn": 132,
+   "seed": 945,
+   "params": {
+    "size": 0.88,
+    "detail": 2
+   }
+  },
+  {
+   "model": "shrub",
+   "x": 8511.9,
+   "z": 7530.1,
+   "turn": 70,
+   "seed": 427,
+   "params": {
+    "size": 0.84,
+    "detail": 2
+   }
+  },
+  {
+   "model": "shrub",
+   "x": 8512.0,
+   "z": 7508.8,
+   "turn": 123,
+   "seed": 439,
+   "params": {
+    "size": 0.07,
+    "detail": 2
+   }
+  },
+  {
+   "model": "shrub",
+   "x": 8508.2,
+   "z": 7510.0,
+   "turn": 79,
+   "seed": 963,
+   "params": {
+    "size": 0.78,
+    "detail": 2
+   }
+  },
+  {
+   "model": "shrub",
+   "x": 8524.7,
+   "z": 7529.7,
+   "turn": 70,
+   "seed": 991,
+   "params": {
+    "size": 0.14,
+    "detail": 2
+   }
+  },
+  {
+   "model": "shrub",
+   "x": 8516.1,
+   "z": 7523.7,
+   "turn": 249,
+   "seed": 167,
+   "params": {
+    "size": 0.09,
+    "detail": 2
+   }
+  },
+  {
+   "model": "shrub",
+   "x": 8523.8,
+   "z": 7543.5,
+   "turn": 220,
+   "seed": 528,
+   "params": {
+    "size": 0.16,
+    "detail": 2
+   }
+  },
+  {
+   "model": "shrub",
+   "x": 8521.4,
+   "z": 7515.0,
+   "turn": 47,
+   "seed": 740,
+   "params": {
+    "size": 0.36,
+    "detail": 2
+   }
+  },
+  {
+   "model": "log",
+   "x": 8510.3,
+   "z": 7506.2,
+   "turn": 187,
+   "seed": 20,
+   "params": {
+    "detail": 2,
+    "length": 9
+   }
+  },
+  {
+   "model": "log",
+   "x": 8512.9,
+   "z": 7517.8,
+   "turn": 173,
+   "seed": 568,
+   "params": {
+    "detail": 2,
+    "roots": 1
+   }
+  },
+  {
+   "model": "log",
+   "x": 8527.5,
+   "z": 7520.0,
+   "turn": 234,
+   "seed": 452,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "stump",
+   "x": 8506.1,
+   "z": 7506.6,
+   "turn": 9,
+   "seed": 394,
+   "params": {
+    "detail": 2
+   }
+  },
+  {
+   "model": "stump",
+   "x": 8515.5,
+   "z": 7506.9,
+   "turn": 169,
+   "seed": 530,
+   "params": {
+    "detail": 2,
+    "cut": 0
+   }
+  },
+  {
+   "model": "stump",
+   "x": 8519.5,
+   "z": 7520.1,
+   "turn": 319,
+   "seed": 303,
+   "params": {
+    "detail": 1
+   }
+  },
+  {
+   "model": "snag",
+   "x": 8515.2,
+   "z": 7511.4,
+   "turn": 262,
+   "seed": 984,
+   "params": {
+    "detail": 2,
+    "age": 0.6
+   }
+  },
+  {
+   "model": "snag",
+   "x": 8520.1,
+   "z": 7532.2,
+   "turn": 32,
+   "seed": 116,
+   "params": {
+    "detail": 1,
+    "age": 0.8,
+    "broken": 0.5
+   }
+  },
+  {
+   "model": "spruce",
+   "x": 8523.2,
+   "z": 7537.9,
+   "turn": 53,
+   "seed": 87,
+   "params": {
+    "age": 0.137,
+    "crowd": 0.5,
+    "detail": 2
+   }
+  },
+  {
+   "model": "spruce",
+   "x": 8516.8,
+   "z": 7503.1,
+   "turn": 138,
+   "seed": 774,
+   "params": {
+    "age": 0.116,
+    "crowd": 0.5,
+    "detail": 2
+   }
+  },
+  {
+   "model": "spruce",
+   "x": 8505.0,
+   "z": 7511.7,
+   "turn": 358,
+   "seed": 335,
+   "params": {
+    "age": 0.093,
+    "crowd": 0.5,
+    "detail": 2
+   }
+  },
+  {
+   "model": "spruce",
+   "x": 8510.2,
+   "z": 7502.1,
+   "turn": 217,
+   "seed": 917,
+   "params": {
+    "age": 0.106,
+    "crowd": 0.5,
+    "detail": 2
+   }
+  },
+  {
+   "model": "spruce",
+   "x": 8503.6,
+   "z": 7509.0,
+   "turn": 133,
+   "seed": 86,
+   "params": {
+    "age": 0.1,
+    "crowd": 0.5,
+    "detail": 2
+   }
+  },
+  {
+   "model": "spruce",
+   "x": 8527.9,
+   "z": 7511.4,
+   "turn": 62,
+   "seed": 465,
+   "params": {
+    "age": 0.059,
+    "crowd": 0.5,
+    "detail": 2
+   }
+  },
+  {
+   "model": "spruce",
+   "x": 8502.3,
+   "z": 7507.1,
+   "turn": 137,
+   "seed": 637,
+   "params": {
+    "age": 0.076,
+    "crowd": 0.5,
+    "detail": 2
+   }
+  },
+  {
+   "model": "spruce",
+   "x": 8512.9,
+   "z": 7502.6,
+   "turn": 159,
+   "seed": 644,
+   "params": {
+    "age": 0.052,
+    "crowd": 0.5,
+    "detail": 2
+   }
+  },
+  {
+   "model": "spruce",
+   "x": 8510.2,
+   "z": 7515.5,
+   "turn": 256,
+   "seed": 689,
+   "params": {
+    "age": 0.062,
+    "crowd": 0.5,
+    "detail": 2
+   }
+  },
+  {
+   "model": "spruce",
+   "x": 8504.4,
+   "z": 7506.2,
+   "turn": 97,
+   "seed": 527,
+   "params": {
+    "age": 0.091,
+    "crowd": 0.5,
+    "detail": 2
+   }
+  },
+  {
+   "model": "spruce",
+   "x": 8509.5,
+   "z": 7523.2,
+   "turn": 332,
+   "seed": 443,
+   "params": {
+    "age": 0.042,
+    "crowd": 0.5,
+    "detail": 2
+   }
+  }
+ ]
+}
