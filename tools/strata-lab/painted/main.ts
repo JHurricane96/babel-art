@@ -318,8 +318,10 @@ function resize() {
   else style = new Styler("paint", lw, lh, 0.75, smear);
   style.clear = clear;
 }
+/** What stands between a place and the sun: the land, and for who is outside the mountain over the caves, too. (At their way out the grass, the trees and the three were all but black at noon, for the eye did not open to a shade it knew nothing of; the tester, 2026-12-30.) */
+function mountains(p: { x: number; z: number }) { const r = roofs; return r && r.top(p.x, p.z) === -Infinity ? (x: number, z: number) => Math.max(grids.land(x, z), r.top(x, z)) : grids.land; }
 /** How much of what lies in front is in the sun (0 to 1): the sun toward `a`, `up` up for one along. */
-function sunny(p: { x: number; z: number; az: number }, a: number, up: number, height = (x: number, z: number) => grids.height(x, z), hills = grids.land) {
+function sunny(p: { x: number; z: number; az: number }, a: number, up: number, height = (x: number, z: number) => grids.height(x, z), hills = mountains(p)) {
   let lit = 0,
     n = 0;
   for (const [d, r, k] of [[8, 0, 2], [20, 8, 2], [30, -12, 2], [60, 20, 2], [90, -30, 1.5], [150, 0, 1.5], [260, 70, 1], [260, -70, 1], [500, 0, 1], [900, 200, 1], [900, -200, 1], [1800, 0, 1]]) {
@@ -1828,7 +1830,8 @@ function advance(dt: number) {
   if (dt && Math.hypot(eye.x - x0, eye.z - z0) > 0) {
     light.lead(eye.x, eye.z, eye.yaw, 1 - Math.exp(-dt / 12));
     // (some 300 m from one country's light to the next one's; at a run no faster than in half a minute)
-    const far = 1 - Math.exp(-Math.min(Math.hypot(eye.x - x0, eye.z - z0) / 130, dt / 9));
+    // (and out of the caves within some 100: their dim light went with one far out into the day)
+    const out1 = roofs?.past(eye.x + origin.x, eye.z + origin.z) ?? -1, quick = out1 > -8 && out1 < 260, far = 1 - Math.exp(-Math.min(Math.hypot(eye.x - x0, eye.z - z0) / (quick ? 40 : 130), dt / (quick ? 4 : 9)));
     clime.go(countryAt(eye.x + origin.x, eye.z + origin.z), far);
     icy += ((nameOf(named) === "Blue ice" ? 1 : 0) - icy) * far;
     shine();

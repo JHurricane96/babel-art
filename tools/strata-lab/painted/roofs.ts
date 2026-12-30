@@ -12,10 +12,12 @@ const evened = (l: number[], k: number) => l.map((_, i) => { let sum = 0; for (l
 const ROUND4 = [[3, 1], [-1, 3], [-3, -1], [1, -3]];
 export class Roofs {
   private all: Roof[] = [];
+  /** Where the caves' mountain counts its heights from (it is a model that lies on the land: the land itself knows nothing of it). */
+  private caves?: number;
   constructor(ground: Height) {
     const way = placed("Glowing caves", 700, 0), T = CAN?.town, town = T && placed("Great canyon", T.at, 0);
     if (way) {
-      const zero = ground(way.x, way.z) - 0.1;
+      const zero = (this.caves = ground(way.x, way.z) - 0.1);
       this.add("Glowing caves", CLEAR[0], CAVE.mouth - 40, CAVE.out + 40, caveLine, (s, d, x, z) => zero + (caveRoof(s, d, x, z)?.under ?? Infinity));
     }
     if (T && town) {
@@ -52,6 +54,14 @@ export class Roofs {
     }
     return y;
   }
+  /** How high the caves' mountain stands over a place (the world's height); -Infinity where it does not. For who asks whether the sun gets there. */
+  top(x: number, z: number): number {
+    if (this.caves === undefined) return -Infinity;
+    const [s, d] = told("Glowing caves", x, z)!; if (s < CAVE.mouth - 8 || s > CAVE.out + 8 || Math.abs(d - caveLine(s)) > 260) return -Infinity;
+    const r = caveRoof(s, d, x, z, 240); return r ? this.caves + r.top : -Infinity;
+  }
+  /** How far one is past the caves' way out (m; below 0: not out yet, or no caves). */
+  past(x: number, z: number): number { return this.caves === undefined ? -Infinity : told("Glowing caves", x, z)![0] - CAVE.out; }
   /** Whether one is under such a roof, or comes to one within `by` metres. */
   near(x: number, z: number, by: number): boolean {
     return this.all.some((r) => { const [s, d] = told(r.land, x, z)!; return s > r.from - by && s < r.to + 10 && Math.abs(d - r.line(s)) < 200; });
