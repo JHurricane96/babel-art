@@ -69,6 +69,8 @@ export interface Show {
   awake?: boolean;
   /** Where to look: `about`, followed softly. */
   eye?: { x: number; z: number; vx: number; vz: number };
+  /** How far from there nine of ten are (m), and when that was asked. */
+  wide?: { at: number; m: number };
   /** It has been gone through beforehand: then they live for as long before it begins as they did there (s), or it goes another way. */
   as?: number;
   /** The road and ourselves, as they were when it was gone through beforehand. */
@@ -82,7 +84,7 @@ export interface Show {
 }
 /** What the camera and the three are told of a scene: where it is now (`y` over the ground there), what it is worth (0 to 1), whether one should stop for it, and by the page's clock when it began, when its best moment is and when it is over. `view`: the metre of
  * the way from which it is seen best. Not begun: `best` is when it would be if we went on so. */
-export interface Sight { id: string; scene: string; size: Planned["size"]; x: number; y: number; z: number; worth: number; stop: boolean; view: number; begun?: number; best: number; ends: number; /** From its beginning to its best (s). */ lead: number }
+export interface Sight { id: string; scene: string; size: Planned["size"]; x: number; y: number; z: number; worth: number; stop: boolean; view: number; begun?: number; best: number; ends: number; /** From its beginning to its best (s). */ lead: number; /** How far from there those are who take part (m; nine of ten), once it has begun. */ wide: number }
 const turned = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** The scenes call them by the names they had before the artist made them anew (builds.ts knows both). */
@@ -227,6 +229,7 @@ export class Stage {
     for (const o of this.on) {
       const a = o.play.about?.() ?? o.play.home, e = (o.eye ??= { x: a.x, z: a.z, vx: 0, vz: 0 }), t = Math.min(dt, 0.1), W = 2.4;
       for (const [q, vq] of [["x", "vx"], ["z", "vz"]] as const) { const to = e[q] + e[vq] * t, far = clamp(a[q] - to, -14, 14); (e[q] = to + far * Math.min(1, 2 * W * t)), (e[vq] += far * W * W * t); }
+      if (o.begun !== undefined && !(w.now - (o.wide?.at ?? -1e9) < 0.25 && w.now >= o.wide!.at)) { const l = o.play.animals.map((b) => Math.hypot(b.end.x - e.x, b.end.z - e.z)).sort((p, q) => p - q); o.wide = { at: w.now, m: l[Math.ceil(0.9 * l.length) - 1] ?? 0 }; }
     }
     for (const o of this.on) if (!o.awake) {
       const d = Math.hypot(o.p.x - w.x, o.p.z - w.z);
@@ -305,7 +308,7 @@ export class Stage {
     const v = Math.max(0.3, w.going, w.want ?? 0);
     return this.on.filter((o) => !o.over && !o.missed && (o.begun !== undefined || v < FASTEST) && o.play.done(w.now) < 1).map((o): Sight => {
       const { on } = this.view(o.p, w), home = o.eye ?? o.play.home, begun = o.begun, best = begun !== undefined ? begun + o.scene.best : w.now + Math.max(o.scene.best, (on - w.along) / v);
-      return { id: o.id, scene: o.scene.name, lead: o.scene.best, size: o.scene.size, x: home.x, y: this.house.place.height(home.x, home.z), z: home.z, worth: o.p.worth, stop: !!o.p.stop, view: on, begun, best, ends: best - o.scene.best + (o.scene.long[0] + o.scene.long[1]) / 2 };
+      return { id: o.id, scene: o.scene.name, lead: o.scene.best, size: o.scene.size, x: home.x, y: this.house.place.height(home.x, home.z), z: home.z, worth: o.p.worth, stop: !!o.p.stop, view: on, begun, best, ends: best - o.scene.best + (o.scene.long[0] + o.scene.long[1]) / 2, wide: o.wide?.m ?? 0 };
     }).sort((a, b) => a.best - b.best);
   }
   private larger(p: Planned, scene: Scene): Planned {
@@ -486,7 +489,9 @@ export class Stage {
       for (let j = 0; j < (only ?? l).length; j += only ? 1 : every) { const i = only ? only[j] : j, [x, z] = l[i], /* (the three are to be in the picture as well: what lies farther aside is cut off, or was, till the look had come round. At a walk horses galloped past half outside it; 20261229, 0.17 and 33.7 km) */ in1 = clamp((this.half + 0.45 - Math.abs(turned(Math.atan2(x - q, z - r) - to))) / 0.45, 0, 1); if (!in1 || !sees(q, r, x, z)) continue; const h = (162 * play.animals[i].size) / Math.max(6, Math.hypot(x - q, z - r)); sum += in1 * (only ? 1 : every) * 0.0034 * h * h * (!nice || open(q, r, x, z) > 0.99 ? 1 : 0.2); }
       return sum; }), much = ([a, b, c]: number[]) => 0.45 * Math.sqrt(clamp(a / 1.2, 0, 1)) + 0.25 * Math.sqrt(clamp(b / 1.2, 0, 1)) + 0.3 * Math.sqrt(clamp(c / 0.8, 0, 1)),
       // (and one wants to see who hunts as well as whom: two dozen gazelles filled the picture, and the cheetah was a speck beside it)
-      hunts = play.animals.flatMap((o, i) => (p.cast.length > 1 && scene.goes && HUNTER.test(o.kind) ? [i] : [])), seenBy = (on: number, nice: boolean) => { if (!hunts.length) return much(fill(on, nice)); const [a, b, c] = fill(on, nice, hunts); return 0.55 * much(fill(on, nice)) + 0.45 * Math.sqrt(clamp((0.5 * a + 0.2 * b + 0.3 * c) / 0.12, 0, 1)); };
+      hunts = play.animals.flatMap((o, i) => (p.cast.length > 1 && scene.goes && HUNTER.test(o.kind) ? [i] : [])), seenBy = (on: number, nice: boolean) => { if (!hunts.length) return much(fill(on, nice));
+        // (the one of them that is seen best, at each of the three moments: 0.17% is one that stands some 4% of the picture's height. All of them together were enough with six lions of 2%, and a bear that was beside the picture when it had them counted in full for being seen three seconds later; 20261229, 8.8 and 31.4 km)
+        const [a, b, c] = hunts.map((i) => fill(on, nice, [i])).reduce((q, l) => q.map((v, k) => Math.max(v, l[k])), [0, 0, 0]).map((v) => Math.sqrt(clamp(v / 0.17, 0, 1))); return 0.5 * much(fill(on, nice)) + 0.5 * (0.6 * a + 0.15 * b + 0.25 * c); };
     // (from where on the way that is most. Gazelles that came toward us were finest two seconds before their best, and past us at it)
     let want = /* (they stand there already, and have so long to live before it: not sooner) */ like ? on0 : s - this.before(scene, off, p.cast, p.toward), top = -1;
     for (const by of [0, -8, -16, -24, -32]) { const on = Math.min(s - 6, s - this.before(scene, off, p.cast, p.toward) + by); if ((by < 0 || like) && on - this.along < v * (this.walks(scene, p) + (like ? like.wait : v > 3 ? 3 : 1))) continue; const u = seenBy(on, false) - 0.002 * Math.abs(by); if (u > top + 0.01) (top = u), (want = on); yield; }

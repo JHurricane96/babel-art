@@ -193,3 +193,17 @@ test("the three stop for what the animals play: once, a little before its best m
   // (somebody else to look at, or it is gone for a second: they stand; for longer: they go on)
   const w2 = new Watch(); let on = 0; for (let t = 105; t < 125; t += 1 / 30) on += w2.step(t, 1.4, t > 112.5 && t < 113.3 ? undefined : s, true) ? 1 / 30 : 0; assert.ok(on > 11);
 });
+
+test("the lens draws in while they watch only as far as they and all of the scene stay in the picture, softly, and comes back to just what it was", async () => {
+  const { Lens } = await import("../tools/strata-lab/painted/shots.ts"), deg = Math.PI / 180, up = 22.5 * deg, half = Math.atan(Math.tan(up) * (16 / 9));
+  assert.equal(Lens.room(half, up, 0.2, 0.05, 0.25, 0.08), Lens.MOST, "a small scene close beside them: all the way");
+  for (const [a, wide, feet, top] of [[0.9, 0.2, 0.4, 0.05], [0.2, 0.6, 0.3, 0.05], [1.2, 0.1, 0.3, 0], [0.3, 0.1, 0.6, 0]]) {
+    const z = Lens.room(half, up, a, wide, feet, top), h = Math.atan(Math.tan(half) / z), v = Math.atan(Math.tan(up) / z);
+    assert.ok(z >= 1 && z < Lens.MOST, `${z}`);
+    if (z > 1) assert.ok(0.64 * a <= h && 0.36 * a + wide <= h && feet - top <= 2 * v, `they stay in it: ${[a, wide, feet, top]} at ${z}`);
+  }
+  assert.equal(Lens.room(10 * deg, 29 * deg, 0.4, 0.2, 0.3, 0.05), 1, "a phone held upright: not at all");
+  const l = new Lens(); let was = 1, worst = 0; for (let t = 0; t < 6; t += 1 / 30) { const k = l.step(1 / 30, 1.4); (worst = Math.max(worst, Math.abs(k - was) * 30)), (was = k); assert.ok(k < 1.401); }
+  assert.ok(was > 1.395 && worst < 0.36, `${was}, ${worst} a second`);
+  for (let t = 0; t < 9; t += 1 / 30) l.step(1 / 30, 1); assert.equal(l.now, 1);
+});

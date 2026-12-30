@@ -451,8 +451,11 @@ vec3 groundAt(vec2 p, float d, vec3 stone, out float grass, out float wet) {
   // (of one country at each place, not of several mixed: their patches are of other sizes, and mixed sizes tear the pattern where a cell ends. Its border wanders by some tens of metres, and frays)
   if (floors > 0.5 && soft > 0.01) {
     vec2 s = p + 1.7 * (q - p) + wide * (1.1 * (vec2(vn3(vec3(w0 / wide * 0.8, 51.0)), vn3(vec3(w0 / wide * 0.8, 53.0))) - 0.5) + 0.4 * (vec2(vn3(vec3(w0 / wide * 3.1, 55.0)), vn3(vec3(w0 / wide * 3.1, 57.0))) - 0.5));
-    ivec2 o = ivec2(floor((s - g.xy) / g.z)); int b = landOf((fine ? texelFetch(k0, clamp(o, ivec2(0), ivec2(int(g0.w) - 1)), 0) : g == g1 ? texelFetch(k1, clamp(o, ivec2(0), ivec2(int(g1.w) - 1)), 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).rg * 255.0 + 0.5);
-    if (b == 255 || (fine && (b > 127) != up)) b = bs; if (b != 255) { fa = biome(b, 4); fb = biome(b, 5); fz = biome(b, 6); }
+    // (and where two countries meet, the patches of both go out over some metres: one stopped at the other in a line like cut paper; the tester, 2026-12-29. By the four corners of squares of four cells, which stay where they are when the land is laid anew)
+    float L = fine ? 4.0 : 1.0, most = -1.0; vec2 h = (s - g.xy) / (g.z * L) - 0.5; ivec2 j = ivec2(floor(h)); vec2 v = h - vec2(j); int b = bs, l4[4]; vec4 w4 = vec4((1.0 - v.x) * (1.0 - v.y), v.x * (1.0 - v.y), (1.0 - v.x) * v.y, v.x * v.y);
+    for (int k = 0; k < 4; k++) { ivec2 o = (j + ivec2(k & 1, k >> 1)) * int(L) + (fine ? 2 : 0); int n = landOf((fine ? texelFetch(k0, clamp(o, ivec2(0), ivec2(int(g0.w) - 1)), 0) : g == g1 ? texelFetch(k1, clamp(o, ivec2(0), ivec2(int(g1.w) - 1)), 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).rg * 255.0 + 0.5); l4[k] = n == 255 || (fine && (n > 127) != up) ? bs : n; }
+    for (int k = 0; k < 4; k++) { float t = 0.0; for (int m = 0; m < 4; m++) if (l4[m] == l4[k]) t += w4[m]; if (t > most) (most = t), (b = l4[k]); }
+    soft *= smoothstep(0.5, 0.95, most); if (b != 255) { fa = biome(b, 4); fb = biome(b, 5); fz = biome(b, 6); }
   }
   // (not on a wall of rock: seen from above there is little of it, and from the side a patch would be a long dash)
   { vec2 nh = ln.rg * 2.0 - 1.0; soft *= 1.0 - smoothstep(0.26, 0.5, dot(nh, nh)); }

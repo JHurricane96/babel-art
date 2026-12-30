@@ -94,7 +94,7 @@ export interface Walker {
 }
 /** What keeps together: a herd, or people on their way. */
 interface Company {
-  animals: { at(t: number): Moment; size: number; end: { x: number; z: number } }[];
+  animals: { at(t: number): Moment; size: number; end: { x: number; z: number }; see?(on: boolean): void }[];
   home: { x: number; z: number };
   live(now: number): void;
   run?(dx: number, dz: number, now: number): boolean;
@@ -218,10 +218,15 @@ interface Stand {
   soft: boolean;
   /** Till when it runs from a scene (page's clock): then it may cross where those of the scene run. */
   flees?: { till: number; /** Which ways it has not tried yet, the best first. */ ways?: { a: number; l: number; n: number }[]; /** From whom. */ of?: Show };
+  /** They are to be off, and look for a way: which one is next; and when none would do, till when they are not asked again. */
+  bolts?: { k: number; way: (k: number) => number; till?: number };
   /** The grass is kept short there for them, or it would hide them (x, z, how far round, by how much). */
   lawn?: [number, number, number, number];
   /** They take part in a scene (wild/stage.ts). */
   show?: Show;
+  /** Where they were when that was last asked (page's clock), and how far round anything of them may be seen, or its shadow; and that none of it is in the picture. */
+  lies?: { at: number; x: number; y: number; z: number; r: number };
+  rests?: boolean;
 }
 /** (One was met every four to ten minutes: four fifths of a walk had nothing alive or built in the picture, `walk.mjs dull`, and the owner saw "nothing here except grass and trees", 2026-12-23.) */
 const smooth = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -410,11 +415,11 @@ export class Herds {
     return true;
   }
   /** How good a place is for a herd that is `wide` metres across: open, near enough to level, seen from where we come. 0: not at all. */
+  /** How good a place is for a herd, 0 to 1. (Asked for some forty places in one step where a herd is to stand: so no more is asked of a place than it takes to know that it will not do.) */
   private worth(x: number, z: number, wide: number, from: [number, number][]) {
     let ok = 0;
     if (this.stage.holds(x, z, 25)) return 0;
-    for (let k = 0; k < 9; k++) if (this.free(x + (k ? Math.cos(k * 0.785) * wide * 0.7 : 0), z + (k ? Math.sin(k * 0.785) * wide * 0.7 : 0)) && this.unbuilt(x + (k ? Math.cos(k * 0.785) * wide * 0.7 : 0), z + (k ? Math.sin(k * 0.785) * wide * 0.7 : 0), 1)) ok++;
-    if (ok < 6) return 0;
+    for (let k = 0; k < 9; k++) if (this.free(x + (k ? Math.cos(k * 0.785) * wide * 0.7 : 0), z + (k ? Math.sin(k * 0.785) * wide * 0.7 : 0)) && this.unbuilt(x + (k ? Math.cos(k * 0.785) * wide * 0.7 : 0), z + (k ? Math.sin(k * 0.785) * wide * 0.7 : 0), 1)) ok++; else if (k - ok > 2) return 0;
     const see = from.filter(([a, b]) => this.seen(a, b, x, z)).length / from.length;
     return see < 0.5 ? 0 : (ok / 9) * (0.4 + 0.6 * see);
   }
@@ -843,6 +848,7 @@ export class Herds {
           let best: [number, number] | undefined, most = 0;
           for (let k = 0; k < 14; k++) {
             const [x0, z0] = w.at(s0 - 2), [x1, z1] = w.at(s0 + 2), l = Math.hypot(x1 - x0, z1 - z0) || 1, off = (R(250 + k) < 0.5 ? -1 : 1) * (75 + 115 * R(270 + k)), x = x0 + ((z1 - z0) / l) * off, z = z0 - ((x1 - x0) / l) * off;
+            if (most >= 1) break; // (none is better)
             const v = this.worth(x, z, 14, [w.at(Math.max(0, s0 - 160)), w.at(Math.max(0, s0 - 80)), w.at(s0)]);
             if (v > most) (most = v), (best = [x, z]);
           }
@@ -867,7 +873,8 @@ export class Herds {
             off = (R(50 + k) < 0.5 ? -1 : 1) * (16 + 34 * R(90 + k) ** 1.3),
             x = x0 + ((z1 - z0) / l) * off,
             z = z0 - ((x1 - x0) / l) * off,
-            v = this.worth(x, z, 9, [w.at(Math.max(0, s - 110)), w.at(Math.max(0, s - 60)), w.at(Math.max(0, s - 25))]) * (1.2 - Math.abs(off) / 90);
+            near = 1.2 - Math.abs(off) / 90,
+            v = near > most ? this.worth(x, z, 9, [w.at(Math.max(0, s - 110)), w.at(Math.max(0, s - 60)), w.at(Math.max(0, s - 25))]) * near : 0;
           if (v > most) (most = v), (best = [x, z, s]);
         }
         if (best) this.put(g, best[0], best[1], best[2], i, now, this.met1 || Math.hypot(best[0] - w.x, best[1] - w.z) > 90 || !this.inView(w, best[0], best[1]), i * 31 + (Math.floor(px) % 997));
@@ -937,7 +944,8 @@ export class Herds {
         h.herd.live(now);
         continue;
       }
-      if (now > h.next && d < 260) {
+      if (h.bolts) this.bolts(h, now);
+      else if (now > h.next && d < 260) {
         h.next = now + 30 + 60 * hash2(Math.floor(now * 10), h.site, 53);
         const near = h.herd.animals.reduce((m, a) => Math.min(m, Math.hypot(a.end.x - w.x, a.end.z - w.z)), 1e9);
         // of themselves, or because we have come close: off, across our way as often as not
@@ -986,13 +994,19 @@ export class Herds {
   off(h: Stand, w: Walker, across: boolean) {
     if (!h.herd.run) return false;
     if (this.storm !== undefined) return this.before(h, w, this.storm);
+    if (h.bolts) return false;
     const from = Math.atan2(h.herd.home.x - w.x, h.herd.home.z - w.z),
       side = Math.sin(from - w.yaw) > 0 ? -1 : 1;
-    for (let k = 0; k < 9; k++) {
-      const a = (across ? w.yaw + side * (1.35 - 0.1 * k) : from + (k % 2 ? 1 : -1) * 0.22 * Math.ceil(k / 2)),
-        l = 62 + 34 * hash2(k, h.site, 61);
-      if (h.herd.run(Math.sin(a) * l, Math.cos(a) * l, w.now)) return (h.next = w.now + 35 + 40 * hash2(k, h.site, 67)), true;
-    }
+    h.bolts = { k: 0, way: (k) => (across ? w.yaw + side * (1.35 - 0.1 * k) : from + (k % 2 ? 1 : -1) * 0.22 * Math.ceil(k / 2)) };
+    return this.bolts(h, w.now);
+  }
+  /** One way a step, till one will do; who finds none is asked again after a while. (All nine in one step, and that in every step while we stood near who could not get away: ten milliseconds each time.) */
+  private bolts(h: Stand, now: number) {
+    const q = h.bolts!, { k } = q;
+    if (k > 8) { if (now > q.till! || now < q.till! - 9) h.bolts = undefined; return false; }
+    const a = q.way(k), l = 62 + 34 * hash2(k, h.site, 61);
+    if (h.herd.run!(Math.sin(a) * l, Math.cos(a) * l, now)) return (h.bolts = undefined), (h.next = now + 35 + 40 * hash2(k, h.site, 67)), true;
+    if (++q.k > 8) q.till = now + 1.5;
     return false;
   }
   /** A storm goes `to` there (radians, from north toward east): all that run free run before it, away from it, herd after herd and as often as it takes until the rain is there. */
@@ -1009,10 +1023,21 @@ export class Herds {
     const a = Math.atan2(x - w.x, z - w.z) - w.yaw;
     return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < w.half + 0.12;
   }
-  /** Tell the card (each frame that is drawn). */
-  tell(now: number) {
+  /** Tell the card (each frame that is drawn). `near`: whether anything about a place, so far round, may be seen, or its shadow. (All of them were told and worked out in each picture, up to 620 m off and behind us: two thirds of what the animals cost.) */
+  tell(now: number, near?: (x: number, y: number, z: number, r: number) => boolean) {
     this.thrown.tell(this.stage.on.flatMap((o) => o.play.marks?.(now) ?? []), this.g.origin, this.g.height, /* (where the land is not laid yet it has no kind: 255) */ (x, z) => { const b = BIOMES[this.g.kind(x, z)]; return !!b && snowy(b); }, (x, z) => earthy((BIOMES[this.g.kind(x, z)] ?? BIOMES[0]).earth));
     for (const h of this.all) {
+      if (near && !(h.herd instanceof Member)) {
+        let q = h.lies;
+        if (!q || now - q.at > 0.25 || now < q.at) {
+          const l = h.herd.animals.map((a) => (h.show ? a.end : a.at(now))), x = l.reduce((s, m) => s + m.x, 0) / l.length, z = l.reduce((s, m) => s + m.z, 0) / l.length;
+          // (a quarter of a second at a gallop, and the longest shadows)
+          q = h.lies = { at: now, x, y: this.g.height(x, z), z, r: l.reduce((r, m) => Math.max(r, Math.hypot(m.x - x, m.z - z)), 0) + 30 + 10 * h.band.reach(h.herd.animals.reduce((s, a) => Math.max(s, a.size), 0)) };
+        }
+        const rests = !near(q.x, q.y, q.z, q.r);
+        if (rests !== !!h.rests) { h.rests = rests; for (const a of h.herd.animals) a.see?.(!rests); }
+        if (rests) { h.band.rest(); continue; }
+      }
       const come = h.soft ? 1 - Math.min(1, (now - h.since) / 3) : 0,
         go = h.until === undefined ? 0 : Math.min(1, (now - h.until) / 1.5),
         fade = Math.max(come, go);

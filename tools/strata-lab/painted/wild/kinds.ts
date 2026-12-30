@@ -89,6 +89,8 @@ export interface Actor {
   at(t: number): Moment;
   /** Where it will be when it is done with what it is at (for whoever plans round it). */
   end: { x: number; z: number };
+  /** Whether it may be seen just now: while it is not, its bones are not worked out. */
+  see?(on: boolean): void;
 }
 /** A scene as it is played. It is what `Company` is to herds.ts, with a few things more. */
 export interface Played {

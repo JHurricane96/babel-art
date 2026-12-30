@@ -33,7 +33,7 @@ import { posed } from "./beasts";
 import type { Life as Lives } from "./wild/kinds";
 import { type Group, HOT, Herds, type Mate, type Walker, herdsOf } from "./herds";
 import { type Asked, MIDDLE, PARTY, Party, type Stones } from "./party";
-import { Apart, Aside, Scout, Shots, Vistas, Watch, both, held as within } from "./shots";
+import { Apart, Aside, Lens, Scout, Shots, Vistas, Watch, both, held as within } from "./shots";
 import type { Shown, Wanted } from "./show";
 import { Horizon } from "./horizon";
 import { Drift } from "./drift";
@@ -293,7 +293,7 @@ function resize() {
   renderer.setSize(w, h, false);
   cam.aspect = w / h;
   // (on an upright screen, as much to the sides as keeps the scene a scene)
-  cam.fov = w >= h ? 45 : 58;
+  cam.fov = wideOpen = w >= h ? 45 : 58;
   cam.updateProjectionMatrix();
   fine = fineAs || Number(Q.get("fine")) || Math.max(0.27, Math.min(1, Math.min(h, 1080) / (2 * Math.tan((cam.fov * deg) / 2)) / 1303.7));
   LINES.value = Math.min(1, FINE / w) * h / (2 * Math.tan((cam.fov * deg) / 2));
@@ -417,7 +417,12 @@ function dress(az = eye.yaw, sun?: { az: number; el: number }) {
   renderer.shadowMap.needsUpdate = true;
   if (named >= 0) label(-1, day());
 }
+/** The lens, as it is but when they stand and watch something (degrees, from the bottom to the top). */
+let wideOpen = 45;
+function drawIn(k: number) { const f = (2 * Math.atan(Math.tan((wideOpen * deg) / 2) / k)) / deg; if (Math.abs(f - cam.fov) > 1e-3) (cam.fov = f), cam.updateProjectionMatrix(); }
 const half = () => Math.atan(Math.tan((cam.fov * deg) / 2) * cam.aspect);
+/** The same as it is but when they stand and watch (shots.ts, `Lens`): what is kept, laid or left out goes by this, so that nothing changes for its sake. */
+const asEver = () => Math.atan(Math.tan((wideOpen * deg) / 2) * cam.aspect);
 
 /** Has this day's storm been (or come up)? */
 let stormed = false,
@@ -517,6 +522,7 @@ function* shades(at: { x: number; z: number }, range: 0 | 1, box: Box) {
 }
 /** Where we were when the sharp shadows were last laid, and how high they lay (m). */
 let lain = { x: NaN, y: 0, z: 0 };
+const SIDES = new THREE.Frustum(), SEEN = new THREE.Matrix4(), MID = new THREE.Vector3();
 function draw(dt: number) {
   time += dt;
   frames++;
@@ -529,9 +535,11 @@ function draw(dt: number) {
   if (calm !== undefined) AIR.gust.value = 0;
   const fwd = pose(dt);
   EYE.value.copy(cam.position);
-  if (dev) works.points = dev.main.height / (2 * Math.tan((cam.fov * deg) / 2));
+  if (dev) works.points = dev.main.height / (2 * Math.tan((wideOpen * deg) / 2));
   caveGlow(cavern, AIR.here.value, eye.x + origin.x, eye.z + origin.z, calm ?? time, cam);
-  herds.tell(time);
+  // (whoever is far beside the picture, or behind us, rests)
+  cam.updateMatrixWorld(); const [right1, left1, , , , back1] = SIDES.setFromProjectionMatrix(SEEN.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)).planes;
+  herds.tell(time, (x, y, z, r) => (MID.set(x - origin.x, y, origin.z - z), [right1, left1, back1].every((p) => p.distanceToPoint(MID) > -r)));
   // (what stands where something is being built goes in some 2.5 s)
   wood.leave(dt / 2.5), low.leave(dt / 2.5);
   {
@@ -543,10 +551,10 @@ function draw(dt: number) {
     drift.step(dt, dunes, frames < 3, x, z, origin, { height: (a, b) => grids.height(a, b), dune: (a, b) => (BIOMES[grids.kind(a, b)]?.name ?? "Sand dunes") === "Sand dunes", fine: (a, b) => grids.kind(a, b) !== 255 });
   }
   const at = { x: eye.x, y: cam.position.y, z: eye.z, yaw: eye.yaw };
-  horizon.look(at.x + origin.x, cam.position.y, at.z + origin.z, at.yaw, half(), grids.land, horizonOf !== grids.changes && !(patient && frames > 3));
+  horizon.look(at.x + origin.x, cam.position.y, at.z + origin.z, at.yaw, asEver(), grids.land, horizonOf !== grids.changes && !(patient && frames > 3));
   horizonOf = grids.changes;
   const hill = watcher ? undefined : horizon; // (whoever looks on from behind sees over other hills than we)
-  land.aim(at, half(), Math.min(size.h, 1080) / (2 * Math.tan((cam.fov * deg) / 2)), grids, hill, fine); // (the brushes work at 1080 lines at most)
+  land.aim(at, asEver(), Math.min(size.h, 1080) / (2 * Math.tan((wideOpen * deg) / 2)), grids, hill, fine); // (the brushes work at 1080 lines at most)
   grids.filmy() ? edges.aim(at.x + origin.x, at.z + origin.z, origin, dt, grids.changes) : edges.clear();
   // (the sharp shadows lie on the ground, half way between where we are and the middle of them)
   // (and go up or down no faster than 8 m a second and a metre for each we go: where the middle of them came over the edge of a floating island they lay tens of metres lower in one frame, and every shadow on the rock changed)
@@ -1202,7 +1210,7 @@ function stand(p: { x: number; z: number }, yaw: number, pitch: number) {
   Object.assign(gaze, { yaw, pitch, v: 0, w: 0 });
   Object.assign(aside, { yaw: 0, pitch: 0, t: 9 });
   lean.now = 0;
-  eyes.land(), party.land(), escort.land(), aside1.land(eyes.now), vistas.land(), watch.land(), (party.look = undefined), (apart.away = resting = false), (shot.x = shot.z = shot.up = 0);
+  eyes.land(), party.land(), escort.land(), aside1.land(eyes.now), vistas.land(), watch.land(), lens.land(), (party.look = undefined), (apart.away = resting = false), (shot.x = shot.z = shot.up = 0);
   Object.assign(rise, { to: 0, now: 0, v: 0, t: 0, stay: 45 });
   icy = nameOf(grids.kind(p.x, p.z)) === "Blue ice" ? 1 : 0;
   frames = 0;
@@ -1241,7 +1249,7 @@ function holding(x: number, y: number, z: number, want: number, tip: number, mos
 }
 const lookout = (m: number) => opensTo(...onWay(alongOf(stones, m)));
 /** The land along the road, for the camera that goes with the three: as it really lies, for it looks further ahead than the fine land is made. */
-const scouted = { of: undefined as unknown, scout: undefined as Scout | undefined }, vistas = new Vistas(prospect), watch = new Watch(), scout = () => {
+const scouted = { of: undefined as unknown, scout: undefined as Scout | undefined }, vistas = new Vistas(prospect), watch = new Watch(), lens = new Lens(), scout = () => {
   if (scouted.of !== road1) (scouted.of = road1), vistas.anew(), (scouted.scout = road1 && new Scout((m) => pointAt(road1!.way, road1!.at, m), (m) => { const [x, z] = pointAt(road1!.way, road1!.at, m); return footing(road1!, m, x, z, solid(x, z)); }, solid));
   return scouted.scout;
 }, solid = (x: number, z: number) => Math.max(onTop(() => ground(x, z)), G.level);
@@ -1954,12 +1962,19 @@ function walk(dt: number) {
     else if (lean.on && strides % 15 === 0) eyes.choose(me, sights(), open, (off) => score(view(me.x, me.z, me.az + off)), side);
   }
   const at = lean.on ? eyes.where(me) : undefined;
+  let near1 = 1;
   if (them) {
     // (they are what is held in the picture)
     aside1.step(dt, eyes.now, eyes.at?.s?.id, eyes.at?.s?.worth, !!show);
     const most = aside1.most, to = holding(me.x + shot.x, cam.position.y, me.z + shot.z, at ? yaw + Math.max(-most, Math.min(most, turn(at.yaw - yaw))) : yaw + turn(up1.az - yaw) * out, at?.pitch ?? tip, /* (no further than that they stay in a narrow picture: a phone held upright shows 10 degrees to either side, and they were out of it for a seventh of the time; the tester, 2026-12-29. All the way only for something great) */ aside1.wide > 0.5 && !show ? Math.max(most, 0.36) : Math.min(Math.max(most, 0.36), Math.max(0.12, (half() < 0.45 ? 0.72 : 9) * half())), yaw);
     // (the three and what is played, both; the look comes some two seconds behind what it follows, so that at 6x a scene slid out of a phone's narrow picture: it goes by where we shall be a little later)
     if (show) { const [mx, mz] = onWay(party.mid()), k = aside1.wide * (1 - escort.beside), [q0, r0] = onWay(along), [q1, r1] = onWay(along + 1.3 * going), sx = show.x - me.x - shot.x, sz = show.z - me.z - shot.z, near = smooth(6, 20, Math.hypot(sx, sz)); to.yaw += turn(both(Math.atan2(mx - me.x - shot.x, mz - me.z - shot.z), Math.atan2(sx - (q1 - q0) * near, sz - (r1 - r0) * near), half(), /* (a phone held upright shows either the one or the other) */ !watched && (half() > 0.45 || !show.stop)) - to.yaw) * k; /* (never so far down that they are cut off above: a peacock 13 m off, 32 degrees down, 20261229, 18.58 km) */ to.pitch = Math.max(to.pitch, Math.atan2(under(party.mid())(mx, mz) + 1.2 - cam.position.y, Math.max(4, Math.hypot(mx - me.x - shot.x, mz - me.z - shot.z))) - 0.07); }
+    // (and drawn in a little while they stand and watch; then low enough that their feet are not cut off)
+    if (show && watched) {
+      const [mx, mz] = onWay(party.mid()), x0 = me.x + shot.x, z0 = me.z + shot.z, y0 = cam.position.y, d = Math.max(4, Math.hypot(mx - x0, mz - z0) - /* (the nearest of them) */ 2.2), far1 = Math.max(6, Math.hypot(show.x - x0, show.z - z0)), up = (wideOpen * deg) / 2, feet = Math.atan2(y0 - under(party.mid())(mx, mz), d);
+      near1 = Lens.room(asEver(), up, Math.abs(turn(Math.atan2(show.x - x0, show.z - z0) - Math.atan2(mx - x0, mz - z0))), Math.atan2(/* (how far they are spread: the stage will say) */ ((show as { wide?: number }).wide ?? 14) + lens.runs(show.id, show.x, show.z, time), far1), feet, Math.atan2(y0 - show.y - 2.5, far1));
+      if (lens.now > 1.01) to.pitch = Math.min(to.pitch, 0.88 * Math.atan(Math.tan(up) / lens.now) - feet);
+    }
     gaze.step(dt, to.yaw, to.pitch, GAZE[0], () => 0, 0.22 + (vista ? 0.14 : watched ? /* (a herd at a gallop was at the picture's edge three seconds after its best moment) */ 0.3 : 0.22 * to.k * smooth(2, 7, going)));
   } else if (on && !show) gaze.step(dt, yaw + on.off, tip - on.down, GAZE[0], () => 0);
   else if (at) {
@@ -1968,6 +1983,7 @@ function walk(dt: number) {
     gaze.step(dt, yaw + Math.max(-aside1.most, Math.min(aside1.most, turn(at.yaw - yaw))), at.pitch ?? tip, GAZE[0], () => 0);
   }
   else gaze.step(dt, yaw + turn(up1.az - yaw) * out, tip * (1 - out) - 0.07 * out, far + (GAZE[0] - far) * out, out > 0.5 ? () => 0 : round);
+  drawIn(lens.step(dt, near1));
   lean.now = turn(gaze.yaw - yaw);
   (eye.x += shot.x), (eye.z += shot.z);
 }
