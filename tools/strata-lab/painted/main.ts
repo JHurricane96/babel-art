@@ -1973,7 +1973,7 @@ function walk(dt: number) {
     if (show && watched) {
       const [mx, mz] = onWay(party.mid()), x0 = me.x + shot.x, z0 = me.z + shot.z, y0 = cam.position.y, far1 = Math.max(6, Math.hypot(show.x - x0, show.z - z0)), up = (wideOpen * deg) / 2, az0 = Math.atan2(mx - x0, mz - z0);
       // (where each of them really stands, and half a metre for the cloak: one was cut off at the edge, 20261230, 36.02 km)
-      let they = 0.06, feet = 0; for (const o of mates) { const m = o.at(time), l = Math.max(2, Math.hypot(m.x - x0, m.z - z0)); they = Math.max(they, Math.abs(turn(Math.atan2(m.x - x0, m.z - z0) - az0)) + 0.5 / l); feet = Math.max(feet, Math.atan2(y0 - m.y, l)); }
+      let they = 0.06, feet = 0; for (const o of mates) { const m = o.at(time), l = Math.max(2, Math.hypot(m.x - x0, m.z - z0)); they = Math.max(they, Math.abs(turn(Math.atan2(m.x - x0, m.z - z0) - az0)) + 0.5 / l); feet = Math.max(feet, Math.atan2(y0 - (m.y ?? grids.height(m.x, m.z)), l)); }
       near1 = Lens.room(asEver(), up, Math.abs(turn(Math.atan2(show.x - x0, show.z - z0) - az0)), Math.atan2(/* (to where they stand or go, and a body's length) */ show.wide + 2 + lens.runs(show.id, show.x, show.z, time), far1), feet, Math.atan2(y0 - show.y - 2.5, far1), they);
       if (lens.now > 1.01) to.pitch = Math.min(to.pitch, 0.88 * Math.atan(Math.tan(up) / lens.now) - feet);
     }
