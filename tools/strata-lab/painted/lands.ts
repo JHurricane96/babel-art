@@ -209,6 +209,14 @@ export const isTall = (kind: number) => byBiome.some((rules) => rules.some((r) =
 /** Where they turn, and how much of the wood has: whole stands of it, not one here and one there. */
 const TURNED: Record<string, number> = { "Red maple lakes": 1.2, "Oak and maple woods": 0.8, "Birch and aspen groves": 0.85, "River bottomland": 0.4, "Prairie": 0.7, "Larch ridge": 0.95, "Birch and alder valley": 0.55, "Riverside poplars": 0.75, "Oak and beech woods": 0.22, "Treeline": 0.5, "Pine and lichen woodland": 0.5, "Bog": 0.6, "Bracken and bluebell glades": 0.3 },
   TURNS = new Set(TREE_KINDS.flatMap((t, i) => (t.turns ? [i] : [])));
+/** How far out (of its height) the boughs of a giant hang between 3 and 8.5 m up, where the eye goes; the others have none so low. (Measured on their shapes: tests/strata-vista.test.js holds them against this.) */
+export const REACH: Record<string, number> = { spruce: 0.29, fir: 0.385, larch: 0.43 };
+/** How tall a giant is where it stands: it was given its place as a tree of common height, and has its boughs further out than that. The eye went through a fir of 63 m that stood 19 m from the way (20261229, 30.65 km). `clear`: whether the way is further off than so many metres. */
+export function fitting(kind: number, tall: number, clear: (r: number) => boolean): number {
+  const out = REACH[TREE_KINDS[kind]?.name] ?? 0;
+  for (let k = 0; k < 8 && out && !clear(1.5 + out * tall); k++) tall *= 0.9;
+  return tall;
+}
 /** A tree of the world's that is another kind where it stands: the map has bamboo and mangroves, drawn till now as what came nearest. */
 export function native(biome: number, kind: number, x: number, z: number): { kind: number; h?: [number, number] } {
   const n = BIOMES[biome]?.name;

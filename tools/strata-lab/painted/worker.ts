@@ -11,7 +11,7 @@ import { biomeAt, land, landFromWorld, onTop, setLand, shaped, tops } from "../v
 import { grove } from "./groves";
 import { aloftAt, roomAloft } from "./island";
 import { type Spot, begin, spot, spots } from "./survey";
-import { landsIn, native } from "./lands";
+import { fitting, landsIn, native } from "./lands";
 import { lowIn } from "./low";
 import { pack, settled, unpack } from "./pack";
 import { climbs } from "./climb";
@@ -173,7 +173,9 @@ function work(job: any) {
         const q = exact?.(at);
         if (!keeps(T[i], T[i + 2], q?.more().woods ?? b.nrm[at * 4 + 3] ?? 0, ((q?.biome ?? b.kind[at * 2 + 1] ?? 255) & (ALOFT - 1)) === DEEP ? 3.4 : 1) || !clear(way, T[i], T[i + 2], 4.5 + (T[i + 4] === WILLOW ? 0.85 : 0.52) * T[i + 3]) || aloftAt(T[i], T[i + 2])) continue;
         const o = native(q?.biome ?? b.kind[at * 2 + 1] ?? 255, T[i + 4], T[i], T[i + 2]);
-        few.push(T[i], T[i + 1], T[i + 2], o.h ? o.h[0] + (o.h[1] - o.h[0]) * hash2(Math.floor(T[i]), Math.floor(T[i + 2]), 343) : T[i + 3], o.kind, T[i + 5]);
+        let h = o.h ? o.h[0] + (o.h[1] - o.h[0]) * hash2(Math.floor(T[i]), Math.floor(T[i + 2]), 343) : T[i + 3];
+        if (o.h) h = fitting(o.kind, h, (r) => clear(way, T[i], T[i + 2], r));
+        few.push(T[i], T[i + 1], T[i + 2], h, o.kind, T[i + 5]);
       }
     const far = (x: number, z: number, r: number) => clear(way, x, z, r) && roomAloft(x, z, 0.4 * r),
       own = job.gi ? undefined : onTop(() => landsIn(job.spec, job.r0, job.r1, b.h, b.kind, b.nrm, WADE, far, exact));

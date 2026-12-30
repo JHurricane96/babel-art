@@ -207,3 +207,17 @@ test("the lens draws in while they watch only as far as they and all of the scen
   assert.ok(was > 1.395 && worst < 0.36, `${was}, ${worst} a second`);
   for (let t = 0; t < 9; t += 1 / 30) l.step(1 / 30, 1); assert.equal(l.now, 1);
 });
+
+test("no giant's boughs hang where the eye goes along the way", async () => {
+  const { REACH, fitting } = await import("../tools/strata-lab/painted/lands.ts"), { grown } = await import("../tools/strata-lab/painted/trees.ts"), { TREE_KINDS } = await import("../tools/strata-lab/vista/common.ts");
+  for (const name of Object.keys(REACH)) {
+    const kind = TREE_KINDS.findIndex((t) => t.name === name);
+    for (let seed = 0; seed < 6; seed++) for (const tall of [30, 38, 44, 52, 63, 72]) {
+      const { pos } = grown(kind, seed, 0); let most = 0;
+      for (let v = 0; v < pos.length; v += 3) if (pos[v + 1] * tall > 3 && pos[v + 1] * tall < 8.5) most = Math.max(most, Math.hypot(pos[v], pos[v + 2]) * tall);
+      assert.ok(most <= REACH[name] * tall + 0.3, `${name} ${seed} of ${tall} m: ${most.toFixed(1)}`);
+    }
+    const far = 19, h = fitting(kind, 63, (r) => r < far); assert.ok(h > 25 && 1.5 + REACH[name] * h < far, `${name}: ${h}`);
+  }
+  assert.equal(fitting(TREE_KINDS.findIndex((t) => t.name === "pine"), 63, () => false), 63);
+});
