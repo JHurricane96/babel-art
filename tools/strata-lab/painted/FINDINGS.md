@@ -4,6 +4,19 @@ Open faults, worst first; the day is 20261223 unless said. Pictures are in [`fin
 
 ## Open
 
+### The next version (c10c7541, 52ca783c, 7423cbe5): 29 December to 26 km (2026-12-30, 00:33 to 03:52 UTC; broken off there)
+Laptop at 2258x1153 where not said otherwise. **Open:**
+
+1. **The way out of the caves is almost black at noon,** 29 December, 21.40 to 21.49 km: grass, trees and people (lower half 35 to 38 of 255, 129 just after) under a bright blue sky, 12 s at 6x, more than a minute at 1x; it ends in a straight line across the way. Nothing jumps. Why is not looked into ([six pictures, 3 s apart](findings/dark-after-caves-20261229-21.40-21.49km-6x-52ca783.jpg); c10c7541 on the laptop, 52ca783c in software).
+2. **Upright phone:** none of the three in the picture for 12.9, 10.6 and 6.6 s (29 December from 36.032, 3.099, 39.213 km; `inview.js`, by angles). Probably the long look aside, which is meant; not proved.
+3. Small: right after a jump a herd in plain sight fades in between 0.5 and 2 s (31 December, 6.40 km, oryx; software).
+4. Small: 31 December, 5.93 km, a hunt is played 75 m off and out of the picture (`placed.js`, 52ca783c); one sees only ibex. 3 January: a long drink at 2.01 km finds no place, a hunt at 43.60 km does not come on (same check; no picture looked at).
+
+**Mended, and seen again:** the first picture on an upright phone after a jump (12 of 12 places whole); the red patches at 2.96 km (soft); the hunt of 30 December at 36 km (3 of 9 animals and none of the three in the picture on c10c7541, all on 52ca783c, by `placed.js`). The [thorns on a camel's throat close by](findings/camel-throat-thorns-20261231-6.479km-6x-52ca783.jpg) (31 December, 6.479 km): on 7423cbe5 no thorn is to be seen on the camels that pass there, but the near one had only its muzzle in the pictures taken; goat and bison not looked at.
+
+**Looked at without a fault:** 29 December 0 to 14.4 and 14.0 to 26.15 km at 6x (light at every second step: at most 7 of 336 fields; a picture every 24 s); caves 19.7 to 21.27 km (every 9 s); the lens drawing in, one scene (31 December, 6.18 km); turning by hand at three places (`hand.js`); no animal in a wall on 29 and 30 December (`walls.js`, no pictures); the sky's values over both days at 30x (`skies.js`, 1500 s from 0 km each, no leap; how far they came was not noted).
+**Not looked at:** 29 December after 26.15 km, at 1x, at 30x and in storms; all pictures of 30 December but 35.88 to 36.13 km; horses galloping past close by after their mending; the caves of other days, the canyon's rim, the pass's lake, the calves, the beavers' pond.
+
 ### The page of 29 December (d0cd8604) and the states just before it: 29 and 30 December, a phone (2026-12-29, 15:41 to 18:25 UTC)
 The kilometres are the day's bar. Laptop at 2258x1153, or in software (said so). **Open**, worst first:
 

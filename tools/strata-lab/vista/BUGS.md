@@ -252,3 +252,4 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 - **The floor of a glowing cave lights up from one picture to the next** (29 December 2026, 20.66 km, at 1x, 6x and 30x, every time; `main` c428967 and b951f20; `tester/flash.js`; tester, 2026-12-29). The worst that is open: a pop at walking speed.
 - **The camera hops up 0.20 m in one step** (3 January 2027, 33.007 km, 1x, coming from 30 km; `main` too; `tester/kick.js`; tester, 2026-12-29).
 - **Suspect: a shadow in the grass that ends at a dead straight line** (1 January 2027, 15.655 km, once, in software, just after a jump; tester, 2026-12-29).
+- **The way out of the glowing caves is almost black at noon** (29 December 2026, 21.40 to 21.49 km, some 100 m of open meadow under a bright sky; c10c7541, 52ca783c; [pictures](../painted/findings/dark-after-caves-20261229-21.40-21.49km-6x-52ca783.jpg); tester, 2026-12-30).
