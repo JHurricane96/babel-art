@@ -2,7 +2,7 @@
 // which clip it is in, and may be on its way from one into another. (After ../concept/stage/beasts.ts, whose numbers are written into its shader: here they are told to it, so
 // that all kinds share one, and one can come while we walk without a stop.)
 import * as THREE from "three";
-import { APART, PULLED, flowing } from "../concept/stage/flow";
+import { APART, EYE, PULLED, flowing } from "../concept/stage/flow";
 import { type Figure, lit, skylit } from "./air";
 import type { Moment } from "./herd";
 import { mirrored } from "./mirror";
@@ -72,7 +72,7 @@ export class Band implements Figure {
   /** How far any of its kind reaches from where it stands (m, before its size; with some room for how it moves). */
   private large = 0;
   cast?: Cast;
-  private u = { poseP: { value: null as THREE.Texture | null }, poseN: { value: null as THREE.Texture | null }, points: { value: 1 }, boned: { value: 0 }, bones: { value: NONE as THREE.Texture | null }, net: { value: new THREE.Vector2(1, 1) }, form: { value: new THREE.Vector4(1, -1, 1, 1) } };
+  private u = { poseP: { value: null as THREE.Texture | null }, poseN: { value: null as THREE.Texture | null }, points: { value: 1 }, boned: { value: 0 }, bones: { value: NONE as THREE.Texture | null }, net: { value: new THREE.Vector2(1, 1) }, form: { value: new THREE.Vector4(1, -1, 1, 1) }, eyeAt: EYE };
   constructor() {
     const g = this.g;
     for (const [k, c] of Object.entries(PER)) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(MOST * c), c).setUsage(THREE.DynamicDrawUsage));
@@ -80,7 +80,9 @@ export class Band implements Figure {
     g.setIndex([0, 1, 2]);
     g.instanceCount = 0;
     const full = this.made({
-      decl: `attribute vec4 s0, s1, s2, q0, q2, second, mine; attribute vec3 hue; attribute vec2 flow; attribute float fade; varying vec2 vFade; uniform highp sampler2D poseP, poseN; uniform highp sampler2D bones; uniform int points, boned; uniform vec2 net; uniform vec4 form;
+      decl: `attribute vec4 s0, s1, s2, q0, q2, second, mine; attribute vec3 hue; attribute vec2 flow; attribute float fade; varying vec2 vFade; uniform highp sampler2D poseP, poseN; uniform highp sampler2D bones; uniform int points, boned; uniform vec2 net; uniform vec4 form; uniform vec3 eyeAt;
+        // (near by it is drawn out by less, and not torn: a horse that galloped past us 8 m off had holes in its flank, and one saw its inside; 30 December 2026, 2.4 km. From some 30 m on, for a beast of common size, all of it)
+        float off1(){ return boned == 1 ? 1.0 : smoothstep(12.0, 30.0, distance(s0.xyz, eyeAt) / mine.y); }
         vec4 raw(highp sampler2D s, int k){ int i = k * points + gl_VertexID; return texelFetch(s, ivec2(i % ${W}, i / ${W}), 0); }
         vec3 turned(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
         vec3 key(highp sampler2D s, int k){ int i = k * points + gl_VertexID; return texelFetch(s, ivec2(i % ${W}, i / ${W}), 0).xyz; }
@@ -105,8 +107,8 @@ export class Band implements Figure {
           m = normalize(m); float s = flow.x, d = flow.y * 6.2832, e = mine.x * 40.0, wild = 0.35 + 0.65 * clamp(length(s0.xyz - s2.xyz) / 0.5, 0.0, 1.0);
           v += wild * s * vec3(0.04 * sin(T * 12.0 - s * 5.0 + d), 0.13 * sin(T * 10.5 - s * 5.0 + d * 0.3 + e) + 0.05 * sin(T * 19.0 - s * 9.0 + d * 2.0), 0.17 * sin(T * 8.5 - s * 4.5 + d * 0.4 + e) + 0.06 * sin(T * 17.0 - s * 9.0 + d * 3.0));
           v.x -= smear * s * s * 0.16 * wild * (0.3 + 1.2 * fract(flow.y * 37.0)); }
-        ${PULLED({ front: "form.x", back: "form.y", mid: "form.z", head: "form.w", far: "1.00", wet: [3, 9], slow: [2, 8], share: "(boned == 1 ? 0.42 * (1.0 - 0.75 * smoothstep(1.3, 1.5, rest.y)) * smoothstep(0.03, 0.5, rest.y) : 1.0)" /* (somebody who runs is not torn: head and boots keep their shape, the coat and the cloak are drawn out a little) */ })}`,
-      pose: `a = key(poseP, 0) + mine.x * 37.0; pulled(was, mine.y, a - mine.x * 37.0, mine.x, flow, p, n); /* (no wetter for it: wet paint tears open, and while a herd came its bodies were hollow, with only their outlines there: the owner, 2026-12-24) */ vFade = vec2(1.0 - fade, 0.0);`,
+        ${PULLED({ front: "form.x", back: "form.y", mid: "form.z", head: "form.w", far: "1.00", wet: [3, 9], slow: [2, 8], share: "(boned == 1 ? 0.42 * (1.0 - 0.75 * smoothstep(1.3, 1.5, rest.y)) * smoothstep(0.03, 0.5, rest.y) : mix(0.41, 1.0, off1()))" /* (somebody who runs is not torn: head and boots keep their shape, the coat and the cloak are drawn out a little) */ })}`,
+      pose: `a = key(poseP, 0) + mine.x * 37.0; pulled(was, mine.y, a - mine.x * 37.0, mine.x, flow, p, n); wetK *= off1(); /* (no wetter for it: wet paint tears open, and while a herd came its bodies were hollow, with only their outlines there: the owner, 2026-12-24) */ vFade = vec2(1.0 - fade, 0.0);`,
     });
     (this.mesh = full.mesh), (this.mirror = full.mirror), (this.shade = full.shade), (this.full = { ...full });
   }
