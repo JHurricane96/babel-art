@@ -7,7 +7,8 @@ B = "/usr/share/fonts/truetype/dejavu/DejaVuSans"
 f = lambda s, b=False: ImageFont.truetype(B + ("-Bold" if b else "") + ".ttf", s)
 INK, PAPER, GREY = "#1c1f26", "#ffffff", "#5b6270"
 COLOR = {"Shapes": "#3f7fb5", "Shadows": "#6b62a8", "Brush strokes": "#c8762b", "Air and finish": "#3b9a83", "Made ready": "#8a8f9c", "Drawing it": "#3f7fb5", "Walking on": "#c8762b"}
-STEP = {"0": "marks: which way things face", "1": "how the hand wanders", "2": "slow wander", "3": "bristle grain", "4": "direction 1", "5": "direction 2", "6": "direction 3", "7": "direction 4", "8": "strokes, first layer", "9": "strokes, second layer", "10": "bristles in the strokes", "11": "strokes laid down", "12": "steadying against flicker", "13": "to the screen"}
+# (the order of `paint` in concept/stage/looks.ts)
+STEP = {"0": "wet paint, gathered", "1": "wet paint, laid", "2": "how the hand wanders", "3": "bristle grain", "4": "which way the forms run 1", "5": "which way 2", "6": "which way 3", "7": "which way 4", "8": "strokes, first layer", "9": "strokes, second layer", "10": "bristles in the strokes", "11": "strokes laid down", "12": "steadying against flicker", "13": "to the screen"}
 def place(k):
     a, _, b = k.partition("|")
     if a == "scene": return ("Shapes", {"other": "water", "animals and people": "animals, travelers"}.get(b, b))
